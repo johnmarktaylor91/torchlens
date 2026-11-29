@@ -19,13 +19,9 @@ from __future__ import annotations
 import dataclasses
 import functools
 import inspect
-import math
-from collections import ChainMap
 from collections.abc import Callable, Iterator, Mapping
 from typing import Any
 
-from ..._ir.refs import TensorRef
-from .._finalize import value_nbytes
 from .._spill import _SpillStore
 from ._retention import KEEP_NONE, is_released, keep_only, pending_retention
 
@@ -86,9 +82,8 @@ def _wrap_capture(
                 for c in trace.jax_equation_captures
                 if c.index in by_index and any(is_released(v) for v in c.output_values)
             }
-            hidden = _WitnessOutputs(witnesses, outputs)
-            trace._selective_save_hidden_payloads = ChainMap(
-                hidden, trace._selective_save_hidden_payloads
+            trace._selective_save_hidden_payloads = _WitnessOutputs(
+                witnesses, outputs, trace._selective_save_hidden_payloads
             )
         except BaseException:
             witnesses.close()
@@ -188,49 +183,6 @@ def selected_capture_indexes(structure: Any, selector: Any) -> Any:
     return keep_only(index for index, raw in raw_by_index.items() if raw in selected)
 
 
-def jax_tensor_ref(value: object, label_raw: str, *, is_tensor: bool) -> TensorRef:
-    """Build the tensor reference of one JAX event output.
-
-    Parameters
-    ----------
-    value
-        Captured output: a JAX array, another value, or a released placeholder.
-    label_raw
-        Raw TorchLens label.
-    is_tensor
-        Whether ``value`` is a JAX array.
-
-    Returns
-    -------
-    TensorRef
-        Payload-bearing for a retained array; shape, dtype and size without a
-        payload for a released value.
-    """
-
-    if is_released(value) and not isinstance(value, tuple):
-        shape = tuple(getattr(value, "shape", ()))
-        dtype = getattr(value, "dtype", None)
-        itemsize = int(getattr(dtype, "itemsize", 0) or 0)
-        memory = math.prod(shape) * itemsize
-        return TensorRef(label_raw, shape, str(dtype), None, None, memory, None, None, None)
-    if is_released(value):
-        return TensorRef(label_raw, None, None, None, None, 0, None, None, None)
-    if not is_tensor:
-        return TensorRef(label_raw, None, None, None, None, 0, value, None, str(id(value)))
-    array: Any = value
-    return TensorRef(
-        label_raw=label_raw,
-        shape=tuple(array.shape),
-        dtype=str(array.dtype),
-        device=str(array.device),
-        requires_grad=None,
-        memory=value_nbytes(array),
-        payload=array,
-        blob_ref=None,
-        backend_handle_id=str(id(array)),
-    )
-
-
 def _write_witness(path: str, value: Any) -> None:
     """Write the array buffer directly, preserving extended dtypes such as bfloat16."""
     import json
@@ -260,28 +212,36 @@ def _read_witness(path: str) -> Any:
 class _WitnessOutputs(Mapping[str, Any]):
     """Look up released equation outputs by raw label."""
 
-    def __init__(self, store: _SpillStore, outputs: dict[str, tuple[Any, ...]]) -> None:
+    def __init__(
+        self, store: _SpillStore, outputs: dict[str, tuple[Any, ...]], saved: Mapping[str, Any]
+    ) -> None:
         self.store = store
         self.outputs = outputs
+        self.saved = saved
 
     def restore(self, value: Any) -> Any:
         """Read a released placeholder's original value."""
         return self.store[str(id(value))] if is_released(value) else value
 
     def __getitem__(self, label: str) -> Any:
+        if label not in self.outputs:
+            return self.saved[label]
         values = tuple(self.restore(v) for v in self.outputs[label])
         return values[0] if len(values) == 1 else values
 
     def __iter__(self) -> Iterator[str]:
-        return iter(self.outputs)
+        return iter(dict.fromkeys((*self.outputs, *self.saved)))
 
     def __len__(self) -> int:
-        return len(self.outputs)
+        return len(self.outputs.keys() | self.saved.keys())
+
+    def __contains__(self, label: object) -> bool:
+        return label in self.outputs or label in self.saved
 
 
 def restore_capture_inputs(capture: Any, hidden: Mapping[str, Any]) -> Any:
     """Restore input witnesses for the multi-result slot identity check."""
-    if isinstance(hidden, ChainMap) and isinstance(hidden.maps[0], _WitnessOutputs):
-        inputs = tuple(hidden.maps[0].restore(value) for value in capture.input_values)
+    if isinstance(hidden, _WitnessOutputs):
+        inputs = tuple(hidden.restore(value) for value in capture.input_values)
         return dataclasses.replace(capture, input_values=inputs)
     return capture

@@ -196,8 +196,6 @@ class Release:
         probes and the output marks then still find its producer by identity.
         """
 
-        from .jaxpr import JaxEquationCapture
-
         ordered = list(result.captures)
         self.release(ordered)
         restore = {}
@@ -208,10 +206,15 @@ class Release:
         if restore:
             ordered = [self._restored(index, c, restore) for index, c in enumerate(ordered)]
         captures = tuple(ordered)
+        equation_ids = {id(c) for c in result.equations}
         return dataclasses.replace(
             result,
             captures=captures,
-            equations=tuple(c for c in captures if isinstance(c, JaxEquationCapture)),
+            equations=tuple(
+                c
+                for c, original in zip(captures, result.captures, strict=True)
+                if id(original) in equation_ids
+            ),
             released_capture_indices=frozenset(self.released),
         )
 

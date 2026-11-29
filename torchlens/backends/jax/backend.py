@@ -114,7 +114,6 @@ from ._raw_relabel import (
 from ._retention import is_released
 from ._site_dialect import jax_site_keys
 from ._sparse_capture import (
-    jax_tensor_ref,
     restore_capture_inputs,
     sparse_save_passes,
 )
@@ -133,6 +132,7 @@ from ._trace_graph_helpers import (
     _saved_parent_input,
     _saved_region_boundary_outputs,
     _values_close,
+    jax_tensor_ref,
 )
 from ._validation_log import (
     _JaxValidationLog,

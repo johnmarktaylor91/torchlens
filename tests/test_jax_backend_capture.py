@@ -1977,7 +1977,7 @@ def test_jax_validation_runs_metadata_invariants_before_replay() -> None:
 def test_jax_sparse_validation_fails_when_witness_is_missing() -> None:
     """Deleting a dropped equation's private witness makes replay fail closed."""
     trace = _trace_jax(_mlp, (_params(), jnp.ones((2, 3))), save=tl.func("dot_general"))
-    witnesses = trace._selective_save_hidden_payloads.maps[0]
+    witnesses = trace._selective_save_hidden_payloads
     assert witnesses.store._files
     Path(next(iter(witnesses.store._files.values()))).unlink()
     assert trace.validate_forward_pass([]) is False

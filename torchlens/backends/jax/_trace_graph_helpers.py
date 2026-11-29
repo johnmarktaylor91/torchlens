@@ -10,15 +10,19 @@ the backend module imports them.
 
 from __future__ import annotations
 
+import math
 from collections.abc import Mapping, Sequence
 from dataclasses import replace
 from typing import Any
 
 from ..._ir.container import DictKey, TupleIndex
 from ..._ir.events import is_control_edge_use
+from ..._ir.refs import TensorRef
 from ..._utils._record_group_table import record_member
+from .._finalize import value_nbytes
 from .._validation_shared import float_replay_tolerances
 from ._perturbation_probes import _all_bool_outputs, _candidate_stream
+from ._retention import is_released
 from .jaxpr import JaxEquationCapture, replay_equation
 
 
@@ -532,3 +536,46 @@ def _path_to_components(path: Sequence[Any]) -> tuple[object, ...]:
         else:
             components.append(str(entry).strip("[]'"))
     return tuple(components)
+
+
+def jax_tensor_ref(value: object, label_raw: str, *, is_tensor: bool) -> TensorRef:
+    """Build the tensor reference of one JAX event output.
+
+    Parameters
+    ----------
+    value
+        Captured output: a JAX array, another value, or a released placeholder.
+    label_raw
+        Raw TorchLens label.
+    is_tensor
+        Whether ``value`` is a JAX array.
+
+    Returns
+    -------
+    TensorRef
+        Payload-bearing for a retained array; shape, dtype and size without a
+        payload for a released value.
+    """
+
+    if is_released(value) and not isinstance(value, tuple):
+        shape = tuple(getattr(value, "shape", ()))
+        dtype = getattr(value, "dtype", None)
+        itemsize = int(getattr(dtype, "itemsize", 0) or 0)
+        memory = math.prod(shape) * itemsize
+        return TensorRef(label_raw, shape, str(dtype), None, None, memory, None, None, None)
+    if is_released(value):
+        return TensorRef(label_raw, None, None, None, None, 0, None, None, None)
+    if not is_tensor:
+        return TensorRef(label_raw, None, None, None, None, 0, value, None, str(id(value)))
+    array: Any = value
+    return TensorRef(
+        label_raw=label_raw,
+        shape=tuple(array.shape),
+        dtype=str(array.dtype),
+        device=str(array.device),
+        requires_grad=None,
+        memory=value_nbytes(array),
+        payload=array,
+        blob_ref=None,
+        backend_handle_id=str(id(array)),
+    )
