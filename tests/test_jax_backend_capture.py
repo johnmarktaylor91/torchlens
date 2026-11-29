@@ -1993,3 +1993,27 @@ def test_private_jax_witness_preserves_random_key_implementation_and_bits(tmp_pa
     restored = _read_witness(path)
     assert restored.dtype == key.dtype
     assert jnp.array_equal(random.key_data(restored), random.key_data(key))
+
+
+def test_jax_static_save_of_live_output_preserves_replay(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A selected frame output and its released parents validate after one capture."""
+    from torchlens.backends.jax import backend
+
+    derive = backend._derive_and_run
+    calls = 0
+
+    def count_calls(*args: Any, **kwargs: Any) -> Any:
+        """Count executions of the user forward."""
+        nonlocal calls
+        calls += 1
+        return derive(*args, **kwargs)
+
+    monkeypatch.setattr(backend, "_derive_and_run", count_calls)
+    sample = jnp.arange(4, dtype=jnp.float32)
+    trace = _trace_jax(lambda x: jnp.sin(x + 1), (sample,), save=tl.func("sin"))
+    assert calls == 1
+    assert [op.func_name for op in trace._layer_list if op.has_saved_activation] == ["sin"]
+    assert jnp.array_equal(
+        next(op.out for op in trace._layer_list if op.has_saved_activation), jnp.sin(sample + 1)
+    )
+    assert trace.validate_forward_pass([]) is True
