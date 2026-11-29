@@ -2857,7 +2857,7 @@
         "tests/test_io_bundle.py",
         "tests/test_io_corruption.py",
         "tests/test_io_durability_bounds.py",
-        "tests/test_io_secio_hardening.py",
+        "tests/test_io_stale_load.py",
         "tests/test_tlspec_runnable_execution.py",
         "tests/test_tlspec_runnable_r31_input_metadata_witness.py",
         "tests/test_tlspec_runnable_r67_input_structure.py",
@@ -3344,7 +3344,6 @@
         "tests/test_fastlog_reason_redaction.py",
         "tests/test_io_stale_load.py",
         "tests/test_io_streaming.py",
-        "tests/test_parity_b_paddle_cap_stream.py",
         "tests/test_r18p_streaming_lazy.py",
         "tests/test_r59_writer_toctou.py",
         "tests/test_streaming_async.py"
@@ -8985,6 +8984,11 @@
         "tests/test_ecosystem_rt_conformance.py",
         "tests/test_r18a_compat_report.py"
       ],
+      "torchlens/backends/_spill.py": [
+        "tests/test_fixa_escrow_spill.py",
+        "tests/test_parity_b_jax_cap_scopes.py",
+        "tests/test_parity_b_mlx_cap_retention.py"
+      ],
       "torchlens/backends/_trace_options.py": [
         "tests/backend_conformance/test_capability_truth.py",
         "tests/backend_parity/test_trace_option_honesty.py",
@@ -9195,9 +9199,14 @@
         "tests/test_parity_b_jax_cap_record.py"
       ],
       "torchlens/backends/jax/_retention.py": [
+        "tests/test_parity_b_adapter_jax_replay.py",
+        "tests/test_parity_b_adapter_jax_roster.py",
+        "tests/test_parity_b_adapter_jax_support.py",
         "tests/test_parity_b_jax_cap_record.py",
         "tests/test_parity_b_jax_cap_scopes.py",
-        "tests/test_parity_b_jax_interp_halt.py"
+        "tests/test_parity_b_jax_interp_halt.py",
+        "tests/test_preview_grad_tolerance_tripwires.py",
+        "tests/test_validation_reasons_structural.py"
       ],
       "torchlens/backends/jax/_return_ledger.py": [
         "tests/test_preview_teardown_contract.py"
@@ -9225,6 +9234,16 @@
         "tests/test_parity_b_jax_cap_scopes.py",
         "tests/test_parity_b_jax_interp_halt.py",
         "tests/test_parity_b_jax_interp_modules.py"
+      ],
+      "torchlens/backends/jax/_sparse_capture.py": [
+        "tests/backend_conformance/test_deviceref_vocabulary.py",
+        "tests/backend_conformance/test_preview_label_numbering.py",
+        "tests/test_parity_b_adapter_jax_replay.py",
+        "tests/test_parity_b_adapter_jax_roster.py",
+        "tests/test_parity_b_adapter_jax_support.py",
+        "tests/test_parity_b_jax_cap_scopes.py",
+        "tests/test_preview_grad_tolerance_tripwires.py",
+        "tests/test_validation_reasons_structural.py"
       ],
       "torchlens/backends/jax/_trace_graph_helpers.py": [
         "tests/backend_conformance/test_deviceref_vocabulary.py",
@@ -13575,7 +13594,6 @@
         "tests/test_io_security_r27.py",
         "tests/test_io_stale_load.py",
         "tests/test_masked_edit_portable.py",
-        "tests/test_parity_b_gradsites_engine.py",
         "tests/test_persist_honesty_intervention_spec.py",
         "tests/test_r12_import_ref_rce.py",
         "tests/test_state_hygiene_oracles.py",

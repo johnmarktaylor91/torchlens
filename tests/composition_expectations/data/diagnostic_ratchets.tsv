@@ -4,14 +4,10 @@
 # the same change. Baselines only ever DECREASE except when a deliberately added,
 # classified site moves the total.
 metric	count
-s17_total_sites	4280
+s17_total_sites	4281
 s17_uncoded_sites	1607
 s17_unclassified_sites	2010
-s18_total_sites	248
-s17_total_sites	4158
-s17_uncoded_sites	1617
-s17_unclassified_sites	2023
-s18_total_sites	247
+s18_total_sites	249
 s18_uncoded_sites	156
-s18_contract_rows	86
+s18_contract_rows	87
 public_builtin_raise_sites	0

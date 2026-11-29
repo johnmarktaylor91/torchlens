@@ -725,7 +725,7 @@ torchlens/backends/_finalize.py::finalize_single_pass_trace	150
 torchlens/backends/_finalize.py::new_preview_function_trace	100
 torchlens/backends/_finalize.py::populate_object_module_build_data	72
 torchlens/backends/jax/backend.py	4210
-torchlens/backends/jax/backend.py::JAXBackend._append_event	168
+torchlens/backends/jax/backend.py::JAXBackend._append_event	166
 torchlens/backends/jax/backend.py::JAXBackend._attach_derived_grads	166
 torchlens/backends/jax/backend.py::JAXBackend._build_jax_recurrence_grouping_graph	71
 torchlens/backends/jax/backend.py::JAXBackend._builtin_container_spec	63
@@ -734,7 +734,7 @@ torchlens/backends/jax/backend.py::JAXBackend._emit_equations	87
 torchlens/backends/jax/backend.py::JAXBackend._emit_region_capture	122
 torchlens/backends/jax/backend.py::JAXBackend._finish_trace	294
 torchlens/backends/jax/backend.py::JAXBackend._populate_pytree_module_build_data	79
-torchlens/backends/jax/backend.py::JAXBackend._validate_jax_regions	70
+torchlens/backends/jax/backend.py::JAXBackend._validate_jax_regions	67
 torchlens/backends/jax/backend.py::JAXBackend.capture_trace	325
 torchlens/backends/jax/backend.py::_experimental_per_op_boundary_vjp_oracle	79
 torchlens/backends/jax/backend.py::_finite_difference_directional_check	83
@@ -802,7 +802,7 @@ torchlens/backends/tf/op_callback_capture.py::TFEagerCaptureSession._emit_source
 torchlens/backends/tf/op_callback_capture.py::TFEagerCaptureSession._event_for_output	159
 torchlens/backends/tf/op_callback_capture.py::TFEagerCaptureSession._parents_for_inputs	86
 torchlens/backends/tf/op_callback_capture.py::TFEagerCaptureSession._record_context	74
-torchlens/backends/tf/validation.py	1069
+torchlens/backends/tf/validation.py	1065
 torchlens/backends/tf/validation.py::_validate_self_consistency	85
 torchlens/backends/tf/validation.py::validate_tf_trace_detailed	79
 torchlens/backends/tinygrad/backend.py	2973

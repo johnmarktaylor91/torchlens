@@ -5,13 +5,13 @@ renaming a module and commit the result. Each row is a module's first docstring 
 so a wrong row is fixed in the module's docstring, not here. The index follows the tree:
 a package move shows up on the next run with no edit to the generator.
 
-90 packages, 1894 modules, 741840 lines, 0 modules without a docstring.
+90 packages, 1898 modules, 742718 lines, 0 modules without a docstring.
 
 ## Packages
 
 | Package | What it holds | Modules | Lines |
 | --- | --- | ---: | ---: |
-| `torchlens` | TorchLens - extract outs and metadata from PyTorch models. | 86 | 35558 |
+| `torchlens` | TorchLens - extract outs and metadata from PyTorch models. | 86 | 35560 |
 | `torchlens._autoroute` | TorchLens auto-routing registries. | 7 | 1560 |
 | `torchlens._autoroute.input` | Input auto-routing registry namespace. | 1 | 27 |
 | `torchlens._autoroute.output` | Output auto-routing registry namespace. | 1 | 27 |
@@ -23,7 +23,7 @@ a package move shows up on the next run with no edit to the generator.
 | `torchlens._distributed` | Honest detection of distributed (DTensor / device-mesh / TP / PP) model state. | 5 | 3101 |
 | `torchlens._ecosystem` | TorchLens ecosystem runtime: provider discovery. | 2 | 602 |
 | `torchlens._extraction` | Private implementation of dataset extraction. | 20 | 11066 |
-| `torchlens._io` | Portable I/O primitives for TorchLens model logs (declared re-export FACADE). | 70 | 38000 |
+| `torchlens._io` | Portable I/O primitives for TorchLens model logs (declared re-export FACADE). | 71 | 38193 |
 | `torchlens._io.format3` | The 2.38 saved format: typed JSON records plus safetensors blobs, no pickle. | 26 | 9245 |
 | `torchlens._ir` | Internal backend-neutral IR for TorchLens capture unification. | 25 | 12739 |
 | `torchlens._merged` | Cross-rank trace merging. | 15 | 6005 |
@@ -42,7 +42,7 @@ a package move shows up on the next run with no edit to the generator.
 | `torchlens._trace_core` | Private per-trace semantic store substrate (trace_core_design.md). | 16 | 4635 |
 | `torchlens._utils` | Shared helpers used by two or more TorchLens packages. | 75 | 24112 |
 | `torchlens._utils.rng` | RNG state for reproducible capture and replay, and the host-nondeterminism monitor. | 18 | 6456 |
-| `torchlens._visualization` | Computational graph visualization via Graphviz. | 112 | 50023 |
+| `torchlens._visualization` | Computational graph visualization via Graphviz. | 113 | 50111 |
 | `torchlens._visualization._rank_layout_internal` | Internal rank layout backend for TorchLens visualization. | 2 | 1150 |
 | `torchlens._visualization._summary_internal` | Text helpers for ''Trace'' objects: the compact repr and the provenance block. | 3 | 757 |
 | `torchlens._visualization.lenses` | TorchLens semantic lenses: the themes roster and its honesty machinery. | 8 | 2486 |
@@ -54,15 +54,15 @@ a package move shows up on the next run with no edit to the generator.
 | `torchlens.attribution` | Input-attribution methods for TorchLens. | 31 | 15152 |
 | `torchlens.attribution._graph` | Attribution graphs: direct linear effects between transcoder features, errors, tokens and logits. | 7 | 2550 |
 | `torchlens.attribution._onebackward` | One-backward attribution reads: one backward pass seeded at gradient edges resolved from existing op fields, returned as a :class:'ReadTa... | 11 | 3881 |
-| `torchlens.backends` | Backend Protocol and public registry exports for TorchLens adapters. | 27 | 8463 |
+| `torchlens.backends` | Backend Protocol and public registry exports for TorchLens adapters. | 28 | 8555 |
 | `torchlens.backends._backward_native` | Native backward capture, one private module per backend. | 8 | 3837 |
 | `torchlens.backends._protocols` | Per-backend ''BackendProtocol'' objects, kept import-light. | 8 | 927 |
-| `torchlens.backends._replay_adapters` | Private per-backend replay adapters (see :mod:'._contract'). | 10 | 4984 |
+| `torchlens.backends._replay_adapters` | Private per-backend replay adapters (see :mod:'._contract'). | 10 | 5004 |
 | `torchlens.backends._rng_capture` | Random-state capture and replay for the non-PyTorch backends (private). | 5 | 1591 |
-| `torchlens.backends.jax` | JAX backend exports. | 34 | 12573 |
-| `torchlens.backends.mlx` | MLX backend for TorchLens. | 24 | 8927 |
+| `torchlens.backends.jax` | JAX backend exports. | 35 | 13094 |
+| `torchlens.backends.mlx` | MLX backend for TorchLens. | 24 | 8854 |
 | `torchlens.backends.paddle` | Paddle backend. | 24 | 9037 |
-| `torchlens.backends.tf` | TensorFlow backend exports. | 28 | 11031 |
+| `torchlens.backends.tf` | TensorFlow backend exports. | 28 | 11062 |
 | `torchlens.backends.tinygrad` | tinygrad backend. | 21 | 6824 |
 | `torchlens.backends.torch` | Torch backend implementation package for TorchLens capture. | 140 | 59511 |
 | `torchlens.bridge` | External-tool bridge namespace. | 28 | 8876 |
@@ -99,14 +99,14 @@ a package move shows up on the next run with no edit to the generator.
 | `torchlens.trackers` | Experiment-tracker integration: one watch engine produces tensor-free statistics records, and sinks (TensorBoard, Weights & Biases, JSONL... | 15 | 5231 |
 | `torchlens.transformer` | Static transformer pictures: token-labeled attention heatmaps, logit-lens and per-token loss strips, and attention annotated with measure... | 15 | 5407 |
 | `torchlens.transforms` | Built-in activation transforms: one contract, declared not sniffed. | 13 | 6105 |
-| `torchlens.validation` | Validation subpackage for saved activations, backward capture, and invariants. | 89 | 34770 |
+| `torchlens.validation` | Validation subpackage for saved activations, backward capture, and invariants. | 89 | 34774 |
 | `torchlens.viz` | Visualization convenience namespace for TorchLens. | 10 | 2755 |
 
 ## Modules by package
 
 ### `torchlens`
 
-TorchLens - extract outs and metadata from PyTorch models. (86 modules, 35558 lines)
+TorchLens - extract outs and metadata from PyTorch models. (86 modules, 35560 lines)
 
 | Module | What it holds | Lines |
 | --- | --- | ---: |
@@ -186,7 +186,7 @@ TorchLens - extract outs and metadata from PyTorch models. (86 modules, 35558 li
 | `_validation_entry_options` | Torch-only keywords of the forward validation doors: check, collect and route them. | 86 |
 | `_validation_retrace_saves` | Which outputs validation's reproducibility re-trace saves, and the check that it saved enough. | 165 |
 | `_validation_state_snapshot` | Restore snapshots and copy-failure reporting for forward validation. | 421 |
-| `_validation_status` | Replay-validation status objects. | 772 |
+| `_validation_status` | Replay-validation status objects. | 774 |
 | `dataset_extraction` | Batched dataset extraction with a self-describing, resumable disk artifact. | 787 |
 | `differential` | The ONE guarded cross-capture delta projection (leverage B15). | 369 |
 | `facets` | Lazy alias module: ''torchlens.facets'' is :mod:'torchlens._semantic.facets'. | 15 |
@@ -510,7 +510,7 @@ Private implementation of dataset extraction. (20 modules, 11066 lines)
 
 ### `torchlens._io`
 
-Portable I/O primitives for TorchLens model logs (declared re-export FACADE). (70 modules, 38000 lines)
+Portable I/O primitives for TorchLens model logs (declared re-export FACADE). (71 modules, 38193 lines)
 
 | Module | What it holds | Lines |
 | --- | --- | ---: |
@@ -551,12 +551,13 @@ Portable I/O primitives for TorchLens model logs (declared re-export FACADE). (7
 | `_skipped_blobs` | Non-strict save: null the refs of blobs the payload codec skipped, and fix the saved counts. | 95 |
 | `_small_raw` | Bounded portable previews of raw inputs and outputs under ''save_raw_input="small"''. | 366 |
 | `_source_privacy` | Source-embedding privacy policy for portable saves (split from scrub.py). | 479 |
+| `_staging` | Sibling staging folders of a saved artifact: discovery, failure settlement, stale-load refusal. | 218 |
 | `_tlspec_identity` | Model identity and backend runtime fields of the unified ''.tlspec'' manifest. | 443 |
 | `_tlspec_json_helpers` | Pure value helpers for the unified ''.tlspec'' manifest writer. | 93 |
 | `_torch_symbols` | Load/decode/exec-path re-export of the canonical ''torch_attr'' helper. | 16 |
 | `_trace_sidecars` | Files a trace save writes beside its record tables: the intervention recipe and replay recipes. | 56 |
 | `accessor_rebuild` | Rebuild weakref-backed model accessors after finalization or rehydrate. | 159 |
-| `bundle` | Portable directory-bundle save/load helpers for TorchLens model logs. | 3702 |
+| `bundle` | Portable directory-bundle save/load helpers for TorchLens model logs. | 3676 |
 | `bundle_container` | Bundle-container loading for ''tl.load'': ''bundle.json'' and its members. | 360 |
 | `bundle_metadata` | Bundle-metadata (''bundle.json'') section + member-relation loading. | 314 |
 | `field_registry` | Persisted-field registry: the one queryable index of the tlspec envelope. | 286 |
@@ -582,7 +583,7 @@ Portable I/O primitives for TorchLens model logs (declared re-export FACADE). (7
 | `streaming` | Streaming bundle writer used during forward-pass out capture. | 992 |
 | `streaming_async` | Bounded single-worker write pipeline behind the async streaming bundle writer. | 236 |
 | `tensor_policy` | Compatibility checks for tensors saved into portable bundles. | 159 |
-| `tlspec` | Unified ''.tlspec'' manifest writer helpers. | 750 |
+| `tlspec` | Unified ''.tlspec'' manifest writer helpers. | 751 |
 | `writer_contract` | The normative writer contract and its digest (ecosystem MEMO 3.1). | 151 |
 
 ### `torchlens._io.format3`
@@ -1059,7 +1060,7 @@ RNG state for reproducible capture and replay, and the host-nondeterminism monit
 
 ### `torchlens._visualization`
 
-Computational graph visualization via Graphviz. (112 modules, 50023 lines)
+Computational graph visualization via Graphviz. (113 modules, 50111 lines)
 
 | Module | What it holds | Lines |
 | --- | --- | ---: |
@@ -1080,11 +1081,12 @@ Computational graph visualization via Graphviz. (112 modules, 50023 lines)
 | `_collapse_frontier` | Frontier records and merge algebra for the collapse optimizer. | 216 |
 | `_collapse_runs` | Run-fold legality over indexed flow adjacency, de-quadratic. | 349 |
 | `_collapse_signatures` | Structural fingerprints for collapse fold honesty, with the B1 memo cache. | 370 |
+| `_collapsed_call_currency` | Module-call currency for rolled edges and labels that touch a collapsed module box. | 190 |
 | `_color_sources` | Resolve the non-string ''color_by='' sources of ''Trace.draw''. | 122 |
 | `_condensed_flow` | Child condensed-flow-graph construction for smart module collapse. | 811 |
 | `_container_edges` | Edge labels that name a container slot (dict key, list index, dataclass field). | 148 |
 | `_draw_validation` | Draw-option validation (extracted from ''_render_dot'' per the file-size ratchet). | 186 |
-| `_edge_multiplicity` | Rendered-edge multiplicity disclosure: dedupe registry helpers. | 354 |
+| `_edge_multiplicity` | Argument-position edge labels and the same-pair parallel argument-edge merge. | 259 |
 | `_edge_shapes` | Optional producer-shape annotations on resolved forward edges. | 97 |
 | `_edit_change` | Value-change marks for the interventions view: which ops an edit changed. | 305 |
 | `_edit_highlighter` | The downstream highlighter: a translucent purple stroke under changed arrows and nodes. | 348 |
@@ -1128,10 +1130,10 @@ Computational graph visualization via Graphviz. (112 modules, 50023 lines)
 | `_rank_segments` | Segment boxes for the rank backend (collapse, the ''__segment__'' half). | 166 |
 | `_render_common` | Shared render types, constants, and imports for Graphviz rendering. | 898 |
 | `_render_dot` | DOT orchestration and SVG composition helpers for Graphviz rendering. | 1711 |
-| `_render_edges` | Edge and endpoint helper functions for Graphviz rendering. | 1872 |
+| `_render_edges` | Edge and endpoint helper functions for Graphviz rendering. | 1815 |
 | `_render_entrypoints` | Public backward and combined-graph rendering entrypoints. | 612 |
 | `_render_flow` | Focus, skip, container, and sibling setup helpers for Graphviz rendering. | 1998 |
-| `_render_leaf` | Leaf helper functions for Graphviz rendering. | 2111 |
+| `_render_leaf` | Leaf helper functions for Graphviz rendering. | 2110 |
 | `_render_module_scope` | Module-scope placement for rendered edges and rolled endpoints. | 269 |
 | `_render_names` | Render names shared by the renderer and the lens and surgery layers above it. | 55 |
 | `_render_node_parts` | Label parts for Graphviz nodes: integer ranges, buffer addresses, module-box outputs. | 104 |
@@ -1139,7 +1141,7 @@ Computational graph visualization via Graphviz. (112 modules, 50023 lines)
 | `_render_ordering` | Sibling-ordering resolution and verification for the forward DOT pipeline. | 714 |
 | `_render_regions` | Nested module-cluster (region) emission for the forward DOT pipeline. | 517 |
 | `_render_utils` | Internal Graphviz rendering helpers shared across rendering paths. | 675 |
-| `_rolled_edges` | Rolled-view recurrence edges: node spacing and pass labels. | 42 |
+| `_rolled_edges` | Rolled-view recurrence edges: node spacing and pass labels. | 93 |
 | `_segment_descriptors` | Segment descriptor construction and label derivation for collapse plans. | 449 |
 | `_stacking` | Rank (stacking) channel: annotation -> same-graphviz-rank groups. | 272 |
 | `_surgery_diff` | Site-key-first surgery diff: two captures, joined on identity. | 490 |
@@ -1347,7 +1349,7 @@ One-backward attribution reads: one backward pass seeded at gradient edges resol
 
 ### `torchlens.backends`
 
-Backend Protocol and public registry exports for TorchLens adapters. (27 modules, 8463 lines)
+Backend Protocol and public registry exports for TorchLens adapters. (28 modules, 8555 lines)
 
 | Module | What it holds | Lines |
 | --- | --- | ---: |
@@ -1375,6 +1377,7 @@ Backend Protocol and public registry exports for TorchLens adapters. (27 modules
 | `_reverse_engine` | Reverse gradient engine over a captured graph, through a backend's replay adapter. | 227 |
 | `_root_frames` | The root call's frame in preview op module stacks. | 76 |
 | `_scorecard_rows` | ''backend_scorecard:<name>'' rows for ''tl.report.doctor''. | 210 |
+| `_spill` | Private on-disk replay witnesses shared by selective capture backends. | 92 |
 | `_trace_options` | Per-backend trace-option vocabularies (leaf module: no registry import). | 191 |
 | `_validation_shared` | Backend-neutral helpers shared by the preview backends' validation modules. | 208 |
 | `registry` | Public backend registry for TorchLens capture and validation. | 619 |
@@ -1411,7 +1414,7 @@ Per-backend ''BackendProtocol'' objects, kept import-light. (8 modules, 927 line
 
 ### `torchlens.backends._replay_adapters`
 
-Private per-backend replay adapters (see :mod:'._contract'). (10 modules, 4984 lines)
+Private per-backend replay adapters (see :mod:'._contract'). (10 modules, 5004 lines)
 
 | Module | What it holds | Lines |
 | --- | --- | ---: |
@@ -1424,7 +1427,7 @@ Private per-backend replay adapters (see :mod:'._contract'). (10 modules, 4984 l
 | `mlx` | MLX replay adapter: thin wrappers over the replay the MLX validator runs. | 251 |
 | `paddle` | Private Paddle replay adapter (wave B contract, ''_replay_adapters._contract''). | 788 |
 | `tf` | TensorFlow replay adapter: thin wrappers over the TensorFlow validator's replay. | 640 |
-| `tinygrad` | tinygrad replay adapter: per-op replay, derivative and recipe over the validator's replay. | 734 |
+| `tinygrad` | tinygrad replay adapter: per-op replay, derivative and recipe over the validator's replay. | 754 |
 
 ### `torchlens.backends._rng_capture`
 
@@ -1440,12 +1443,12 @@ Random-state capture and replay for the non-PyTorch backends (private). (5 modul
 
 ### `torchlens.backends.jax`
 
-JAX backend exports. (34 modules, 12573 lines)
+JAX backend exports. (35 modules, 13094 lines)
 
 | Module | What it holds | Lines |
 | --- | --- | ---: |
 | `__init__` | JAX backend exports. | 7 |
-| `_capture_scopes` | Capture-time hook calls into the optional random-state and backward modules. | 104 |
+| `_capture_scopes` | Capture-time hook calls into the optional random-state and backward modules. | 125 |
 | `_closure_consts` | Closure-constant readability check for a JAX function-root capture. | 49 |
 | `_converted_grads` | Derived gradients for module roots and closure constants, over the captured jaxpr. | 283 |
 | `_edit_helpers` | JAX-native application of capture-time intervention helpers and hook results. | 213 |
@@ -1466,12 +1469,13 @@ JAX backend exports. (34 modules, 12573 lines)
 | `_pytree_param_barcodes` | Param barcodes on JAX pytree-module ops, stamped before recurrence grouping. | 43 |
 | `_raw_relabel` | Raw-label helpers for finishing a JAX trace: lineage relabel, equivalence members, sources. | 79 |
 | `_record` | The JAX ''tl.record'' producer: lean per-equation events, values only when selected. | 248 |
-| `_retention` | Payload retention decided at JAX capture time. | 74 |
+| `_retention` | Payload retention decided at JAX capture time. | 280 |
 | `_return_ledger` | Trace-time ledger for JAX module returns (the leaf half of ''_module_return_probe''). | 69 |
 | `_site_dialect` | THE JAX SITE DIALECT for ''site_key_v1'' minting. | 72 |
 | `_source_lines` | Source lines for JAX equations: ''source_info'' tracebacks as torch-style frames. | 163 |
 | `_source_path_components` | Source-path component normalization for JAX equation captures. | 44 |
-| `_trace_graph_helpers` | Trace-graph helpers for the JAX backend's validation oracles. | 534 |
+| `_sparse_capture` | Selective ''save='' decided at JAX capture time: unselected values are never retained. | 247 |
+| `_trace_graph_helpers` | Trace-graph helpers for the JAX backend's validation oracles. | 581 |
 | `_validation_log` | Per-run validation decision log for the JAX backend. | 153 |
 | `_zero_annihilator` | Zero-annihilator value proof for the JAX backend's perturbation oracle. | 88 |
 | `backend` | Jaxpr-first JAX backend. | 4210 |
@@ -1481,7 +1485,7 @@ JAX backend exports. (34 modules, 12573 lines)
 
 ### `torchlens.backends.mlx`
 
-MLX backend for TorchLens. (24 modules, 8927 lines)
+MLX backend for TorchLens. (24 modules, 8854 lines)
 
 | Module | What it holds | Lines |
 | --- | --- | ---: |
@@ -1497,7 +1501,7 @@ MLX backend for TorchLens. (24 modules, 8927 lines)
 | `_replay_args` | Saved-payload lookup and replay-argument reconstruction for MLX validation. | 216 |
 | `_replay_frames` | Module-call frames for the MLX AD replay observers. | 53 |
 | `_replay_status` | Replay-status helpers for the MLX validator (private). | 172 |
-| `_retention` | Capture-time retention for MLX ''save='' and structure-only captures (private). | 354 |
+| `_retention` | Capture-time retention for MLX ''save='' and structure-only captures (private). | 281 |
 | `_source_frames` | User source lines for MLX operations (''Op.code_context''). | 164 |
 | `_tap_observers` | MLX intermediate-gradient tap observers and the array helpers they share. | 552 |
 | `backend` | MLX implementation of the capture backend Protocol. | 2409 |
@@ -1543,7 +1547,7 @@ Paddle backend. (24 modules, 9037 lines)
 
 ### `torchlens.backends.tf`
 
-TensorFlow backend exports. (28 modules, 11031 lines)
+TensorFlow backend exports. (28 modules, 11062 lines)
 
 | Module | What it holds | Lines |
 | --- | --- | ---: |
@@ -1557,9 +1561,9 @@ TensorFlow backend exports. (28 modules, 11031 lines)
 | `_helper_hooks` | TensorFlow applications of the built-in edit helpers. | 218 |
 | `_intervention_hooks` | Leaf helpers for the TensorFlow intervention layer (no imports from the capture core). | 132 |
 | `_intervention_plan` | TensorFlow intervention site and plan records (leaf: no capture-core imports). | 74 |
-| `_raw_op_replay` | Raw-op replay kernels for TensorFlow validation. | 457 |
+| `_raw_op_replay` | Raw-op replay kernels for TensorFlow validation. | 460 |
 | `_record` | The TensorFlow ''tl.record'' producer: lean per-op events, values only when selected. | 267 |
-| `_replay_exemptions` | Per-op decisions the TensorFlow validator takes before replaying an op. | 174 |
+| `_replay_exemptions` | Per-op decisions the TensorFlow validator takes before replaying an op. | 206 |
 | `_retention` | Capture-time retention for the TensorFlow eager path. | 135 |
 | `_source_context` | Source lines for TensorFlow eager ops: the user frames that ran each op. | 115 |
 | `_tensor_leaves` | Tensor-leaf helpers shared by the TensorFlow intervention engine (file cap split). | 62 |
@@ -1574,7 +1578,7 @@ TensorFlow backend exports. (28 modules, 11031 lines)
 | `interventions` | TensorFlow static-label intervention layer. | 799 |
 | `modules` | TensorFlow module discovery, call-stack patching, and parameter logs. | 773 |
 | `op_callback_capture` | TensorFlow eager op-callback capture engine. | 1047 |
-| `validation` | Non-vacuous replay validation for the TensorFlow eager backend. | 1069 |
+| `validation` | Non-vacuous replay validation for the TensorFlow eager backend. | 1065 |
 
 ### `torchlens.backends.tinygrad`
 
@@ -2517,14 +2521,14 @@ Built-in activation transforms: one contract, declared not sniffed. (13 modules,
 
 ### `torchlens.validation`
 
-Validation subpackage for saved activations, backward capture, and invariants. (89 modules, 34770 lines)
+Validation subpackage for saved activations, backward capture, and invariants. (89 modules, 34774 lines)
 
 | Module | What it holds | Lines |
 | --- | --- | ---: |
 | `__init__` | Validation subpackage for saved activations, backward capture, and invariants. | 135 |
 | `_autograd_grad_replay` | Faithful replay of an in-forward ''torch.autograd.grad'' boundary op. | 797 |
 | `_backward` | Validation helpers for backward-pass grad capture. | 820 |
-| `_backward_neutral` | Backward validation for backends whose backward pass is recorded natively. | 253 |
+| `_backward_neutral` | Backward validation for backends whose backward pass is recorded natively. | 257 |
 | `_backward_state` | Model-state guards and parameter-gradient evidence for backward validation. | 250 |
 | `_carried_graph` | Typed refusal for a stock backward that reaches a graph an earlier backward freed. | 111 |
 | `_completeness_backstop` | Completeness backstop census: dispatcher-witness counts against captured ops. | 257 |
