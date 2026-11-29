@@ -4738,6 +4738,38 @@
  {
   "ambiguous": true,
   "field": "modules",
+  "file": "torchlens/_visualization/_collapsed_call_currency.py",
+  "has_default": false,
+  "sites": 3,
+  "via_getattr": false
+ },
+ {
+  "ambiguous": true,
+  "field": "modules",
+  "file": "torchlens/_visualization/_collapsed_call_currency.py",
+  "has_default": true,
+  "sites": 1,
+  "via_getattr": true
+ },
+ {
+  "ambiguous": false,
+  "field": "source_trace",
+  "file": "torchlens/_visualization/_collapsed_call_currency.py",
+  "has_default": false,
+  "sites": 1,
+  "via_getattr": false
+ },
+ {
+  "ambiguous": false,
+  "field": "source_trace",
+  "file": "torchlens/_visualization/_collapsed_call_currency.py",
+  "has_default": true,
+  "sites": 1,
+  "via_getattr": true
+ },
+ {
+  "ambiguous": true,
+  "field": "modules",
   "file": "torchlens/_visualization/_condensed_flow.py",
   "has_default": false,
   "sites": 1,

@@ -6835,6 +6835,16 @@
         "tests/test_scaling_ladder.py",
         "tests/test_viz_fold_honesty.py"
       ],
+      "torchlens/_visualization/_collapsed_call_currency.py": [
+        "tests/test_auto_collapse_atomic_spans.py",
+        "tests/test_auto_collapse_hardening.py",
+        "tests/test_auto_collapse_metrics.py",
+        "tests/test_collapse_rolling_suffix_linearity.py",
+        "tests/test_combined_visualization.py",
+        "tests/test_conditional_fallthrough_outcome.py",
+        "tests/test_r18j_recurrent_render.py",
+        "tests/test_render_bugs.py"
+      ],
       "torchlens/_visualization/_color_sources.py": [
         "tests/test_color_sources_optional_kit.py"
       ],
