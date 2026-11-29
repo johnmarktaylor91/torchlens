@@ -118,7 +118,12 @@ def range_contains_point(span: SourceRange, line: int, col: int) -> bool:
         ``True`` when the point falls within the span.
     """
 
-    return (span[0], span[1]) <= (line, col) <= (span[2], span[3])
+    start_line, start_col, end_line, end_col = span
+    return (
+        start_line <= line <= end_line
+        and (line != start_line or start_col <= col)
+        and (line != end_line or col <= end_col)
+    )
 
 
 def range_contains_range(outer: SourceRange, inner: SourceRange) -> bool:

@@ -18,6 +18,7 @@ from typing import Any
 #: Exact leaf classes that are never tuples, lists, dicts or dataclasses.
 _ATOMIC_CLASSES = frozenset({str, int, float, bool, bytes, complex, type(None)})
 _ABSENT = object()
+_SEQUENCE_TYPES = (tuple, list)
 
 
 def dataclass_field_names(value: Any, cache: dict[type, tuple[str, ...] | None]) -> Any:
@@ -54,7 +55,7 @@ def template_has_leaf(
         return False
     if cache is None:
         cache = {}
-    if isinstance(value, (tuple, list)):
+    if isinstance(value, _SEQUENCE_TYPES):
         items: Any = value
     elif isinstance(value, dict):
         items = value.values()

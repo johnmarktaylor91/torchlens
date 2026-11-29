@@ -277,10 +277,9 @@ class ScopeEntry:
 
         matches: list[BranchInterval] = []
         for interval in self.branch_intervals:
-            if col is None:
-                if range_contains_line(interval.span, line):
-                    matches.append(interval)
-            elif range_contains_point(interval.span, line, col):
+            if interval.span[0] <= line <= interval.span[2] and (
+                col is None or range_contains_point(interval.span, line, col)
+            ):
                 matches.append(interval)
 
         if col is None:
@@ -864,10 +863,9 @@ def classify_bool(filename: str, line: int, col: int | None = None) -> BoolClass
 
     consumers: list[BoolConsumer] = []
     for consumer in file_index.bool_consumers:
-        if col is None:
-            if range_contains_line(consumer.span, line):
-                consumers.append(consumer)
-        elif range_contains_point(consumer.span, line, col):
+        if consumer.span[0] <= line <= consumer.span[2] and (
+            col is None or range_contains_point(consumer.span, line, col)
+        ):
             consumers.append(consumer)
 
     if col is None:
@@ -1257,11 +1255,8 @@ def _find_candidate_calls(
         entry
         for entry in file_index.scope_calls(scope)
         if (func_name is None or entry.visible_name == func_name)
-        and (
-            range_contains_line(entry.span, line)
-            if col is None
-            else range_contains_point(entry.span, line, col)
-        )
+        and entry.span[0] <= line <= entry.span[2]
+        and (col is None or range_contains_point(entry.span, line, col))
     ]
     if not matches:
         return []
