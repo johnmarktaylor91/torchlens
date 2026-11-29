@@ -31,9 +31,6 @@ def _replay_raw_op(capture: TFOpCapture, inputs: Sequence[Any]) -> Any:
         Replayed TensorFlow output tensor.
     """
 
-    if capture.op_type in {"ZerosLike", "OnesLike"}:
-        with _state.pause_logging():
-            return getattr(_raw(capture), capture.op_type)(x=inputs[0])
     replay = _raw_op_dispatch().get(capture.op_type)
     if replay is None:
         raise ValueError(f"op is not raw-op replayable: {capture.op_type}")
@@ -80,6 +77,8 @@ def _raw_op_dispatch() -> dict[str, Callable[[TFOpCapture, Sequence[Any]], Any]]
         "Mean": _replay_mean,
         "Mul": lambda item, args: _raw(item).Mul(x=args[0], y=args[1]),
         "Neg": lambda item, args: _raw(item).Neg(x=args[0]),
+        "OnesLike": lambda item, args: _raw(item).OnesLike(x=args[0]),
+        "ZerosLike": lambda item, args: _raw(item).ZerosLike(x=args[0]),
         "Pad": lambda item, args: _raw(item).Pad(input=args[0], paddings=args[1]),
         "RealDiv": lambda item, args: _raw(item).RealDiv(x=args[0], y=args[1]),
         "Relu": lambda item, args: _raw(item).Relu(features=args[0]),
@@ -93,13 +92,17 @@ def _raw_op_dispatch() -> dict[str, Callable[[TFOpCapture, Sequence[Any]], Any]]
             y=args[1],
         ),
         "Sub": lambda item, args: _raw(item).Sub(x=args[0], y=args[1]),
-        "Squeeze": lambda item, args: _raw(item).Squeeze(
-            input=args[0],
-            axis=_optional_int_list(item.attrs.get("squeeze_dims")),
-        ),
+        "Squeeze": _replay_squeeze,
         "Tanh": lambda item, args: _raw(item).Tanh(x=args[0]),
         "Transpose": lambda item, args: _raw(item).Transpose(x=args[0], perm=args[1]),
     }
+
+
+def _replay_squeeze(capture: TFOpCapture, inputs: Sequence[Any]) -> Any:
+    """Replay Squeeze with the captured dimensions."""
+    return _raw(capture).Squeeze(
+        input=inputs[0], axis=_optional_int_list(capture.attrs.get("squeeze_dims"))
+    )
 
 
 def _raw(_capture: TFOpCapture) -> Any:

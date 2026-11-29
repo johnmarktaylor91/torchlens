@@ -56,7 +56,7 @@ _VALIDATOR_KERNEL_OPS = frozenset(
         "Fill", "GatherV2", "Greater", "Less", "Log", "MatMul", "MaxPool", "Maximum", "Mean",
         "Minimum", "Mul", "Neg", "Pad", "Pow", "Prod", "RealDiv", "Relu", "Relu6", "Reshape",
         "Rsqrt", "SelectV2", "Sigmoid", "Sin", "Slice", "Softmax", "Sqrt", "SquaredDifference",
-        "Squeeze", "Sub", "Sum", "Tanh", "Tile", "Transpose",
+        "Squeeze", "Sub", "Sum", "Tanh", "Tile", "Transpose", "ZerosLike", "OnesLike",
     }
 )  # fmt: skip
 

@@ -77,7 +77,7 @@ def _static_shape(out: Any, tf: Any) -> Any:
     """``out``'s shape as a host list when fully known, else its runtime shape.
 
     A host-list shape keeps the replacement a literal producer (``Fill`` with no
-    graph parents) that replay validation classifies, unlike ``ZerosLike``.
+    graph parents) that has no parent values to perturb during replay.
     """
 
     return out.shape.as_list() if out.shape.is_fully_defined() else tf.shape(out)
