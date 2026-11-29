@@ -110,21 +110,22 @@ jobs:
             --index-url https://download.pytorch.org/whl/cpu \
             --extra-index-url https://pypi.org/simple \
             --index-strategy unsafe-best-match \
-            captum sae-lens rsatoolbox cairosvg
+            -e ".[tlens-oracle]" captum sae-lens rsatoolbox cairosvg
           uv pip check
           python -c 'import lightning, timm, torchvision.ops; print("bridge env imports OK")'
 
       - name: Bridge adapters and cairosvg collision gate (executed floor)
         # The whole point is that these STOP skipping here. Floors are
-        # PER FILE and exact (11 bridge tests, 4 label-geometry tests,
+        # additionally pinned by node ID for every bridge test (the launch suite
+        # and direct real-Captum oracle), plus the 4 label-geometry tests,
         # counted 2026-08-16): the old aggregate floor of 5 stayed green
         # with every named family skipped (r7 R79).
         run: |
-          pytest tests/test_bridges_launch.py \
+          pytest tests/test_bridges_launch.py tests/test_bridge_real_captum.py \
             --junitxml="${{ runner.temp }}/junit/bridge.junit.xml" --tb=short -q
           pytest tests/test_label_geometry.py \
             --junitxml="${{ runner.temp }}/junit/labelgeom.junit.xml" --tb=short -q
-          echo "bridge.junit.xml 11" >> "${{ runner.temp }}/junit/legs.floor"
+          echo "bridge.junit.xml 11 --passed-ids tests/tiers/weekly_bridge_passed_ids.txt" >> "${{ runner.temp }}/junit/legs.floor"
           echo "labelgeom.junit.xml 4" >> "${{ runner.temp }}/junit/legs.floor"
 
       - name: Run slow tests

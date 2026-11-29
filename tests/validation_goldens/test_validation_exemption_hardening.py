@@ -2354,14 +2354,14 @@ def test_pass_count_consistency_fires_on_ops_key_mismatch() -> None:
     fake_trace = SimpleNamespace(
         _layer_logs={
             "layer_1_1": SimpleNamespace(
-                ops={1: SimpleNamespace(pass_index=1, num_passes=2)},
+                ops={1: SimpleNamespace(pass_number=1, num_passes=2)},
                 num_passes=2,
             ),
         },
         _layer_num_calls={},
     )
 
-    with pytest.raises(MetadataInvariantError, match="pass_count_consistency"):
+    with pytest.raises(MetadataInvariantError, match=r"ops keys \[1\] do not match num_passes=2"):
         _check_pass_count_consistency(fake_trace)  # type: ignore[arg-type]
 
 

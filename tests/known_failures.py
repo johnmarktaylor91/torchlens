@@ -71,33 +71,8 @@ KNOWN_FAILURES: tuple[KnownFailure, ...] = (
         tracking="round-2 (lane-L8-ci-fix / lane-L17-integrate)",
     ),
     KnownFailure(
-        nodeid="tests/test_real_world_models.py::test_detr",
-        reason="assert False: validate_forward_pass(...) returned False",
-        tracking="round-2 (lane-L8-ci-fix / lane-L17-integrate)",
-    ),
-    KnownFailure(
-        nodeid="tests/test_real_world_models.py::test_fasterrcnn_mobilenet_eval",
-        reason="assert False: validate_forward_pass(...) returned False",
-        tracking="round-2 (lane-L8-ci-fix / lane-L17-integrate)",
-    ),
-    KnownFailure(
-        nodeid="tests/test_real_world_models.py::test_fasterrcnn_mobilenet_train",
-        reason="assert False: validate_forward_pass(...) returned False",
-        tracking="round-2 (lane-L8-ci-fix / lane-L17-integrate)",
-    ),
-    KnownFailure(
         nodeid="tests/test_real_world_models.py::test_fcos_resnet50_train",
         reason="assert False: validate_forward_pass(...) returned False",
-        tracking="round-2 (lane-L8-ci-fix / lane-L17-integrate)",
-    ),
-    KnownFailure(
-        nodeid="tests/test_real_world_models.py::test_gatv2_pyg",
-        reason="assert False: validate_forward_pass(...) returned False",
-        tracking="round-2 (lane-L8-ci-fix / lane-L17-integrate)",
-    ),
-    KnownFailure(
-        nodeid="tests/test_real_world_models.py::test_gptj",
-        reason="ValueError: A transposed window map requires a positive output extent.",
         tracking="round-2 (lane-L8-ci-fix / lane-L17-integrate)",
     ),
     KnownFailure(
@@ -128,16 +103,6 @@ KNOWN_FAILURES: tuple[KnownFailure, ...] = (
     KnownFailure(
         nodeid="tests/test_real_world_models.py::test_ssd300_vgg16_train",
         reason="assert False: validate_forward_pass(...) returned False",
-        tracking="round-2 (lane-L8-ci-fix / lane-L17-integrate)",
-    ),
-    KnownFailure(
-        nodeid="tests/test_real_world_models.py::test_timm_efficientformer",
-        reason="validate_forward_pass fail-closed: deepcopy cannot snapshot non-registered plain attribute(s) (Attention[0].attention_bias_cache), so model-state restoration cannot be proven",
-        tracking="round-2 (lane-L8-ci-fix / lane-L17-integrate)",
-    ),
-    KnownFailure(
-        nodeid="tests/test_real_world_models.py::test_timm_levit_128",
-        reason="validate_forward_pass fail-closed: deepcopy cannot snapshot non-registered plain attribute(s) (Attention[0].attention_bias_cache and 9 more plain attributes), so model-state restoration cannot be proven",
         tracking="round-2 (lane-L8-ci-fix / lane-L17-integrate)",
     ),
 )

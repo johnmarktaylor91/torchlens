@@ -39,8 +39,9 @@ block's output ``linear`` reads the mutated weight through them.
   resolved-config fingerprint (memo D7 class 4).
 - ``n_ops_by_transformers``: optional per-impl list of ``{"min_version",
   "n_ops"}`` entries that replace ``n_ops`` when the installed transformers is
-  at least ``min_version`` (:func:`expected_n_ops`). Only llama and qwen2
-  carry one: transformers 5.19 rewrote their rotary embedding ``forward``
+  at least ``min_version`` (:func:`expected_n_ops`). Transformers 5.23 added an output reshape to
+  sdpa_attention_forward to undo packed GQA, including when packing was unnecessary.
+  Each SDPA call gains one captured reshape. Earlier, transformers 5.19 rewrote their rotary embedding ``forward``
   (``inv_freq`` ``__getitem__``/``expand``/``__matmul__``/``transpose``, plus
   llama's ``to`` and qwen2's three ``float`` casts, became one ``__mul__``), so
   llama is 180 (eager) / 144 (sdpa) and qwen2 180 / 144 there, against 183 / 147

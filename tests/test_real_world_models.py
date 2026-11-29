@@ -625,7 +625,13 @@ def test_deberta():
     codes = [getattr(w.message, "fields", {}).get("code") for w in caught]
     got = [str(w.message) for w in caught]
     unattributed = any("no graph/source provenance" in m for m in got)
-    if HAS_SCRIPT_FUNCTION_CALL_HOOK:
+    from transformers.models.deberta_v2.modeling_deberta_v2 import scaled_size_sqrt
+
+    # Newer Transformers executes the scale calculation directly in eager mode.
+    scripted_scale = isinstance(scaled_size_sqrt, torch.jit.ScriptFunction)
+    if not scripted_scale:
+        assert not unattributed and "torchscript_boundary" not in codes, got
+    elif HAS_SCRIPT_FUNCTION_CALL_HOOK:
         assert "torchscript_boundary" in codes and not unattributed, got
     else:
         assert unattributed, f"expected the provenance disclosure; got: {got}"
@@ -635,7 +641,9 @@ def test_deberta():
     messages = [str(w.message) for w in caught]
     capture_gap = any("unaccounted aten dispatch event" in m for m in messages)
     provenance_gap = any("no graph/source provenance" in m for m in messages)
-    if HAS_SCRIPT_FUNCTION_CALL_HOOK:
+    if not scripted_scale:
+        assert result and not (capture_gap or provenance_gap), messages
+    elif HAS_SCRIPT_FUNCTION_CALL_HOOK:
         assert result and not provenance_gap, f"boundary capture did not validate: {messages}"
     else:
         assert provenance_gap and (result or capture_gap), messages
