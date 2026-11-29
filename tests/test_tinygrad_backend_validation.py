@@ -254,3 +254,36 @@ def test_tinygrad_validation_fails_when_commutative_arg_positions_swap() -> None
         is False
     )
     assert "replay_mismatch" in _failed_reasons(trace)
+
+
+@pytest.mark.parametrize("damage", ["one_element", "swapped_parents"])
+def test_fused_convolution_replay_detects_damage(damage: str) -> None:
+    """Validate the eager convolution first, then reject a damaged value or edge."""
+
+    import numpy as np
+    from tinygrad import nn
+
+    def build() -> Any:
+        """Create the same random parameters for the independent eager reference."""
+        Tensor.manual_seed(0)
+        layer = nn.Conv2d(1, 2, 3, padding=1)
+        return lambda x: layer(x).relu()
+
+    data = np.random.default_rng(0).uniform(size=(1, 1, 32, 32)).astype("float32")
+    eager = build()(Tensor(data)).numpy()
+    trace = tl.trace(build(), Tensor(data), backend="tinygrad")
+    where = _first_op(trace, "where")
+    assert where.out.numpy().tobytes() == eager.tobytes()
+    assert trace.output.numpy().tobytes() == eager.tobytes()
+    backend = TinygradBackend()
+    assert backend.validate_trace(trace) is True
+    if damage == "one_element":
+        corrupted = where.out.numpy().copy()
+        corrupted.flat[0] += 1.0
+        where.out = Tensor(corrupted).realize()
+    else:
+        positions = where.call.parent_arg_positions["args"]
+        assert positions[1] != positions[2]
+        positions[1], positions[2] = positions[2], positions[1]
+    assert backend.validate_trace(trace, validate_metadata=False) is False
+    assert "replay_mismatch" in _failed_reasons(trace)
