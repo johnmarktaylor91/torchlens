@@ -91,7 +91,10 @@ def _index(trace: Any) -> tuple[dict[str, Any], dict[str, Any]]:
     capture list replaced by :func:`bind_recipes` is always seen.
     """
 
-    captures = getattr(trace, "_tf_op_captures", ())
+    try:
+        captures: Sequence[TFOpCapture] = trace._tf_op_captures
+    except AttributeError:
+        captures = ()  # Bundles omit the runtime records until recipe binding.
     ops = dict(ops_by_label(trace))
     by_raw = {c.label_raw: c for c in captures if isinstance(c, TFOpCapture)}
     return ops, by_raw
@@ -488,7 +491,11 @@ def recipe(trace: Any, op: Any) -> OpRecipe | None:
         occurrences.append(InputOccurrence(_public_label(ops, parent_raw), (item.input_index,)))
         sources.append((item.input_index, item.source_kind, role))
     identity = capture.op_type if capture.op_type in KERNEL_OPS else INERT_IDENTITY
-    init_labels = set(getattr(trace, "_tf_init_op_labels", ()) or ())
+    try:
+        recorded_init_labels: Sequence[str] | None = trace._tf_init_op_labels
+    except AttributeError:
+        recorded_init_labels = ()
+    init_labels = set(recorded_init_labels or ())
     attrs = {
         "tf_op_type": capture.op_type,
         "tf_attrs": {str(k): _encode_attr(v) for k, v in capture.attrs.items()},

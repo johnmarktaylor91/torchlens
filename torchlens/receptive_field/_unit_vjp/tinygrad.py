@@ -19,6 +19,7 @@ from typing import Any
 import numpy as np
 
 from ..._utils._record_group_table import record_member
+from ...backends._replay_adapters._trace_sidecars import _hidden_payloads
 from ...backends.tinygrad._raw_labels import _final_to_raw_labels
 from ...backends.tinygrad.backend import (
     TinygradBackend,
@@ -63,7 +64,7 @@ class _TinygradReplayer:
         self._captures = {capture.label_raw: capture for capture in captures}
         self._ops_by_raw = {getattr(op, "_label_raw", ""): op for op in trace._layer_list}
         self._final_to_raw = _final_to_raw_labels(self._ops_by_raw)
-        self._hidden = dict(getattr(trace, "_selective_save_hidden_payloads", {}))
+        self._hidden = dict(_hidden_payloads(trace))
 
     def saved(self, op: Any) -> Any:
         """Return the op's saved payload (hidden replay payloads included)."""

@@ -17,6 +17,7 @@ from typing import Any
 
 import numpy as np
 
+from ...backends._replay_adapters._trace_sidecars import _mlx_captures
 from ...backends._validation_shared import ops_by_label as _ops_by_label
 from ...backends.mlx._capture_records import _iter_output_arrays, _payloads_close
 from ...backends.mlx._replay_args import _reconstruct_call, _saved_payload
@@ -37,7 +38,7 @@ class _MLXReplayer:
     """Replay of single captured MLX calls from cone values and saved payloads."""
 
     def __init__(self, trace: Any) -> None:
-        captures = tuple(getattr(trace, "_mlx_op_captures", ()) or ())
+        captures = tuple(_mlx_captures(trace))
         if not captures:
             raise ReplayRefusal(_STRIPPED)
         self._trace = trace

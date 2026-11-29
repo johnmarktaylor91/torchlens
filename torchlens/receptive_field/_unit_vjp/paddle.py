@@ -20,6 +20,7 @@ from typing import Any
 import numpy as np
 
 from ... import _state
+from ...backends._replay_adapters._trace_sidecars import _paddle_captures
 from ...backends._validation_shared import ops_by_label as _ops_by_label
 from ...backends.paddle.backend import _first_output_path
 from ...backends.paddle.validation import (
@@ -42,7 +43,7 @@ class _PaddleReplayer:
     """Replay of single captured Paddle calls from cone values and saved payloads."""
 
     def __init__(self, trace: Any) -> None:
-        captures = tuple(getattr(trace, "_paddle_op_captures", ()) or ())
+        captures = tuple(_paddle_captures(trace))
         if not captures:
             raise ReplayRefusal(_STRIPPED)
         self._ops_by_label = _ops_by_label(trace)

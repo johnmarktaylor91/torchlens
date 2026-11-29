@@ -33,6 +33,7 @@ from ..jax.jaxpr import (
 )
 from ._contract import InputOccurrence, OpRecipe, ReplayRefusal
 from ._session import ReplayStep
+from ._trace_sidecars import _hidden_payloads
 
 BACKEND = "jax"
 
@@ -710,7 +711,7 @@ def bind_recipes(
     ops_by_label, params = _jax_ops_by_label(trace), dict(param_payloads or {})
     hidden = {
         label: value if isinstance(value, tuple) else (value,)
-        for label, value in getattr(trace, "_selective_save_hidden_payloads", {}).items()
+        for label, value in _hidden_payloads(trace).items()
     }
     captures = tuple(
         _capture_from_recipe(_recipe_for(recipes, op), op, ops_by_label, hidden, params)

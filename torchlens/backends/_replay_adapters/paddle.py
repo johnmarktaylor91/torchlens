@@ -53,6 +53,7 @@ from ..paddle.wrappers import (
     _classify_candidate,
 )
 from ._contract import InputOccurrence, OpRecipe, ReplayRefusal
+from ._trace_sidecars import _paddle_captures
 
 BACKEND = "paddle"
 
@@ -122,7 +123,7 @@ def _raw_label(op: Any) -> str | None:
 
 def _ops(trace: Any) -> tuple[Any, ...]:
     """The trace's materialized ops in order."""
-    return tuple(getattr(trace, "_layer_list", ()) or ())
+    return tuple(trace._layer_list)
 
 
 def _alias_paths(capture: Any) -> frozenset[tuple[Any, ...]]:
@@ -164,10 +165,11 @@ def _site_for_capture(trace: Any, capture: Any) -> _Site | None:
 def _site(trace: Any, op: Any) -> _Site | None:
     """The recorded call that emitted ``op`` (an ``Op`` or a capture)."""
     label = _raw_label(op)
-    for capture in getattr(trace, "_paddle_op_captures", ()) or ():
+    captures = _paddle_captures(trace)
+    for capture in captures:
         if capture is op or str(getattr(capture, "label_raw", "")) == label:
             return _site_for_capture(trace, capture)
-    for capture in getattr(trace, "_paddle_op_captures", ()) or ():
+    for capture in captures:
         site = _site_for_capture(trace, capture)
         if site is not None and label in site.slot_labels:
             return site
@@ -252,7 +254,11 @@ def _call_arguments(
 
 def _trace_gap(trace: Any) -> str | None:
     """A trace-level capture gap (a parameter written outside any wrapped op)."""
-    for marker in tuple(getattr(trace, "_paddle_capture_gap_markers", ()) or ()):
+    try:
+        markers: Sequence[str] | None = trace._paddle_capture_gap_markers
+    except AttributeError:
+        return None  # A loaded trace can lack the live markers.
+    for marker in tuple(markers or ()):
         if str(marker).startswith(PARAMETER_WRITE_MARKER):
             return f"opaque region: {marker}"
     return None
@@ -654,7 +660,7 @@ def _param_value(trace: Any, address: str, payloads: Mapping[str, Any]) -> Any |
 
         with _state.pause_logging():
             return paddle.to_tensor(np.asarray(payloads[address]))
-    logs = getattr(trace, "_param_logs", None)
+    logs = trace._param_logs
     try:
         param = logs[address] if logs is not None else None
     except (KeyError, IndexError, TypeError):
@@ -669,7 +675,7 @@ def live_param_payloads(trace: Any) -> dict[str, Any]:
     ``bind_recipes(..., param_payloads=...)`` (a loaded trace keeps no parameter bytes).
     """
     payloads: dict[str, Any] = {}
-    for capture in getattr(trace, "_paddle_op_captures", ()) or ():
+    for capture in _paddle_captures(trace):
         values = getattr(capture, "param_inputs", None) or {}
         for leaf in getattr(capture, "tensor_inputs", ()):
             address = getattr(leaf, "param_address", None)

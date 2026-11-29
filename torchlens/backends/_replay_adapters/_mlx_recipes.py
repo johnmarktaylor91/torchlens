@@ -144,7 +144,7 @@ class _RecipeBuilder:
         self.param_refs: list[tuple[tuple[Any, ...], str]] = []
         self.constant_refs: list[tuple[tuple[Any, ...], str]] = []
         self.payloads: dict[str, Any] = {}
-        self.params = list(getattr(trace, "_param_logs", None) or ())
+        self.params = list(trace._param_logs or ())
         self.addresses = {a for p in self.params for a in (p.address, *p.all_addresses)}
         self.constants = _constant_labels(trace)
         self.owner = _owner_address(trace, capture)
@@ -195,7 +195,11 @@ class _RecipeBuilder:
     def _direct_param_address(self, node: Any) -> str | None:
         """Address of a parameter passed straight to an op (unique shape match)."""
 
-        if id(node) not in getattr(self.trace, "_mlx_param_ids", frozenset()):
+        try:
+            param_ids: frozenset[int] = self.trace._mlx_param_ids
+        except AttributeError:
+            return None  # The runtime identity census can be discarded after capture.
+        if id(node) not in param_ids:
             return None
         shape, dtype = tuple(node.shape), str(node.dtype)
         matches = [p for p in self.params if tuple(p.shape) == shape and str(p.dtype) == dtype]
@@ -547,12 +551,13 @@ def bind_recipes(
     """
 
     params = {key: _as_mlx(value) for key, value in (param_payloads or {}).items()}
-    order = {
-        getattr(op, "_label_raw", None): index
-        for index, op in enumerate(getattr(trace, "_layer_list", ()) or ())
-    }
+    order = {getattr(op, "_label_raw", None): index for index, op in enumerate(trace._layer_list)}
     ordered = sorted(recipes.values(), key=lambda r: order.get(r.output_slots[0], len(order)))
     captures = [_capture_from_recipe(rec, params) for rec in ordered if rec.op_identity != "input"]
     trace._mlx_op_captures = captures
-    if getattr(trace, "_mlx_replay_inventory", None) is None:
+    try:
+        inventory: list[tuple[Any, ...]] | None = trace._mlx_replay_inventory
+    except AttributeError:
+        inventory = None  # Bundles omit the runtime inventory.
+    if inventory is None:
         trace._mlx_replay_inventory = [_fingerprint(capture) for capture in captures]

@@ -15,6 +15,7 @@ from typing import Any
 
 import numpy as np
 
+from ...backends._replay_adapters._trace_sidecars import _hidden_payloads
 from ...backends.jax import backend as jax_backend
 from ...backends.jax._trace_graph_helpers import (
     _data_parent_arg_positions,
@@ -49,7 +50,7 @@ class _JaxReplayer:
         self._ops_by_label = jax_backend._jax_ops_by_label(trace)
         self._hidden = {
             label: value if isinstance(value, tuple) else (value,)
-            for label, value in getattr(trace, "_selective_save_hidden_payloads", {}).items()
+            for label, value in _hidden_payloads(trace).items()
         }
 
     def saved(self, op: Any) -> Any:

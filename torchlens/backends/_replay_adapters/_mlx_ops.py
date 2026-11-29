@@ -17,6 +17,7 @@ from ..mlx import wrappers as w
 from ..mlx._capture_records import _is_mlx_array, _ReplaySlot
 from ..mlx._replay_args import _saved_payload
 from ._contract import ReplayRefusal
+from ._trace_sidecars import _mlx_captures
 
 BACKEND = "mlx"
 
@@ -128,14 +129,13 @@ def _resolve(identity: str) -> tuple[Any, type[Any] | None]:
 def _captures(trace: Any) -> list[Any]:
     """The trace's runtime replay captures."""
 
-    return list(getattr(trace, "_mlx_op_captures", None) or ())
+    return list(_mlx_captures(trace))
 
 
 def _capture_index(trace: Any) -> dict[str, Any]:
     """Raw output label to capture, built from the current capture list."""
 
-    captures = getattr(trace, "_mlx_op_captures", None) or ()
-    return {label: capture for capture in captures for label in capture.labels_raw}
+    return {label: capture for capture in _mlx_captures(trace) for label in capture.labels_raw}
 
 
 def _label_of(op: Any) -> str:

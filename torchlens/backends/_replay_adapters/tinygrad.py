@@ -112,7 +112,7 @@ def _index(trace: Any) -> _TraceIndex:
     """The label maps for ``trace``, built per call as the validator builds its own."""
 
     captures = getattr(trace, "tinygrad_uop_captures", None)
-    ops_by_raw = {getattr(op, "_label_raw", ""): op for op in getattr(trace, "_layer_list", ())}
+    ops_by_raw = {getattr(op, "_label_raw", ""): op for op in trace._layer_list}
     return _TraceIndex(
         ops_by_raw=ops_by_raw,
         final_to_raw=_final_to_raw_labels(ops_by_raw),
