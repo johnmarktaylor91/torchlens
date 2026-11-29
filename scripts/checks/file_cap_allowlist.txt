@@ -343,9 +343,9 @@ torchlens/_postprocess/_materialize.py::ingest_op_records	114
 torchlens/_postprocess/_primitive_profile.py::_materialize_backward_primitive_profile	64
 torchlens/_postprocess/_recurrence.py::_build_preview_recurrence_graph	90
 torchlens/_postprocess/_recurrence.py::relabel_edge_metadata	73
-torchlens/_postprocess/ast_branches.py	2202
+torchlens/_postprocess/ast_branches.py	2197
 torchlens/_postprocess/ast_branches.py::_ScopeIndexer._build_if_record	65
-torchlens/_postprocess/ast_branches.py::classify_bool	87
+torchlens/_postprocess/ast_branches.py::classify_bool	86
 torchlens/_postprocess/control_flow.py	1045
 torchlens/_postprocess/control_flow.py::_classify_bool_layers	93
 torchlens/_postprocess/control_flow.py::_materialize_conditional_records	138
