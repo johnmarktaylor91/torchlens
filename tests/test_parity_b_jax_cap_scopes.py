@@ -83,8 +83,8 @@ def test_absent_optional_modules_leave_the_forward_alone(monkeypatch: pytest.Mon
         pass
 
     session = Session()
-    with _capture_scopes.forward_scopes(session, backward_ready=True) as hooks:
-        assert hooks.session is session
+    with _capture_scopes.forward_scopes(session, backward_ready=True) as scope:
+        assert scope.hooks.session is session
     trace = type("T", (), {})()
     _capture_scopes.retain_backward_state(trace, session, object(), backward_ready=True)
     assert not hasattr(trace, "capture_events")

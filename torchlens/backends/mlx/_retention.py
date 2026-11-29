@@ -25,16 +25,14 @@ selected op the live match missed is restored from its spilled witness.
 
 from __future__ import annotations
 
-import shutil
-import tempfile
-import weakref
 from collections import ChainMap, deque
 from collections.abc import Callable, Iterator, Mapping
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass
-from pathlib import Path
 from typing import Any, cast
+
+from .._spill import _SpillStore
 
 #: Default byte budget for one chunked evaluation of witnesses.
 DEFAULT_CHUNK_BYTES = 64 * 2**20
@@ -141,85 +139,14 @@ def retention_policy(request: RetentionRequest, deps: RetentionDeps) -> Callable
     return lambda ctx: deps.live_match(selector, ctx)
 
 
-class SpillStore(Mapping[str, Any]):
-    """Read-only mapping from op labels to spilled MLX witnesses.
-
-    Values are written once with :meth:`put` and loaded from disk on each
-    lookup, so holding the store costs no device memory. The spill directory is
-    removed when the store is garbage collected or :meth:`close` is called.
-    Copies of a trace share the store (``copy`` and ``deepcopy`` return it).
-
-    Parameters
-    ----------
-    mx:
-        Imported ``mlx.core`` module.
-    """
+class SpillStore(_SpillStore):
+    """Spill MLX witnesses using the native safetensors codec."""
 
     def __init__(self, mx: Any) -> None:
-        self._mx = mx
-        self._dir = Path(tempfile.mkdtemp(prefix="torchlens-mlx-spill-"))
-        self._files: dict[str, str] = {}
-        self._memory: dict[str, Any] = {}
-        self._finalizer = weakref.finalize(self, shutil.rmtree, str(self._dir), True)
-
-    def put(self, label: str, value: Any) -> None:
-        """Spill one realized witness under ``label``."""
-
-        path = str(self._dir / f"{len(self._files) + len(self._memory)}.safetensors")
-        try:
-            self._mx.save_safetensors(path, {"v": value})
-        except (TypeError, ValueError, RuntimeError):
-            # A dtype safetensors cannot hold stays in memory: correct, not lean.
-            self._memory[label] = value
-            return
-        self._files[label] = path
-
-    def alias(self, label: str, existing: str) -> None:
-        """Make ``label`` resolve to the witness stored under ``existing``."""
-
-        if existing in self._files:
-            self._files[label] = self._files[existing]
-        elif existing in self._memory:
-            self._memory[label] = self._memory[existing]
-
-    def alias_final_labels(self, ops: Any) -> None:
-        """Make each op's final label resolve to the witness stored under its raw label."""
-
-        for op in ops:
-            if isinstance(op.label, str) and isinstance(op._label_raw, str):
-                self.alias(op.label, op._label_raw)
-
-    @property
-    def in_memory_count(self) -> int:
-        """Number of witnesses kept in memory because they could not spill."""
-
-        return len(set(map(id, self._memory.values())))
-
-    def __getitem__(self, label: str) -> Any:
-        if label in self._memory:
-            return self._memory[label]
-        return self._mx.load(self._files[label])["v"]
-
-    def __iter__(self) -> Iterator[str]:
-        yield from self._files
-        yield from self._memory
-
-    def __len__(self) -> int:
-        return len(self._files) + len(self._memory)
-
-    def __contains__(self, label: object) -> bool:
-        return label in self._files or label in self._memory
-
-    def __copy__(self) -> SpillStore:
-        return self
-
-    def __deepcopy__(self, memo: dict[int, Any]) -> SpillStore:
-        return self
-
-    def close(self) -> None:
-        """Remove the spill directory now."""
-
-        self._finalizer()
+        super().__init__(
+            lambda path, value: mx.save_safetensors(path, {"v": value}),
+            lambda path: mx.load(path)["v"],
+        )
 
 
 class RetentionRun:

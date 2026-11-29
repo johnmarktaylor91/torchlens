@@ -111,7 +111,7 @@ def _saved_single_output(
                 and label in hidden_outputs_by_label
             ):
                 outputs = hidden_outputs_by_label[label]
-                return outputs[0] if len(outputs) == 1 else outputs
+                return outputs[0] if isinstance(outputs, tuple) and len(outputs) == 1 else outputs
         raise ValueError("JAX validation requires every equation payload to be saved.")
     return op.out
 
