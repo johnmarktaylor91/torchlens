@@ -63,6 +63,7 @@ def _wrap_capture(
     def capture(
         self: Any, model: Any, input_args: Any, input_kwargs: Any = None, **options: Any
     ) -> Any:
+        """Route eligible static selectors through the two-pass capture."""
         selector: Any = options.get("save")
         if not _eligible(selector, options, accepted, is_static):
             return capture_trace(self, model, input_args, input_kwargs, **options)

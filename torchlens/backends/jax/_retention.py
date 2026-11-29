@@ -171,6 +171,7 @@ class Release:
         """Return ``hook`` preceded by a release of every capture stored since the last call."""
 
         def released_hook(captures: list[Any], *args: Any) -> Any:
+            """Release previous captures before invoking the wrapped equation hook."""
             self.release(captures)
             return hook(captures, *args)
 
@@ -264,6 +265,7 @@ class Release:
         """Return ``capture`` with restored frame outputs in place of their placeholders."""
 
         def swap(values: tuple[Any, ...]) -> tuple[Any, ...]:
+            """Restore the values whose identities match retained placeholders."""
             return tuple(restore.get(id(value), value) for value in values)
 
         inputs, outputs = swap(capture.input_values), swap(capture.output_values)
