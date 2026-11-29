@@ -44,6 +44,8 @@ on the GitHub Actions 16 GB runner is big enough (alone, or in combination
 with whichever other test the host happened to schedule into the same
 process) to get the runner killed or the test's own ``SaveBudgetExceededError``
 tripped purely from the runner's memory ceiling, not from a capture bug.
+The six-pair, 224 by 224 RAFT-large replay peaks above 18 GiB in isolation.
+Its full render and validation therefore run in the weekly large-memory suite.
 ``tests/test_marker_lint.py`` additionally requires every ``big_memory`` item
 to also carry ``slow`` (the only tier the Weekly job excludes it from).
 """

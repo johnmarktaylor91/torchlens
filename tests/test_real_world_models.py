@@ -1657,6 +1657,7 @@ def test_detr():
 
 
 @pytest.mark.slow
+@pytest.mark.big_memory
 def test_opticflow_raftlarge():
     # NOTE: the loop-finding procedure messes up on this somehow.
     model = torchvision.models.optical_flow.raft_large()
