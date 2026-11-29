@@ -212,14 +212,19 @@ def plan_capture(
 
 
 def realize_recorded_values(
-    plan: RealizeOncePlan, source_uops: Sequence[Any], outputs: Sequence[Any], *, stage: bool = True
+    plan: RealizeOncePlan, source_uops: Sequence[Any], outputs: Sequence[Any]
 ) -> tuple[dict[int, Any], frozenset[int]]:
     """Realize the sources, every recorded value and the outputs in one call.
 
-    The schedule realizes two sets of targets. Each recorded UOp consumes its
-    parents' staged contiguous buffers, so replay reads the same rounded values
-    used to compute that saved payload. The model outputs retain their native
-    UOps and fusion order. Both sets share the original random draws.
+    Each source and recorded forward UOp is listed as ``CONTIGUOUS(uop)`` and
+    the whole list, plus the outputs, goes to a single ``realize_once``: one
+    tinygrad schedule, so random state is drawn once. The ``CONTIGUOUS``
+    wrapper gives each recorded value its own kernel and buffer without making
+    the UOp itself a buffer boundary, so every consumer, the outputs included,
+    is computed exactly as the eager forward computes it (tinygrad fuses
+    elementwise and reduce chains, and storing an intermediate would change
+    the rounding downstream). A pre-forward random value is listed the same
+    way, so the forward's outputs equal the eager forward of the same seed.
 
     Parameters
     ----------
@@ -229,10 +234,6 @@ def realize_recorded_values(
         UOps of the traced input leaves, read before any realization.
     outputs
         Flat tinygrad output tensors.
-
-    stage
-        Stage full-forward witnesses from saved parents. Joint native gradients
-        use their original forward expressions.
 
     Returns
     -------
@@ -248,7 +249,7 @@ def realize_recorded_values(
         ``BUFFER`` source, else the first recorded op.
     """
 
-    realized, owned = _realization_targets(plan, source_uops, stage=stage)
+    realized, owned = _realization_targets(plan, source_uops)
     try:
         TinygradProtocol().realize_once([*realized.values(), *outputs])
     except NotImplementedError as error:
@@ -261,33 +262,27 @@ def realize_recorded_values(
 
 
 def _realization_targets(
-    plan: RealizeOncePlan, source_uops: Sequence[Any], *, stage: bool = False
+    plan: RealizeOncePlan, source_uops: Sequence[Any]
 ) -> tuple[dict[int, Any], frozenset[int]]:
     """The tensors :func:`realize_recorded_values` lists, before realizing.
 
-    In a full forward, stage each saved value from the contiguous parent values that replay
-    will read. The model's original output UOps stay separate targets of the
-    same schedule so the returned value follows the native forward graph.
-    Random inputs and weights share their original draws.
+    Every value is listed as ``CONTIGUOUS(uop)``; when tinygrad returns the
+    UOp itself (it already has a buffer, is already contiguous, or has no
+    device) the buffer is shared, so the key is not owned. A pre-forward
+    random value is listed the same way: its consumers keep computing it
+    inline as the eager forward does, and its random bits (``Tensor.rand`` is
+    a buffer boundary) are drawn once in the same schedule, after which
+    tinygrad points the weight's graph at that buffer.
     """
 
     from tinygrad import Tensor
 
     realized: dict[int, Any] = {}
     owned: set[int] = set()
-    staged: dict[int, Any] = {}
     for uop in (*source_uops, *plan.recorded):
         if id(uop) in realized:
             continue
-        parents = tuple(staged.get(id(parent), parent) for parent in uop.src)
-        base = (
-            uop
-            if all(a is b for a, b in zip(parents, uop.src, strict=True))
-            else uop.replace(src=parents)
-        )
-        target = base.contiguous()
-        if stage:
-            staged[id(uop)] = target
+        target = uop.contiguous()
         realized[id(uop)] = Tensor(target)
         if target is not uop:
             owned.add(id(uop))
@@ -364,13 +359,7 @@ def realize_capture(
         targets, owned = _realization_targets(plan, source_uops)
         if defer_realize(session, targets, owned, (*extra, *outputs)):
             return RealizedCapture(plan, targets, owned, input_leaves, output_uops)
-    if extra:
-        # The native fused gradient program reads the original forward expressions.
-        realized, owned = realize_recorded_values(
-            plan, source_uops, (*extra, *outputs), stage=False
-        )
-    else:
-        realized, owned = realize_recorded_values(plan, source_uops, outputs)
+    realized, owned = realize_recorded_values(plan, source_uops, (*extra, *outputs))
     after_realize(session)
     return RealizedCapture(plan, realized, owned, input_leaves, output_uops)
 
