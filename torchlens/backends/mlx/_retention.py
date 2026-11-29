@@ -146,6 +146,7 @@ class SpillStore(_SpillStore):
         super().__init__(
             lambda path, value: mx.save_safetensors(path, {"v": value}),
             lambda path: mx.load(path)["v"],
+            allow_memory_fallback=True,
         )
 
 

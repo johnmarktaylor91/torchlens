@@ -188,13 +188,18 @@ def _write_witness(path: str, value: Any) -> None:
     """Write the array buffer directly, preserving extended dtypes such as bfloat16."""
     import json
 
+    import jax
     import numpy as np
 
+    key_impl = None
+    if hasattr(value, "dtype") and jax.dtypes.issubdtype(value.dtype, jax.dtypes.prng_key):
+        key_impl = str(jax.random.key_impl(value))
+        value = jax.random.key_data(value)
     array = np.asarray(value)
     if array.dtype.hasobject:
         raise TypeError("Object arrays cannot be stored as private replay witnesses")
     with open(path, "wb") as stream:
-        stream.write((json.dumps([array.dtype.name, array.shape]) + "\n").encode("ascii"))
+        stream.write((json.dumps([array.dtype.name, array.shape, key_impl]) + "\n").encode("ascii"))
         array.tofile(stream)
 
 
@@ -202,12 +207,14 @@ def _read_witness(path: str) -> Any:
     """Read just this equation's saved array and check its shape."""
     import json
 
+    import jax
     import jax.numpy as jnp
     import numpy as np
 
     with open(path, "rb") as stream:
-        dtype_name, shape = json.loads(stream.readline())
-        return jnp.asarray(np.fromfile(stream, dtype=jnp.dtype(dtype_name)).reshape(shape))
+        dtype_name, shape, key_impl = json.loads(stream.readline())
+        array = jnp.asarray(np.fromfile(stream, dtype=jnp.dtype(dtype_name)).reshape(shape))
+    return array if key_impl is None else jax.random.wrap_key_data(array, impl=key_impl)
 
 
 class _WitnessOutputs(Mapping[str, Any]):

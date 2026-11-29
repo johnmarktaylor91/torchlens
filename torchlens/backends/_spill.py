@@ -24,7 +24,14 @@ class _SpillStore(Mapping[str, Any]):
         Backend serialization and deserialization functions.
     """
 
-    def __init__(self, save: Callable[[str, Any], None], load: Callable[[str], Any]) -> None:
+    def __init__(
+        self,
+        save: Callable[[str, Any], None],
+        load: Callable[[str], Any],
+        *,
+        allow_memory_fallback: bool = False,
+    ) -> None:
+        self._allow_memory_fallback = allow_memory_fallback
         self._save = save
         self._load = load
         self._dir = Path(tempfile.mkdtemp(prefix="torchlens-replay-spill-"))
@@ -39,7 +46,9 @@ class _SpillStore(Mapping[str, Any]):
         try:
             self._save(path, value)
         except (TypeError, ValueError, RuntimeError):
-            # A dtype safetensors cannot hold stays in memory: correct, not lean.
+            if not self._allow_memory_fallback:
+                raise
+            # MLX retains native dtypes its safetensors codec cannot serialize.
             self._memory[label] = value
             return
         self._files[label] = path

@@ -1981,3 +1981,15 @@ def test_jax_sparse_validation_fails_when_witness_is_missing() -> None:
     assert witnesses.store._files
     Path(next(iter(witnesses.store._files.values()))).unlink()
     assert trace.validate_forward_pass([]) is False
+
+
+def test_private_jax_witness_preserves_random_key_implementation_and_bits(tmp_path: Path) -> None:
+    """A typed key survives its private disk round trip with its original PRNG."""
+    from torchlens.backends.jax._sparse_capture import _read_witness, _write_witness
+
+    path = str(tmp_path / "key")
+    key = random.split(random.key(42, impl="rbg"), 2)
+    _write_witness(path, key)
+    restored = _read_witness(path)
+    assert restored.dtype == key.dtype
+    assert jnp.array_equal(random.key_data(restored), random.key_data(key))
