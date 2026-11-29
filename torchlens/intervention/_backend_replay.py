@@ -345,6 +345,7 @@ def _payload_reader(trace: Trace) -> Callable[[str], Any]:
     """Return the captured-value reader of a trace, keyed by replay key."""
 
     def payload(slot: str) -> Any:
+        """Read the captured slot's activation for the replay plan."""
         return trace._layer_dict_all_keys[slot].out
 
     return payload

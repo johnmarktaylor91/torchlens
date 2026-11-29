@@ -42,12 +42,14 @@ class _LazyReplayHost:
 
     @staticmethod
     def _tensor_from_uop(uop: Any) -> Any:
+        """Wrap the UOp as a differentiable tinygrad tensor."""
         from tinygrad import Tensor  # deferred: optional dependency
 
         return Tensor(uop)
 
     @staticmethod
     def _realized_copy(tensor: Any) -> Any:
+        """Keep the lazy tensor attached to its gradient graph."""
         return tensor
 
 
@@ -72,6 +74,7 @@ class _TinygradReplayer:
             raise ReplayRefusal(f"Op {op.label!r}: {exc}") from exc
 
     def _saved_by_label(self, label: str) -> Any:
+        """Look up the operation by label and return its saved payload."""
         return self.saved(self._ops_by_raw[self._final_to_raw.get(label, label)])
 
     def _replacements(self, op: Any, capture: Any, env: Mapping[str, Any]) -> dict[int, Any]:

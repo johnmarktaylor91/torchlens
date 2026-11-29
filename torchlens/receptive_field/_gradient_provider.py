@@ -84,6 +84,7 @@ def _refusing(probe: Callable[_P, _R]) -> Callable[_P, _R]:
 
     @functools.wraps(probe)
     def refusing(*args: _P.args, **kwargs: _P.kwargs) -> _R:
+        """Translate a backend replay refusal into a receptive-field error."""
         try:
             return probe(*args, **kwargs)
         except ReplayRefusal as exc:
@@ -228,6 +229,7 @@ def _receptive_grads(trace: Trace, cone: _Cone, unit: tuple[int, ...]) -> tuple[
     cotangent = _one_hot(cone, target_native, target_host, unit)
 
     def fn(*values: Any) -> Any:
+        """Replay the cone and return its first output for differentiation."""
         return _run_cone(cone, values)[0]
 
     grads = _differentiate(
@@ -355,6 +357,7 @@ def _projective_columns(
     tangent = _one_hot(cone, source_native, source_host, unit)
 
     def fn(value: Any) -> tuple[Any, ...]:
+        """Replay every target of the cone with the supplied input value."""
         return _run_cone(cone, (value,))
 
     columns = _differentiate(
@@ -385,6 +388,7 @@ def _row_sweep_column(trace: Trace, cone: _Cone, index: int, unit: tuple[int, ..
     source_native = cone.replayer.saved(cone.sources[0])
 
     def fn(value: Any) -> Any:
+        """Return the requested cone output as a function of its input."""
         return _run_cone(cone, (value,))[index]
 
     column = np.zeros(target_host.shape, dtype=target_host.dtype)

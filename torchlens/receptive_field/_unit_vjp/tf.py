@@ -55,6 +55,7 @@ class _TFReplayer:
         return self._tf.convert_to_tensor(op.out)
 
     def _saved_by_label(self, label: str) -> Any:
+        """Look up the operation by label and return its saved payload."""
         return self.saved(self._ops_by_label[label])
 
     def run_op(self, op: Any, env: Mapping[str, Any]) -> Any:

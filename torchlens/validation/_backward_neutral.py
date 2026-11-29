@@ -85,9 +85,12 @@ def _same(adapter: Any, expected: Any, actual: Any) -> bool:
 
 @dataclass
 class _Findings:
+    """Collect named backward-check failures with their node labels."""
+
     items: list[BackwardCheckFinding] = field(default_factory=list)
 
     def add(self, check: str, label: str, detail: str) -> None:
+        """Append the failed check and its diagnostic detail."""
         self.items.append(BackwardCheckFinding(check, label, detail))
 
 

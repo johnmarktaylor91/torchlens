@@ -213,6 +213,7 @@ def build_walk(
     sites = request.log._layer_dict_all_keys
 
     def edit(step: ReplayStep, slot: str, value: Any) -> tuple[Any, list[Any]]:
+        """Apply the intervention hooks registered for this output slot."""
         entries = hook_targets.get(slot, ())
         return apply_site_edits(request, services, sites[slot], value, entries)
 

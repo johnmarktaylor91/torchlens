@@ -57,6 +57,7 @@ class _MLXReplayer:
             raise ReplayRefusal(str(exc)) from exc
 
     def _saved_by_label(self, label: str) -> Any:
+        """Look up the operation by label and return its saved payload."""
         return self.saved(self._ops_by_label[label])
 
     def run_op(self, op: Any, env: Mapping[str, Any]) -> Any:
@@ -93,6 +94,7 @@ class _MLXReplayer:
 
 
 def _raw(op: Any) -> str:
+    """Return the capture label, falling back to the materialized label."""
     return str(getattr(op, "_label_raw", None) or op.label)
 
 

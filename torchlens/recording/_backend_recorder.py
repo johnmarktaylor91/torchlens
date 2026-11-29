@@ -209,6 +209,7 @@ def backend_recorder_factory(producer: BackendRecordProducer) -> Callable[..., B
     """
 
     def build(model: Any, **doors: Any) -> BackendRecorder:
+        """Bind the backend producer to the model and its recording options."""
         return BackendRecorder(model, producer=producer, doors=RecordDoors(**doors))
 
     return build
