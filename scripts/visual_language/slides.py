@@ -206,7 +206,6 @@ SLIDES: tuple[Slide, ...] = (
         rows=(
             "VE01",
             "VE02",
-            "VE03",
             "VE04",
             "VE06",
             "VE07",
@@ -364,25 +363,6 @@ SLIDES: tuple[Slide, ...] = (
             Key("cat([a, a]) draws two arrows from one op", None),
         ),
         rows=("VE02",),
-    ),
-    Slide(
-        id="arrows-as-one",
-        title="Arrows drawn as one: xN",
-        rule="xN on an arrow means N edges between the same two nodes, drawn as one.",
-        panels=(
-            Panel(
-                "a",
-                "NestedRes",
-                kwargs={"depth": 1},
-                label="depth=1",
-                crop=("node(text~input_1)", "node(shape=box3d)"),
-            ),
-        ),
-        keys=(
-            Key("x2: the input feeds two ops inside the box", "edge(text~x2)"),
-            Key("The box hides which ops they were", "node(shape=box3d)"),
-        ),
-        rows=("VE03",),
     ),
     Slide(
         id="loop-unrolled",
@@ -1526,7 +1506,6 @@ ALPHABET: Mapping[str, tuple[tuple[str, str, str, Selector], ...]] = MappingProx
             ("argument slot", "arrow-words", "a", 'edge(text~"arg 1")'),
             ("branch taken", "branches", "a", "edge(text~THEN)"),
             ("passes using this edge", "loop-rolled", "a", "edge(text~In)"),
-            ("N edges drawn as one", "arrows-as-one", "a", "edge(text~x2)"),
             ("gradient flow", "combined", "b", "edge(color={grad_color})"),
             ("accumulates into a leaf", "backward", "a", "edge(style=dotted)"),
             ("forward op to its grad_fn", "combined", "a", "edge(constraint=false)"),

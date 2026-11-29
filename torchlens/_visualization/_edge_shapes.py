@@ -45,7 +45,7 @@ def _shape_text(trace: Trace, labels: tuple[str, ...], rolled: bool) -> str:
 
 
 def _label_attrs(attrs: tuple[tuple[str, Any], ...], shape: str) -> tuple[tuple[str, Any], ...]:
-    """Compose a shape with existing argument, branch or multiplicity labels."""
+    """Compose a shape with existing argument or branch labels."""
     values = dict(attrs)
     previous = values.get("label", "")
     if previous.startswith("<") and previous.endswith(">"):

@@ -182,6 +182,12 @@ A collapsed box reads like a node: the module's address and class, its output sh
 how many operations and buffer versions it hides (`4 ops + 6 buffers`), and its parameter count. The
 default, `depth=1000`, opens every module, as in [the first drawing](#your-first-drawing).
 
+With `rolled=True`, a box for a module called several times counts module calls: `@block (x3)`
+means three calls that feed one another. When the calls form separate regions that never feed each
+other, the title lists them instead, as in `@shared:1-2,3-5` (two separate loops). Arrows on the box
+are labelled in calls too, and a loop on the box means one call fed a later call; a loop inside one
+call stays inside the box.
+
 ## Collapsing large models
 
 `depth=` cuts the module tree at one level everywhere. `collapse=` instead decides module by
@@ -222,9 +228,9 @@ it is; a large one is folded until it fits. Here it is on the same model with 40
 
 `trace.draw(collapse='auto')`
 
-`x2` on the arrow into `@blocks` means two separate arrows were merged into one: the
-embedding output feeds both the first block's layer norm and its residual add, which are
-both inside the box.
+One arrow into a collapsed box can stand for several: the arrow into `@blocks` carries the
+embedding output to both the first block's layer norm and its residual add, which are both
+inside the box. A count in a box's name, such as `(x3)`, counts calls; arrows carry no count.
 
 `fold_repeats=` controls whether runs of identical modules fold into one: `None` (the
 default) leaves it to the collapse mode, `True` folds every repeated run it can, and `False`

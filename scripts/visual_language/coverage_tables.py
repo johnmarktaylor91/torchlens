@@ -172,7 +172,7 @@ EMISSION_SITES: Mapping[str, tuple[str, str]] = {
     "torchlens._visualization._bundle_graph:_bundle_node_style": ("sknbewjxe7xi", "VS01"),
     "torchlens._visualization._bundle_graph:bundle_header_label": ("lueolzrwyqkj", "VS01"),
     "torchlens._visualization._bundle_graph:_add_bundle_member_graph": ("44y4ikv4cbja", "VS01"),
-    "torchlens._visualization._edge_multiplicity:_rewrite_emitted_edge": ("zyh6ke2dsty5", "VE03"),
+    "torchlens._visualization._edge_multiplicity:_rewrite_emitted_edge": ("zyh6ke2dsty5", "VE02"),
     "torchlens._visualization._encoding:_color_legend_rows": ("dgigytrddnl2", "VK06"),
     "torchlens._visualization._encoding:_non_color_legend_rows": ("2tfcaefbtjl3", "VK06"),
     "torchlens._visualization._header_block:_entry_swatch": ("djic4tfsfyvk", "VI01"),
