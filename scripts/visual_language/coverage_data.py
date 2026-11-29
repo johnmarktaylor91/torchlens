@@ -207,12 +207,6 @@ ROWS: Mapping[str, Row] = {
     "VE02": _R(
         "edge.label.argument", "arrow-words", P, "_edge_multiplicity:_set_argument_edge_label"
     ),
-    "VE03": _R(
-        "edge.label.multiplicity",
-        "arrows-as-one",
-        P,
-        "_edge_multiplicity:_html_multiplicity_edge_label",
-    ),
     "VE04": _R("edge.label.rolled_passes", "loop-rolled", P, "_render_edges:_RolledEdgeMaps"),
     "VE05": _R(
         "edge.self_loop", "loop-rolled", C, "_render_edges:_is_rolled_loop_carried_self_edge"

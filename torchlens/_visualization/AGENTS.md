@@ -55,7 +55,7 @@ The `_render_dot.py` entry point is split across sibling helper modules; all are
 | `_typography.py` | The one typography record (vizmech D29): pinned font family + semantic size roles consumed by every label builder |
 | `_legend.py` | The one compact HTML-table legend node in a dedicated rank (role legend, channel disclosures, backward key as sections; vizmech D28/D30) |
 | `_geometry_audit.py` | Geometry audit v2 + usability envelopes: widened element classes, grid-indexed pairing, engine-attributed parsing (vizmech wave 3; test-support instrument) |
-| `_edge_multiplicity.py` | Rendered-edge multiplicity disclosure (dedupe registry, honest `xN` edge labels) and the D9 argument-position edge-label builders; at visible fan-in >= `_ARG_LABEL_MIDPOINT_FANIN` argument labels ride reserved-space midpoint labels and same-pair parallel arg edges merge into one row-listing edge (D03-R4) |
+| `_edge_multiplicity.py` | The D9 argument-position edge-label builders (an arrow that merges several edges into or out of a collapsed box carries no count); at visible fan-in >= `_ARG_LABEL_MIDPOINT_FANIN` argument labels ride reserved-space midpoint labels and same-pair parallel arg edges merge into one row-listing edge (D03-R4) |
 | `_buffer_visibility.py` | Tri-state `show_buffers` visibility predicates (R43 split from `_render_edges.py`) |
 | `_mutated_params.py` | Source nodes for in-place-mutated Parameters: read-only scan of the captured ops, one grey cylinder per mutated Parameter in its owner's cluster, edges to its pre-mutation readers; resolves ops through focus-rewritten entries; percent-encoded node names (injective); returns engine-neutral emissions the rank engine re-emits as overlay nodes; the legend row is gated on a drawn node |
 | `_condensed_flow.py` | Child condensed-flow-graph construction for smart module collapse |
@@ -148,8 +148,8 @@ pure-Python rank layout above 20,000 cost units.
 - `_geometry_audit.py`: geometry audit v2 + usability envelopes -- widened element
   classes, grid-indexed pairing, engine-attributed parsing (vizmech wave 3;
   test-support instrument).
-- `_edge_multiplicity.py`: rendered-edge multiplicity disclosure (r19 dedupe registry)
-  plus the D9 argument-position edge-label builders; at visible fan-in >=
+- `_edge_multiplicity.py`: the D9 argument-position edge-label builders (merged
+  arrows carry no count); at visible fan-in >=
   `_ARG_LABEL_MIDPOINT_FANIN` argument labels relocate to reserved-space midpoint
   labels and same-pair parallel arg edges merge into one row-listing edge (D03-R4).
 - `_buffer_visibility.py`: tri-state `show_buffers` predicates (R43 split from

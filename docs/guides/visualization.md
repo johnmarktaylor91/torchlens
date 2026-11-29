@@ -228,9 +228,9 @@ it is; a large one is folded until it fits. Here it is on the same model with 40
 
 `trace.draw(collapse='auto')`
 
-`x2` on the arrow into `@blocks` means two separate arrows were merged into one: the
-embedding output feeds both the first block's layer norm and its residual add, which are
-both inside the box.
+One arrow into a collapsed box can stand for several: the arrow into `@blocks` carries the
+embedding output to both the first block's layer norm and its residual add, which are both
+inside the box. A count in a box's name, such as `(x3)`, counts calls; arrows carry no count.
 
 `fold_repeats=` controls whether runs of identical modules fold into one: `None` (the
 default) leaves it to the collapse mode, `True` folds every repeated run it can, and `False`

@@ -5,7 +5,7 @@ renaming a module and commit the result. Each row is a module's first docstring 
 so a wrong row is fixed in the module's docstring, not here. The index follows the tree:
 a package move shows up on the next run with no edit to the generator.
 
-85 packages, 1756 modules, 706247 lines, 0 modules without a docstring.
+85 packages, 1757 modules, 706334 lines, 0 modules without a docstring.
 
 ## Packages
 
@@ -42,7 +42,7 @@ a package move shows up on the next run with no edit to the generator.
 | `torchlens._trace_core` | Private per-trace semantic store substrate (trace_core_design.md). | 16 | 4635 |
 | `torchlens._utils` | Shared helpers used by two or more TorchLens packages. | 75 | 24112 |
 | `torchlens._utils.rng` | RNG state for reproducible capture and replay, and the host-nondeterminism monitor. | 18 | 6456 |
-| `torchlens._visualization` | Computational graph visualization via Graphviz. | 112 | 50023 |
+| `torchlens._visualization` | Computational graph visualization via Graphviz. | 113 | 50110 |
 | `torchlens._visualization._rank_layout_internal` | Internal rank layout backend for TorchLens visualization. | 2 | 1150 |
 | `torchlens._visualization._summary_internal` | Text helpers for ''Trace'' objects: the compact repr and the provenance block. | 3 | 757 |
 | `torchlens._visualization.lenses` | TorchLens semantic lenses: the themes roster and its honesty machinery. | 8 | 2486 |
@@ -1047,7 +1047,7 @@ RNG state for reproducible capture and replay, and the host-nondeterminism monit
 
 ### `torchlens._visualization`
 
-Computational graph visualization via Graphviz. (112 modules, 50023 lines)
+Computational graph visualization via Graphviz. (113 modules, 50110 lines)
 
 | Module | What it holds | Lines |
 | --- | --- | ---: |
@@ -1068,11 +1068,12 @@ Computational graph visualization via Graphviz. (112 modules, 50023 lines)
 | `_collapse_frontier` | Frontier records and merge algebra for the collapse optimizer. | 216 |
 | `_collapse_runs` | Run-fold legality over indexed flow adjacency, de-quadratic. | 349 |
 | `_collapse_signatures` | Structural fingerprints for collapse fold honesty, with the B1 memo cache. | 370 |
+| `_collapsed_call_currency` | Module-call currency for rolled edges and labels that touch a collapsed module box. | 190 |
 | `_color_sources` | Resolve the non-string ''color_by='' sources of ''Trace.draw''. | 122 |
 | `_condensed_flow` | Child condensed-flow-graph construction for smart module collapse. | 811 |
 | `_container_edges` | Edge labels that name a container slot (dict key, list index, dataclass field). | 148 |
 | `_draw_validation` | Draw-option validation (extracted from ''_render_dot'' per the file-size ratchet). | 186 |
-| `_edge_multiplicity` | Rendered-edge multiplicity disclosure: dedupe registry helpers. | 354 |
+| `_edge_multiplicity` | Argument-position edge labels and the same-pair parallel argument-edge merge. | 258 |
 | `_edge_shapes` | Optional producer-shape annotations on resolved forward edges. | 97 |
 | `_edit_change` | Value-change marks for the interventions view: which ops an edit changed. | 305 |
 | `_edit_highlighter` | The downstream highlighter: a translucent purple stroke under changed arrows and nodes. | 348 |
@@ -1116,10 +1117,10 @@ Computational graph visualization via Graphviz. (112 modules, 50023 lines)
 | `_rank_segments` | Segment boxes for the rank backend (collapse, the ''__segment__'' half). | 166 |
 | `_render_common` | Shared render types, constants, and imports for Graphviz rendering. | 898 |
 | `_render_dot` | DOT orchestration and SVG composition helpers for Graphviz rendering. | 1711 |
-| `_render_edges` | Edge and endpoint helper functions for Graphviz rendering. | 1872 |
+| `_render_edges` | Edge and endpoint helper functions for Graphviz rendering. | 1815 |
 | `_render_entrypoints` | Public backward and combined-graph rendering entrypoints. | 612 |
 | `_render_flow` | Focus, skip, container, and sibling setup helpers for Graphviz rendering. | 1998 |
-| `_render_leaf` | Leaf helper functions for Graphviz rendering. | 2111 |
+| `_render_leaf` | Leaf helper functions for Graphviz rendering. | 2110 |
 | `_render_module_scope` | Module-scope placement for rendered edges and rolled endpoints. | 269 |
 | `_render_names` | Render names shared by the renderer and the lens and surgery layers above it. | 55 |
 | `_render_node_parts` | Label parts for Graphviz nodes: integer ranges, buffer addresses, module-box outputs. | 104 |
@@ -1127,7 +1128,7 @@ Computational graph visualization via Graphviz. (112 modules, 50023 lines)
 | `_render_ordering` | Sibling-ordering resolution and verification for the forward DOT pipeline. | 714 |
 | `_render_regions` | Nested module-cluster (region) emission for the forward DOT pipeline. | 517 |
 | `_render_utils` | Internal Graphviz rendering helpers shared across rendering paths. | 675 |
-| `_rolled_edges` | Rolled-view recurrence edges: node spacing and pass labels. | 42 |
+| `_rolled_edges` | Rolled-view recurrence edges: node spacing and pass labels. | 93 |
 | `_segment_descriptors` | Segment descriptor construction and label derivation for collapse plans. | 449 |
 | `_stacking` | Rank (stacking) channel: annotation -> same-graphviz-rank groups. | 272 |
 | `_surgery_diff` | Site-key-first surgery diff: two captures, joined on identity. | 490 |
