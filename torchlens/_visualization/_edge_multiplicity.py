@@ -1,8 +1,9 @@
-"""Rendered-edge multiplicity disclosure: dedupe registry helpers.
+"""Argument-position edge labels and the same-pair parallel argument-edge merge.
 
 Split out of ``_render_edges.py`` under the R43 file-size ratchet. When the
-visual dedupe merges genuinely distinct dataflow edges, the emitted edge
-gains an ``xN`` label instead of silently collapsing them.
+visual dedupe merges distinct dataflow edges into one arrow (several ops inside
+a collapsed box fed by one tensor), the arrow carries no count: a count on an
+arrow read as a run count, which only ``(xN)`` on nodes and boxes states.
 """
 
 from collections import Counter
@@ -16,22 +17,12 @@ from ._typography import edge_annotation_pt
 
 __all__ = [
     "_ARG_LABEL_MIDPOINT_FANIN",
-    "_bump_deduped_edge_multiplicity",
     "_html_argument_edge_label",
     "_merge_parallel_arg_midpoint",
     "_parent_occurrence_labels",
     "_register_arg_midpoint_edge",
-    "_register_deduped_edge",
     "_set_argument_edge_label",
 ]
-
-# ``xN`` multiplicity labels are midpoint text on their own spline; unpadded
-# plaintext there collides with the spline and neighbours. Padding 2 through
-# the same one-cell-table idiom as the head/tail builders measured the gpt2
-# depth-1 audit entry 11 -> 0 violations at +0.0% width (vizmech).
-_MULTIPLICITY_LABEL_PAD = 2
-# Sized from the active edge typography (vizmech): the draw's edge font
-# setting when one is given, else the theme's annotation size.
 
 
 def _parent_occurrence_labels(node: Any) -> list[str]:
@@ -46,93 +37,6 @@ def _parent_occurrence_labels(node: Any) -> list[str]:
         label for domain in ("args", "kwargs") for label in (positions.get(domain) or {}).values()
     )
     return [parent for parent in node.parents for _ in range(counts.get(parent) or 1)]
-
-
-def _html_multiplicity_edge_label(text: str) -> str:
-    """Return the padded HTML midpoint label for an ``xN`` disclosure."""
-
-    return (
-        '<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" '
-        f'CELLPADDING="{_MULTIPLICITY_LABEL_PAD}">'
-        f'<TR><TD><FONT POINT-SIZE="{edge_annotation_pt()}">'
-        f"{html_escape(text)}</FONT></TD></TR></TABLE>>"
-    )
-
-
-def _register_deduped_edge(
-    registry: dict[tuple[Any, ...], dict[str, Any]] | None,
-    visual_dedupe_key: tuple[Any, ...],
-    raw_edge_identity: tuple[str, str],
-    edge_dict: dict[str, Any],
-    body_index: int | None,
-) -> None:
-    """Record one emitted rendered edge for later multiplicity disclosure.
-
-    Parameters
-    ----------
-    registry:
-        Cross-call registry owned by the render entrypoint, or ``None``.
-    visual_dedupe_key:
-        The rendered-edge visual identity the edge was emitted under.
-    raw_edge_identity:
-        ``(source_layer_label, target_layer_label)`` of the underlying
-        dataflow edge.
-    edge_dict:
-        The emitted edge attributes (queued dicts stay mutable in
-        ``module_edge_dict``).
-    body_index:
-        Index of the emitted statement in ``graphviz_graph.body`` for
-        directly-emitted edges, or ``None`` for cluster-queued edges.
-    """
-
-    if registry is None:
-        return
-    registry[visual_dedupe_key] = {
-        "identities": {raw_edge_identity},
-        "edge_dict": edge_dict,
-        "body_index": body_index,
-        "base_label": edge_dict.get("label"),
-    }
-
-
-def _bump_deduped_edge_multiplicity(
-    registry: dict[tuple[Any, ...], dict[str, Any]] | None,
-    visual_dedupe_key: tuple[Any, ...],
-    raw_edge_identity: tuple[str, str],
-    graphviz_graph: graphviz.Digraph,
-) -> None:
-    """Disclose multiplicity when distinct dataflow edges merge in a render.
-
-    A collapsed module returning TWO
-    tensors both consumed by one exterior op rendered as ONE unlabeled edge
-    — the visual dedupe silently merged genuinely distinct dataflow edges
-    with no multiplicity disclosure. When a deduped edge's underlying
-    ``(source, target)`` identity is NEW (not a repeat occurrence of the
-    same logical edge), the emitted edge gains an ``xN`` label. Queued
-    cluster edges are updated in place; directly-emitted edges are rewritten
-    in ``graphviz_graph.body`` at their recorded index, so statement order —
-    and therefore DOT byte determinism for undisclosed renders — is
-    unchanged.
-    """
-
-    if registry is None:
-        return
-    entry = registry.get(visual_dedupe_key)
-    if entry is None or raw_edge_identity in entry["identities"]:
-        return
-    entry["identities"].add(raw_edge_identity)
-    count = len(entry["identities"])
-    base_label = entry["base_label"]
-    if base_label and str(base_label).startswith("<"):
-        # A pre-existing HTML label keeps the historical concatenation.
-        entry["edge_dict"]["label"] = f"{base_label} x{count:,}"
-    else:
-        text = f"{base_label} x{count:,}" if base_label else f"x{count:,}"
-        entry["edge_dict"]["label"] = _html_multiplicity_edge_label(text)
-    body_index = entry["body_index"]
-    if body_index is None:
-        return
-    _rewrite_emitted_edge(graphviz_graph, body_index, entry["edge_dict"])
 
 
 # The argument-label channel routes through the same tuned one-cell-table
@@ -273,8 +177,8 @@ def _rewrite_emitted_edge(
 ) -> None:
     """Rewrite one already-emitted edge statement in place (label updates).
 
-    Mirrors the multiplicity-bump rewrite: statement order -- and therefore
-    DOT byte determinism for untouched renders -- is unchanged.
+    Statement order -- and therefore DOT byte determinism for untouched
+    renders -- is unchanged.
     """
 
     calls = getattr(graphviz_graph, "calls", None)
@@ -297,8 +201,9 @@ def _register_arg_midpoint_edge(
 ) -> None:
     """Record one emitted midpoint-arg-labeled edge for same-pair merging.
 
-    Parameters mirror :func:`_register_deduped_edge`; ``body_index`` is
-    ``None`` for cluster-queued edges (their dicts stay mutable until
+    ``registry`` is the render entrypoint's cross-call registry (or ``None``);
+    ``body_index`` is the emitted statement's index in ``graphviz_graph.body``,
+    or ``None`` for cluster-queued edges (their dicts stay mutable until
     serialization).
     """
 

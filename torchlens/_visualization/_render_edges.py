@@ -18,12 +18,10 @@ from ._container_edges import (
 )
 from ._edge_multiplicity import (
     _ARG_LABEL_MIDPOINT_FANIN,
-    _bump_deduped_edge_multiplicity,
     _html_argument_edge_label,
     _merge_parallel_arg_midpoint,
     _parent_occurrence_labels,
     _register_arg_midpoint_edge,
-    _register_deduped_edge,
     _set_argument_edge_label,
 )
 from ._edit_marks import DELTA, EDIT_RING_PENWIDTH, EDITED_NODE_CLASS, EditRow, edit_ink
@@ -1236,7 +1234,7 @@ def _add_edges_for_node(
         # NO per-occurrence argument label: the label would attribute a slot
         # to a HIDDEN member the ellipsis merely summarizes, and the distinct
         # labels would defeat the visual dedupe (39 parallel ellipsis->cat
-        # edges instead of one summary edge with an xN disclosure).
+        # edges instead of one summary edge).
         suffix = "___runfoldellipsis"
         edge_touches_ellipsis = tail_name.endswith(suffix) or head_name.endswith(suffix)
         arg_label_channel: str | None = None
@@ -1291,23 +1289,13 @@ def _add_edges_for_node(
             ),
         )
         visual_dedupe_key = (tail_name, head_name, visual_signature)
-        raw_edge_identity = (parent_node.layer_label, child_node.layer_label)
         if visual_dedupe_key in edges_used:
-            _bump_deduped_edge_multiplicity(
-                deduped_edge_registry,
-                visual_dedupe_key,
-                raw_edge_identity,
-                graphviz_graph,
-            )
             continue
         edges_used.add(visual_dedupe_key)
 
         if module != -1:
             module_key = cast(str, module)
             module_edge_dict[module_key]["edges"].append(edge_dict)
-            _register_deduped_edge(
-                deduped_edge_registry, visual_dedupe_key, raw_edge_identity, edge_dict, None
-            )
             if arg_label_channel == "label":
                 _register_arg_midpoint_edge(
                     deduped_edge_registry, tail_name, head_name, edge_dict, None
@@ -1317,13 +1305,6 @@ def _add_edges_for_node(
             emitted_calls = getattr(graphviz_graph, "calls", None)
             emitted_index = (
                 len(emitted_calls if emitted_calls is not None else graphviz_graph.body) - 1
-            )
-            _register_deduped_edge(
-                deduped_edge_registry,
-                visual_dedupe_key,
-                raw_edge_identity,
-                edge_dict,
-                emitted_index,
             )
             if arg_label_channel == "label":
                 _register_arg_midpoint_edge(
