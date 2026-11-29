@@ -116,6 +116,10 @@ def _check_node(
         f"outgoing gradient to {parent!r} differs"
         for parent, want, got in zip(node.parents, expected, outgoing, strict=True)
         if not _same(adapter, want, got)
+        and not (
+            getattr(adapter, "BACKEND", None) == "tinygrad"
+            and adapter._node_roundoff_matches(want, got)
+        )
     ]
 
 

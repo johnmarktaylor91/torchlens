@@ -328,6 +328,26 @@ def close(expected: Any, actual: Any) -> bool:
     return bool(_payloads_close(expected, actual))
 
 
+def _node_roundoff_matches(expected: Any, actual: Any) -> bool:
+    """Allow five fp32 ulps at the largest magnitude for fused node replay."""
+    import math
+
+    import numpy as np
+
+    if expected is None or actual is None:
+        return False
+    left, right = to_host(expected), to_host(actual)
+    if left.dtype != np.float32 or right.dtype != np.float32 or left.shape != right.shape:
+        return False
+    if not left.size or not (np.isfinite(left).all() and np.isfinite(right).all()):
+        return False
+    peak = max(float(np.abs(left).max()), float(np.abs(right).max()))
+    # Compute the fp32 spacing in binary64, including at the maximum finite fp32.
+    exponent = max(math.frexp(peak)[1] - 24, -149) if peak else -149
+    bound = 5 * math.ldexp(1.0, exponent)
+    return bool(np.all(np.abs(left.astype(np.float64) - right.astype(np.float64)) <= bound))
+
+
 # --- recipes -----------------------------------------------------------------
 
 

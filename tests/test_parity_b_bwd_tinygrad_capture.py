@@ -368,3 +368,19 @@ def test_a_non_scalar_loss_keeps_the_capture_and_refuses_backward(joint: _JointC
     assert joint.realize_calls == 1
     with pytest.raises(RunCapabilityUnavailableError, match="float scalar"):
         trace.backward(None)
+
+
+def test_wrong_node_gradient_fails_tinygrad_backward(joint: _JointCapture) -> None:
+    """An incorrect outgoing contribution must still fail the node comparison."""
+    trace, _model = _mlp_trace(joint)
+    trace.backward(scalar_loss)
+    graph, recorded = _check(trace)
+    calls = dict(recorded.calls)
+    node = next(
+        n for n in graph.nodes if n.label in calls and any(g is not None for g in calls[n.label][1])
+    )
+    incoming, outgoing = calls[node.label]
+    calls[node.label] = (incoming, tuple(g + 1.0 if g is not None else None for g in outgoing))
+    corrupted = RecordedBackward(calls=calls, grads=recorded.grads)
+    result = check_backward_records(trace, adapter, graph, corrupted, {})
+    assert any(f.check == "node" and f.op_label == node.label for f in result.findings)
