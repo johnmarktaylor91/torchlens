@@ -266,23 +266,28 @@ def _realization_targets(
 ) -> tuple[dict[int, Any], frozenset[int]]:
     """The tensors :func:`realize_recorded_values` lists, before realizing.
 
-    Every value is listed as ``CONTIGUOUS(uop)``; when tinygrad returns the
-    UOp itself (it already has a buffer, is already contiguous, or has no
-    device) the buffer is shared, so the key is not owned. A pre-forward
-    random value is listed the same way: its consumers keep computing it
-    inline as the eager forward does, and its random bits (``Tensor.rand`` is
-    a buffer boundary) are drawn once in the same schedule, after which
-    tinygrad points the weight's graph at that buffer.
+    Stage each saved value from the same contiguous parent values that replay
+    will read. The model's original output UOps stay separate targets of the
+    same schedule so the returned value follows the native forward graph.
+    Random inputs and weights share their original draws.
     """
 
     from tinygrad import Tensor
 
     realized: dict[int, Any] = {}
     owned: set[int] = set()
+    staged: dict[int, Any] = {}
     for uop in (*source_uops, *plan.recorded):
         if id(uop) in realized:
             continue
-        target = uop.contiguous()
+        parents = tuple(staged.get(id(parent), parent) for parent in uop.src)
+        base = (
+            uop
+            if all(a is b for a, b in zip(parents, uop.src, strict=True))
+            else uop.replace(src=parents)
+        )
+        target = base.contiguous()
+        staged[id(uop)] = target
         realized[id(uop)] = Tensor(target)
         if target is not uop:
             owned.add(id(uop))

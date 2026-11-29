@@ -257,3 +257,15 @@ def test_sparse_validation_state_matches_torch(selection: str) -> None:
         assert tinygrad_state == "passed"
     else:
         assert tinygrad_state == torch_state
+
+
+def test_staged_conv_payloads_preserve_the_exact_returned_value() -> None:
+    """The returned tensor retains the eager bit pattern with staged replay witnesses."""
+
+    from tests.conformance._rosters.tinygrad import _build_random_conv
+
+    model, sample = _build_random_conv()
+    eager = model(sample).numpy().copy()
+    model, sample = _build_random_conv()
+    trace = tl.trace(model, sample, backend="tinygrad")
+    np.testing.assert_array_equal(trace.output.numpy().view(np.uint32), eager.view(np.uint32))
