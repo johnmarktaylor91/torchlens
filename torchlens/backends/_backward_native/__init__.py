@@ -20,10 +20,14 @@ from __future__ import annotations
 from dataclasses import dataclass
 from importlib import import_module
 from types import ModuleType
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from ...errors import RunCapabilityUnavailableError
 from .._backward_neutral import NEUTRAL_PAYLOADS, PayloadPolicy, materialize_neutral_backward
+
+if TYPE_CHECKING:
+    from ..._data_classes.trace import Trace
+    from ..._ir.capture_events import CaptureEvents
 
 __all__ = (
     "NATIVE_BACKWARD_BACKENDS",
@@ -79,6 +83,15 @@ def payload_policy(module: ModuleType) -> PayloadPolicy:
     return policy if isinstance(policy, PayloadPolicy) else NEUTRAL_PAYLOADS
 
 
+def _retained_capture_events(trace: Trace) -> CaptureEvents | None:
+    """Return the raw event stream, if the trace still retains it."""
+
+    try:
+        return trace._capture_events
+    except AttributeError:
+        return None
+
+
 @dataclass(frozen=True)
 class NativeBackwardSurface:
     """The ``backward_capture`` implementation of a backend with a native module.
@@ -94,7 +107,7 @@ class NativeBackwardSurface:
     def trace_backward(self, trace: Any, loss: Any, **backward_kwargs: Any) -> Any:
         """Run one backward pass through the native module and return ``trace``."""
 
-        stream = getattr(trace, "_capture_events", None)
+        stream = _retained_capture_events(trace)
         if stream is not None and int(getattr(stream, "pass_index_base", 0) or 0):
             raise RunCapabilityUnavailableError(
                 f"backward() on a forked {self.backend} trace is unavailable: the fork keeps "

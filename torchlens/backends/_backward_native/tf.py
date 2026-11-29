@@ -48,6 +48,7 @@ from ...errors import RunCapabilityUnavailableError
 from .._backward_neutral import journal_backward_event, next_backward_pass_index, set_pass_roots
 from .._validation_shared import ops_by_label
 from ..tf._tf_compat import _private_bindings
+from . import _retained_capture_events
 from ._tf_frames import (
     BackwardRecorder,
     ForwardCall,
@@ -222,7 +223,7 @@ def retain_backward_state(trace: Any, session: Any) -> None:
     trace.__dict__[_STATE_KEY] = TFBackwardState(
         tf=session.tf, tape=tape, sources=sources, active=getattr(session, _SESSION_ACTIVE, [])
     )
-    if getattr(trace, "_capture_events", None) is None:
+    if _retained_capture_events(trace) is None:
         # The capture releases its forward stream after materializing; backward
         # passes journal into the live one, or a fresh stream extending the projection.
         live = getattr(trace, "capture_events", None)
@@ -487,7 +488,11 @@ def forward_calls(trace: Any) -> list[ForwardCall]:
             )
             group.clear()
 
-    for capture in getattr(trace, "_tf_op_captures", ()) or ():
+    try:
+        captures = trace._tf_op_captures
+    except AttributeError:
+        captures = ()
+    for capture in captures or ():
         continues = (
             group
             and capture.output_index == len(group)

@@ -14,6 +14,7 @@ from ..._capture.structure_only import require_structure_only_capability
 from ..._errors import PayloadUnavailableError
 from ..._trace_state import is_stats_capture
 from ...errors import RunCapabilityUnavailableError
+from .._backend_names import TORCH_BACKEND_NAME, _trace_provenance_backend
 from .._backend_protocol import refuse_backward_capture_unsupported
 from ..registry import get_backend_spec, require_capability_implementation
 
@@ -134,8 +135,8 @@ def sync_backward_projection_if_needed(trace: Trace) -> None:
         return
     if not getattr(trace, "backward_events", ()):
         return
-    backend = getattr(trace, "_provenance_backend", None) or "torch"
-    if backend != "torch":
+    backend = _trace_provenance_backend(trace) or TORCH_BACKEND_NAME
+    if backend != TORCH_BACKEND_NAME:
         # Another backend's events project through its own backward surface.
         spec = get_backend_spec(backend)
         cast(Any, require_capability_implementation(spec, "backward_capture")).sync_projection(

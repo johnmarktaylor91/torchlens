@@ -27,7 +27,7 @@ from __future__ import annotations
 from collections import OrderedDict
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field, replace
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from .._data_classes.backward_pass import BackwardPass
 from .._data_classes.grad_fn import GradFn
@@ -57,6 +57,9 @@ from .torch._grad_fn_orders import (
     _pass_order_from_roots,
 )
 from .torch._grad_fn_pairing import _pair_discovered_with_layers
+
+if TYPE_CHECKING:
+    from .._data_classes.trace import Trace
 
 __all__ = (
     "NEUTRAL_PAYLOADS",
@@ -158,6 +161,15 @@ def set_pass_roots(trace: Any, pass_index: int, root_ids: Iterable[int]) -> None
     """Record the backward nodes a pass started from (session-only, as on PyTorch)."""
 
     trace.__dict__.setdefault("_backward_roots_by_pass", {})[pass_index] = list(root_ids)
+
+
+def _pass_roots(trace: Trace) -> Mapping[int, list[int]]:
+    """Return the root IDs recorded by the live backward passes."""
+
+    try:
+        return trace._backward_roots_by_pass
+    except AttributeError:
+        return {}
 
 
 @dataclass
@@ -415,7 +427,7 @@ def _build_pass_records(
 ) -> OrderedDict[int, BackwardPass]:
     """One BackwardPass per pass index any event names."""
 
-    roots_by_pass = getattr(trace, "_backward_roots_by_pass", {})
+    roots_by_pass = _pass_roots(trace)
     pass_indices = sorted(
         set(scan.starts)
         | set(scan.ends)
@@ -490,7 +502,7 @@ def build_backward_records(
     _fold_op_grads(trace, scan.op_grads, payloads)
     _fold_param_grads(trace, scan.param_grads)
     trace._backward_pass_logs = _build_pass_records(trace, scan, pass_to_calls)
-    roots_by_pass: Mapping[int, list[int]] = getattr(trace, "_backward_roots_by_pass", {})
+    roots_by_pass = _pass_roots(trace)
     trace._autograd_backward_root_grad_fn_object_ids = [
         root_id for roots in roots_by_pass.values() for root_id in roots
     ]
@@ -528,7 +540,11 @@ def materialize_neutral_backward(trace: Any, *, payloads: PayloadPolicy = NEUTRA
     failure so the next read rebuilds from scratch.
     """
 
-    if getattr(trace, "_tl_materializing_backward_projection", False):
+    try:
+        materializing = trace._tl_materializing_backward_projection
+    except AttributeError:
+        materializing = False
+    if materializing:
         return
     stream = _event_stream(trace)
     events = list(stream.backward_events)
@@ -537,7 +553,11 @@ def materialize_neutral_backward(trace: Any, *, payloads: PayloadPolicy = NEUTRA
         # records it was detached with; their events were dropped by design.
         return
     revision = stream.backward_revision
-    if getattr(trace, "_backward_projection_revision", None) == revision:
+    try:
+        projection_revision = trace._backward_projection_revision
+    except AttributeError:
+        projection_revision = None
+    if projection_revision == revision:
         return
     trace._tl_materializing_backward_projection = True
     try:

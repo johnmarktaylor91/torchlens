@@ -72,6 +72,7 @@ from .._backward_neutral import (
     next_backward_pass_index,
     set_pass_roots,
 )
+from . import _retained_capture_events
 
 __all__ = (
     "PAYLOADS",
@@ -463,7 +464,7 @@ def retain_backward_state(trace: Any, session: Any) -> None:
     uop_labels = getattr(session, "uop_labels", None) or {}
     params = getattr(session, "param_addresses", None) or {}
     trace.__dict__[STATE_KEY] = _retain(trace, scope, uop_labels, params)
-    if getattr(trace, "_capture_events", None) is None:
+    if _retained_capture_events(trace) is None:
         # The capture releases its forward stream after materializing; the
         # backward pass journals into a fresh stream extending the projection.
         trace._capture_events = CaptureEvents.detached_from(trace)

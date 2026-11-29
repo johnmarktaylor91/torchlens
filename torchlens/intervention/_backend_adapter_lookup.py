@@ -11,7 +11,7 @@ from collections.abc import Sequence
 from typing import TYPE_CHECKING, Any
 
 from ..backends import _replay_adapters
-from ..backends._backend_names import TORCH_BACKEND_NAME
+from ..backends._backend_names import TORCH_BACKEND_NAME, _trace_provenance_backend
 from ._replay_cone import cone_of_effect
 from .errors import ReplayPreconditionError
 
@@ -23,7 +23,7 @@ if TYPE_CHECKING:
 def trace_backend(trace: Trace) -> str:
     """Return the trace's backend name (``torch`` when unset)."""
 
-    return str(getattr(trace, "_provenance_backend", None) or TORCH_BACKEND_NAME)
+    return str(_trace_provenance_backend(trace) or TORCH_BACKEND_NAME)
 
 
 def _lookup_adapter(backend: str) -> Any | None:

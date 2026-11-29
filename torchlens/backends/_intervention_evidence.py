@@ -19,7 +19,7 @@ from collections.abc import Iterable
 from typing import Any
 
 from .._trace_state import TraceState
-from ._backend_names import TORCH_BACKEND_NAME
+from ._backend_names import TORCH_BACKEND_NAME, _trace_provenance_backend
 
 #: Trace attribute a non-torch capture sets once its intervention evidence is written.
 CAPTURE_EVIDENCE_STAMP = "_tl_capture_intervention_evidence"
@@ -59,7 +59,7 @@ def trace_records_intervention_evidence(trace: Any) -> bool:
         stamped its evidence with :func:`stamp_capture_evidence`.
     """
 
-    if records_intervention_evidence(str(getattr(trace, "_provenance_backend", None))):
+    if records_intervention_evidence(str(_trace_provenance_backend(trace))):
         return True
     return trace.__dict__.get(CAPTURE_EVIDENCE_STAMP) is True
 

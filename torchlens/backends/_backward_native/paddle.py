@@ -67,6 +67,8 @@ from .._backward_neutral import (
     set_pass_roots,
 )
 from .._replay_adapters import paddle as adapter
+from .._replay_adapters._trace_sidecars import _paddle_captures
+from . import _retained_capture_events
 from ._paddle_nodes import (
     ACCUMULATION,
     LIST_SLOT_NODES,
@@ -256,7 +258,7 @@ def _sites(trace: Any, scope: BackwardScope) -> tuple[dict[int, _Site], dict[str
 
     sites: dict[int, _Site] = {}
     uses: dict[str, int] = {}
-    for capture in getattr(trace, "_paddle_op_captures", ()) or ():
+    for capture in _paddle_captures(trace):
         for leaf in capture.tensor_inputs:
             if leaf.label is not None:
                 uses[leaf.label] = uses.get(leaf.label, 0) + 1
@@ -277,7 +279,7 @@ def _params(trace: Any) -> dict[str, Any]:
     """Live parameter tensors by address, as the captures hold them."""
 
     params: dict[str, Any] = {}
-    for capture in getattr(trace, "_paddle_op_captures", ()) or ():
+    for capture in _paddle_captures(trace):
         for leaf in capture.tensor_inputs:
             live = capture.param_inputs.get(tuple(leaf.path))
             if leaf.param_address is not None and live is not None:
@@ -296,7 +298,7 @@ def retain_backward_state(trace: Any, session: Any) -> None:
         str(getattr(op, "_label_raw", op.layer_label)): op.layer_label for op in trace._layer_list
     }
     trace.__dict__[STATE_KEY] = _Retained(scope, sites, uses, _params(trace), finals)
-    if getattr(trace, "_capture_events", None) is None:
+    if _retained_capture_events(trace) is None:
         # The capture releases its forward stream after materializing; backward
         # passes journal into a fresh stream that extends the projection.
         trace._capture_events = CaptureEvents.detached_from(trace)
