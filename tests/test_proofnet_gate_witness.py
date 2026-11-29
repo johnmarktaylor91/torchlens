@@ -162,7 +162,7 @@ EXCEPT_SKIP_LEDGER: frozenset[str] = frozenset(
         "test_mlp_recipes.py:83",
         "test_output_aesthetics.py:1586",
         "test_real_world_models.py:249",
-        "test_real_world_models.py:2512",
+        "test_real_world_models.py:2521",
         "test_tlspec_runnable_r41_crossthread_witness.py:457",
         "test_tlspec_runnable_r69_input_contract.py:654",
         "test_transforms_lib_real_models.py:290",
