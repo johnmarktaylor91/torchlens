@@ -147,7 +147,7 @@ def build_section(trace: Any, adapter: Any, backend: str) -> dict[str, Any]:
     missing: list[dict[str, str]] = []
     not_replayable: list[dict[str, str]] = []
     covered: set[str] = set()
-    for op in tuple(getattr(trace, "_layer_list", ()) or ()):
+    for op in trace._layer_list:
         label = _op_label(op)
         if label in covered:
             continue
@@ -190,7 +190,11 @@ def _section_for_save(
 ) -> Mapping[str, Any] | None:
     """The section to write for ``trace``, or ``None`` when none applies."""
 
-    if bool(getattr(trace, "_loaded_from_bundle", False)):
+    try:
+        loaded = trace._loaded_from_bundle
+    except AttributeError:  # Only bundle readers stamp this marker.
+        loaded = False
+    if loaded:
         # A loaded trace re-saves the section it was loaded with.
         section = loaded_section(trace)
         if section is None or section.problem:
@@ -388,7 +392,7 @@ def loaded_replay_recipe_status(trace: Any) -> ValidationStatus | None:
     section = loaded_section(trace)
     if section is None or section.bound:
         return None
-    backend = str(getattr(trace, "_provenance_backend", ""))
+    backend = str(trace._provenance_backend)
     problem = _section_problem(section, backend)
     if problem is not None:
         return _unavailable(trace, backend, problem)
