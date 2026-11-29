@@ -46,6 +46,8 @@ print(status.state)
 | structure_only_capture | unsupported | Structure-only capture is not declared. |
 | intermediate_derived_grads | supported | Exact intermediate gradients use a separate AD replay. |
 
+With a static label selector such as `save=tl.func("dot_general")`, the trace exposes the selected activations. During selective capture, a private temporary store holds dropped equation values for replay. Validation reads those values one equation at a time. A missing witness fails validation. Options that need all values, including gradient capture and interventions, use the full capture path.
+
 ### Keyword inputs
 
 `input_kwargs=` works. A keyword whose value is an array or a pytree of arrays traces as

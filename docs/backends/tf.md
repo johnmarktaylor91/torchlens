@@ -51,6 +51,8 @@ print(status.state)
 | structure_only_capture | unsupported | Structure-only capture is not declared. |
 | intermediate_derived_grads | supported | Exact matched intermediate gradients use auxiliary replay. |
 
+For `ZerosLike` and `OnesLike`, replay checks the saved output against the raw TensorFlow kernel. The parent supplies the shape and dtype. Changing its values cannot change the fill, so validation records a perturbation exemption for these two kernels.
+
 ### Early stop, edits and source lines
 
 - `stop_after=` takes a selector or a callable returning bool, as on torch. The op

@@ -129,6 +129,8 @@ and its refusal cell has not yet passed on the pinned CI leg (not yet proven, no
 | No tinygrad Tensor input (positional or keyword) | unsupported | refusal `tinygrad_input_required` |
 | Replay validation or derived gradients on an audit-only trace | unsupported | refusal `live_payloads_required` |
 
+When replaying a fused float32 backward node, the validator allows up to five float32 ulps at the largest absolute gradient in that comparison. Input and parameter gradients still have to match `Tensor.backward` exactly.
+
 ## Edits
 
 `trace(intervene=tl.when(condition, edit))` runs the forward twice. The first run is a
