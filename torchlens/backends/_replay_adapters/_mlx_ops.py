@@ -249,6 +249,7 @@ def _occurrences(capture: Any) -> list[tuple[str, tuple[Any, ...]]]:
     found: list[tuple[str, tuple[Any, ...]]] = []
 
     def leaf(node: Any, label: str | None, path: tuple[Any, ...]) -> Any:
+        """Record a labeled leaf occurrence without changing the template node."""
         if label is not None:
             found.append((label, path))
         return node
@@ -266,6 +267,7 @@ def _bind_values(
     missing = object()
 
     def leaf(node: Any, label: str | None, path: tuple[Any, ...]) -> Any:
+        """Bind the next parent value to a labeled leaf, refusing unbound slots."""
         if label is None:
             if isinstance(node, _ReplaySlot):
                 raise ReplayRefusal("slots", "template slot has no recorded parent label")

@@ -379,22 +379,27 @@ def _encode_value(value: Any, label: str | None) -> Any:
 
 
 def _encode_float(value: float, label: str | None) -> Any:
+    """Tag non-finite floats; leave finite floats as JSON numbers."""
     return value if math.isfinite(value) else {"$float": repr(value)}
 
 
 def _encode_complex(value: complex, label: str | None) -> Any:
+    """Encode real and imaginary parts with the non-finite float tags."""
     return {"$complex": [_encode_float(value.real, label), _encode_float(value.imag, label)]}
 
 
 def _encode_tuple(value: tuple[Any, ...], label: str | None) -> Any:
+    """Tag a recursively encoded tuple to preserve its distinction from a list."""
     return {"$tuple": [_encode_value(v, label) for v in value]}
 
 
 def _encode_list(value: list[Any], label: str | None) -> Any:
+    """Recursively encode list elements without a container tag."""
     return [_encode_value(v, label) for v in value]
 
 
 def _encode_mapping(value: Mapping[Any, Any], label: str | None) -> Any:
+    """Tag a mapping after validating string keys and encoding each value."""
     return {"$dict": {_key(k, label): _encode_value(v, label) for k, v in value.items()}}
 
 
@@ -411,6 +416,7 @@ _ENCODERS: Mapping[type, Callable[[Any, str | None], Any]] = MappingProxyType(
 
 
 def _key(key: Any, label: str | None) -> str:
+    """Return an exact string key or refuse it with the owning op label."""
     if type(key) is not str:
         raise ReplayRefusal("type", f"mapping key {key!r} is not a str", op_label=label)
     return key
@@ -436,6 +442,7 @@ def _decode_value(node: Any, label: str | None) -> Any:
 
 
 def _decode_tagged(tag: str, body: Any, label: str | None) -> Any:
+    """Decode a recognized value tag, refusing malformed payloads."""
     if tag == "$tuple" and isinstance(body, list):
         return tuple(_decode_value(v, label) for v in body)
     if tag == "$dict" and isinstance(body, Mapping):
@@ -450,6 +457,7 @@ def _decode_tagged(tag: str, body: Any, label: str | None) -> Any:
 
 
 def _decode_mapping(node: Any, name: str, label: str | None) -> dict[str, Any]:
+    """Decode a named recipe field and refuse any result other than a dict."""
     value = _decode_value(node, label)
     if not isinstance(value, dict):
         raise ReplayRefusal("type", f"{name} is not a mapping", op_label=label)
@@ -460,34 +468,40 @@ def _decode_mapping(node: Any, name: str, label: str | None) -> dict[str, Any]:
 
 
 def _encode_path(path: ArgPath) -> list[str | int]:
+    """Validate path components and return their JSON list representation."""
     return [_path_part(p, None) for p in path]
 
 
 def _decode_path(node: Any, label: str | None) -> ArgPath:
+    """Decode a nonempty path of string keys and nonnegative integer indices."""
     if not isinstance(node, (list, tuple)) or not node:
         raise ReplayRefusal("type", "argument path must be a non-empty list", op_label=label)
     return tuple(_path_part(p, label) for p in node)
 
 
 def _path_part(part: Any, label: str | None) -> str | int:
+    """Accept exact strings or nonnegative integers as argument path components."""
     if type(part) is int and part >= 0 or type(part) is str:
         return cast("str | int", part)
     raise ReplayRefusal("type", f"bad argument path part {part!r}", op_label=label)
 
 
 def _req_str(value: Any, name: str, label: str | None) -> str:
+    """Require an exact string for a named recipe field."""
     if type(value) is not str:
         raise ReplayRefusal("type", f"{name} must be a str", op_label=label)
     return value
 
 
 def _str_list(node: Any, name: str, limit: int) -> list[str]:
+    """Validate a bounded list or tuple of strings and return a fresh list."""
     if not isinstance(node, (list, tuple)) or len(node) > limit:
         raise ReplayRefusal("shape", f"{name} must be a list of at most {limit}")
     return [_req_str(v, name, None) for v in node]
 
 
 def _pairs(node: Any, name: str, limit: int, label: str | None) -> list[tuple[Any, Any]]:
+    """Validate a bounded sequence of two-item entries without decoding its leaves."""
     if not isinstance(node, (list, tuple)) or len(node) > limit:
         raise ReplayRefusal("shape", f"{name} must be a list of at most {limit}", op_label=label)
     pairs = []
@@ -501,6 +515,7 @@ def _pairs(node: Any, name: str, limit: int, label: str | None) -> list[tuple[An
 def _decode_refs(
     node: Any, name: str, limits: RecipeLimits, label: str | None
 ) -> tuple[tuple[ArgPath, str], ...]:
+    """Decode bounded path-to-string references using the recipe's reference limit."""
     return tuple(
         (_decode_path(p, label), _req_str(r, name, label))
         for p, r in _pairs(node, name, limits.max_refs, label)

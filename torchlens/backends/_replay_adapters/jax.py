@@ -1,14 +1,9 @@
-"""JAX replay adapter: per-op replay, derivative and data-only recipe.
+"""Per-op JAX replay, derivatives and data-only recipes over the validator's replay.
 
-Thin wrappers over the validator's own replay (:func:`replay_equation` binds
-each captured primitive with its captured params). Nothing here changes a
-check: :func:`close` is the validator's comparison, and :func:`bind_recipes`
-only rebuilds the capture list the unchanged validator reads. Ops pair with
-captures in execution order; a parent read twice is two occurrences; a
-multi-result equation is one op whose single output slot holds a tuple.
-Sources (inputs, parameters, constants) are graph-only entries. Key-based
-random ops replay exactly (the key is a graph input); only ``rng_uniform``
-(XLA's stateful generator) is refused.
+Captures pair with ops in execution order, repeated parents remain occurrences,
+and a multi-result equation has one tuple-valued slot. Sources are graph-only.
+Key-based random ops replay; hidden-state ``rng_uniform`` refuses. Recipe binding
+rebuilds the validator's captures without changing its checks or comparison.
 """
 
 from __future__ import annotations
@@ -64,8 +59,7 @@ _PRIMITIVE_NAMES = tuple(_PRIMITIVE_NAMES_TEXT.split())
 ALLOWLIST: frozenset[str] = frozenset(
     {f"jax.{k}" for k in _SYNTHETIC_KINDS} | {f"jax.primitive.{n}" for n in _PRIMITIVE_NAMES}
 )
-"""Closed set of op identities a recipe may name; a primitive outside it (control flow
-bound whole, custom derivatives, jit, effects) has no recipe but still replays live."""
+"""Recipe identities; unlisted control flow, custom derivatives, jit and effects stay live-only."""
 
 _STATEFUL_RANDOM_PRIMITIVES = frozenset({"rng_uniform"})
 _ENUM_TYPE_NAMES = ("Precision", "GatherScatterMode", "RoundingMethod", "FftType")
@@ -82,11 +76,10 @@ _TAG = "$jax"
 _MAP_TAG = "$map"
 
 
-# --- op and capture resolution ----------------------------------------------
-
-
 @dataclass(frozen=True)
 class _TraceIndex:
+    """Index trace labels and pair equation captures with their materialized ops."""
+
     ops_by_label: Mapping[str, Any]
     capture_by_op: Mapping[int, Any]
     op_by_capture_index: Mapping[int, Any]
@@ -104,11 +97,7 @@ class _Plan:
 
 
 def _trace_index(trace: Any) -> _TraceIndex:
-    """Pair captures with equation ops the way the validator does.
-
-    Rebuilt per call (linear in the op count): a module-level cache keyed by
-    trace would be new weakly held module state, which needs a ledger row.
-    """
+    """Pair captures with equation ops in linear time, rebuilding without module state."""
 
     captures = tuple(getattr(trace, "jax_equation_captures", None) or ())
     ops = _jax_equation_ops(trace)
@@ -121,6 +110,7 @@ def _trace_index(trace: Any) -> _TraceIndex:
 
 
 def _kind_annotation(op: Any) -> str | None:
+    """Read a string capture-kind annotation, returning None when absent or malformed."""
     annotations = getattr(op, "annotations", None)
     kind = annotations.get("jax_capture_kind") if isinstance(annotations, Mapping) else None
     return kind if isinstance(kind, str) else None
@@ -135,6 +125,7 @@ def _resolve(index: _TraceIndex, op: Any) -> tuple[Any, Any]:
 
 
 def _parent_label(op: Any) -> str:
+    """Prefer an op's final label, falling back to its raw label or an empty string."""
     return str(getattr(op, "label", None) or getattr(op, "_label_raw", ""))
 
 
@@ -189,6 +180,7 @@ def _plan_or_reason(trace: Any, op: Any) -> _Plan | str:
 
 
 def _equation_plan_or_reason(index: _TraceIndex, capture: Any, op: Any) -> _Plan | str:
+    """Check capture semantics and resolve parent wiring, or return a refusal reason."""
     if capture.kind not in JAX_REPLAY_HANDLERS:
         return f"unlisted JAX replay kind {capture.kind!r}"
     if capture.kind != _kind_annotation(op):
@@ -212,14 +204,12 @@ def _graph_only_reason(op: Any) -> str:
 
 
 def _plan(trace: Any, op: Any) -> _Plan:
+    """Require a replay plan, raising a ValueError with the op and refusal reason."""
     plan = _plan_or_reason(trace, op)
     if isinstance(plan, str):
         where = f"capture {op.index}" if isinstance(op, JaxEquationCapture) else _parent_label(op)
         raise ValueError(f"JAX replay refused for {where}: {plan}")
     return plan
-
-
-# --- contract functions -----------------------------------------------------
 
 
 def can_replay(trace: Any, op: Any) -> str | None:
@@ -261,6 +251,7 @@ def forward(trace: Any, op: Any, parent_values: Sequence[Any]) -> tuple[Any, ...
 
 
 def _is_inexact(value: Any) -> bool:
+    """Return whether a value has a JAX inexact dtype suitable for differentiation."""
     import jax.numpy as jnp
 
     dtype = getattr(value, "dtype", None)
@@ -283,11 +274,9 @@ def _output_cotangent(cotangent: Any, primal: Any) -> Any:
 def vjp(
     trace: Any, op: Any, parent_values: Sequence[Any], cotangents: Sequence[Any]
 ) -> tuple[Any | None, ...]:
-    """JAX's own derivative of this one op (``jax.vjp`` over its primitive bind).
+    """Differentiate one primitive bind with ``jax.vjp``, per parent occurrence.
 
-    One cotangent per parent occurrence, ``None`` where the parent is not
-    differentiable (integer, boolean or key dtype). A parent given as a
-    multi-result tuple gets a tuple with ``None`` in the slots the op did not read.
+    Nondifferentiable parents get None; tuple parents get None in unread slots.
     """
 
     import jax
@@ -301,6 +290,7 @@ def vjp(
         return (None,) * len(plan.positions)
 
     def replay(*diff_values: Any) -> tuple[Any, ...]:
+        """Substitute differentiable occurrences and replay the captured equation for VJP."""
         replaced = list(inputs)
         for slot, value in zip(diff, diff_values, strict=True):
             replaced[plan.positions[slot]] = value
@@ -319,6 +309,7 @@ def vjp(
 
 
 def _wrap_element(grad: Any, parent_value: Any, element: int | None) -> Any:
+    """Place a selected multi-result parent's gradient into a tuple with None elsewhere."""
     if element is None or not isinstance(parent_value, tuple | list):
         return grad
     return tuple(grad if k == element else None for k in range(len(parent_value)))
@@ -367,9 +358,6 @@ def close(expected: Any, actual: Any) -> bool:
         return False
 
 
-# --- recipes ------------------------------------------------------------------
-
-
 def recipe_or_reason(trace: Any, op: Any) -> OpRecipe | str:
     """The recipe for ``op``, or why it has none."""
 
@@ -387,6 +375,7 @@ def recipe(trace: Any, op: Any) -> OpRecipe | None:
 
 
 def _op_identity(capture: Any) -> str:
+    """Derive a capture's recipe identity and refuse identities outside the allowlist."""
     kind = capture.kind
     identity = f"jax.primitive.{capture.primitive}" if kind == "primitive" else f"jax.{kind}"
     if identity not in ALLOWLIST:
@@ -395,6 +384,7 @@ def _op_identity(capture: Any) -> str:
 
 
 def _build_recipe(trace: Any, op: Any) -> OpRecipe:
+    """Describe a replayable op using encoded literals, parent references and capture attrs."""
     import jax
 
     plan = _plan_or_reason(trace, op)
@@ -426,6 +416,7 @@ _TUPLE_FIELDS = ("source_path", "invars", "outvars", "input_avals", "output_aval
 
 
 def _capture_attrs(capture: Any, plan: _Plan) -> dict[str, Any]:
+    """Encode capture metadata and the parent element selections needed for rehydration."""
     return {
         "kind": capture.kind,
         "primitive": capture.primitive,
@@ -442,21 +433,21 @@ def _capture_attrs(capture: Any, plan: _Plan) -> dict[str, Any]:
 
 
 def _param_address(parent: Any) -> str | None:
+    """Read a recorded JAX container path only when it belongs to the params namespace."""
     annotations = getattr(parent, "annotations", None) or {}
     path = annotations.get("jax_container_path") if isinstance(annotations, Mapping) else None
     return path if isinstance(path, str) and path.startswith("params") else None
 
 
 def _constant_label(parent: Any) -> str | None:
+    """Return the label of a constant parent, or None for other op kinds."""
     return _parent_label(parent) if record_member(parent, "func_name", None) == "constant" else None
 
 
 def _refs(plan: _Plan, read: Any) -> tuple[tuple[tuple[str | int, ...], str], ...]:
+    """Pair input positions with nonempty references read from their parent ops."""
     pairs = zip(plan.positions, plan.parents, strict=True)
     return tuple(((position,), ref) for position, parent in pairs if (ref := read(parent)))
-
-
-# --- value codec (essential type switch over JAX param kinds) -------------------
 
 
 def _encode(value: Any) -> Any:
@@ -500,6 +491,7 @@ def _encode_framework_value(value: Any) -> Any:
 
 
 def _dtype_name(dtype: Any) -> str:
+    """Return a portable dtype name, refusing extended dtypes such as PRNG keys."""
     import jax
 
     if jax.dtypes.issubdtype(dtype, jax.dtypes.extended):
@@ -508,6 +500,7 @@ def _dtype_name(dtype: Any) -> str:
 
 
 def _encode_array(value: Any) -> Any:
+    """Encode array dtype, shape and flattened values, preserving NumPy scalar identity."""
     import numpy as np
 
     kind = "np_scalar" if isinstance(value, np.generic) else "array"
@@ -517,6 +510,7 @@ def _encode_array(value: Any) -> Any:
 
 
 def _lax_type_name(value: Any, names: Sequence[str]) -> str:
+    """Require exact identity with one of the named JAX lax types."""
     import jax
 
     for name in names:
@@ -526,12 +520,14 @@ def _lax_type_name(value: Any, names: Sequence[str]) -> str:
 
 
 def _struct_fields(value: Any) -> tuple[tuple[str, Any], ...]:
+    """Read named fields from a dataclass instance or a namedtuple-like lax structure."""
     if dataclasses.is_dataclass(value) and not isinstance(value, type):
         return tuple((f.name, getattr(value, f.name)) for f in dataclasses.fields(value))
     return tuple(zip(type(value)._fields, value, strict=True))
 
 
 def _aval(var: Any) -> tuple[Any, ...]:
+    """Encode a jaxpr variable's abstract shape, dtype and weak-type flag."""
     aval = var.aval
     return (tuple(aval.shape), _dtype_name(aval.dtype), bool(getattr(aval, "weak_type", False)))
 
@@ -543,10 +539,12 @@ class _VarTable:
         self.ids: dict[Any, int] = {}
 
     def define(self, var: Any) -> tuple[Any, ...]:
+        """Assign a variable its next definition-order id and return its abstract metadata."""
         self.ids[var] = len(self.ids)
         return _aval(var)
 
     def ref(self, atom: Any) -> Any:
+        """Encode a literal or previously defined variable, refusing unresolved reads."""
         if hasattr(atom, "val"):  # a Literal (unhashable), never a Var
             return ("lit", _encode(atom.val))
         if atom in self.ids:
@@ -555,6 +553,7 @@ class _VarTable:
 
 
 def _encode_eqn(eqn: Any, table: _VarTable) -> tuple[Any, ...]:
+    """Encode an allowlisted equation's reads, params and newly defined output variables."""
     name = eqn.primitive.name
     if f"jax.primitive.{name}" not in ALLOWLIST:
         raise ReplayRefusal("unknown_op", f"nested primitive {name!r} is outside the allowlist")
@@ -616,6 +615,7 @@ def _decode_typed(kind: str, body: Sequence[Any]) -> Any:
 
 
 def _decode_structured(kind: str, body: Sequence[Any]) -> Any:
+    """Resolve allowlisted lax structures, enums, nested programs and PRNG implementations."""
     import jax
 
     if kind == "enum" and body[0] in _ENUM_TYPE_NAMES:
@@ -635,6 +635,7 @@ def _run_nested(data: Mapping[str, Any], values: Sequence[Any]) -> tuple[Any, ..
     env: dict[int, Any] = dict(enumerate(values))
 
     def read(ref: Sequence[Any]) -> Any:
+        """Read a numbered runtime variable or decode a literal reference."""
         return env[int(ref[1])] if ref[0] == "var" else _decode(ref[1])
 
     for name, reads, params, outs in data["eqns"]:
@@ -696,18 +697,12 @@ def _resolve_primitive(name: str) -> Any:
     raise ReplayRefusal("unknown_op", f"JAX primitive {name!r} is not exposed by this JAX version")
 
 
-# --- binding recipes back onto a trace ------------------------------------------
-
-
 def bind_recipes(
     trace: Any, recipes: Mapping[str, OpRecipe], *, param_payloads: Mapping[str, Any] | None = None
 ) -> None:
-    """Rebuild ``trace.jax_equation_captures`` from recipes plus loaded payloads.
+    """Rebuild equation captures; param_refs-addressed payloads override saved parameters.
 
-    ``param_payloads`` (``param_refs`` address to loaded array) takes precedence
-    over a parameter parent's saved payload. Refuses (``ReplayRefusal``) a
-    missing or foreign recipe, an identity outside :data:`ALLOWLIST`, and a
-    trace whose region ops have no region captures (regions are not rebuilt).
+    Refuse missing/foreign/unlisted recipes or region ops without region captures.
     """
 
     if _jax_region_ops(trace) and not getattr(trace, "jax_region_captures", ()):
@@ -727,6 +722,7 @@ def bind_recipes(
 
 
 def _recipe_for(recipes: Mapping[str, OpRecipe], op: Any) -> OpRecipe:
+    """Require a recipe matching the op's backend, allowlisted identity, slot and kind."""
     label = _parent_label(op)
     found = recipes.get(label)
     if found is None:
@@ -743,6 +739,7 @@ def _recipe_for(recipes: Mapping[str, OpRecipe], op: Any) -> OpRecipe:
 def _capture_from_recipe(
     rec: OpRecipe, op: Any, ops_by_label: Mapping[str, Any], hidden: Any, params: Any
 ) -> Any:
+    """Rehydrate an equation capture from recipe metadata and saved or supplied payloads."""
     attrs = rec.attrs
     inputs = _recipe_inputs(rec, ops_by_label, hidden, params)
     output = _saved_single_output(op, hidden)
@@ -794,6 +791,7 @@ def _recipe_inputs(
 
 
 def _position(path: Sequence[Any], count: int, label: str) -> int:
+    """Require a one-index argument path within the primitive's input count."""
     if len(path) != 1 or type(path[0]) is not int or not 0 <= path[0] < count:
         raise ReplayRefusal("shape", f"bad JAX argument path {tuple(path)!r}", op_label=label)
     return int(path[0])

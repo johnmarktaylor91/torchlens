@@ -129,6 +129,7 @@ def _occurrences(capture: Any) -> tuple[tuple[int, str], ...]:
 
 
 def _saved(op: Any) -> Any:
+    """Read the op's saved single output through the validator's payload accessor."""
     return _saved_single_output(op)
 
 
@@ -203,6 +204,7 @@ def _graph_positions(op: Any, index: _TraceIndex) -> dict[int, str]:
 
 
 def _require_capture(trace: Any, op: Any) -> Any:
+    """Return the op's raw-label capture, raising when replay preflight refuses it."""
     reason = can_replay(trace, op)
     if reason is not None:
         raise ValueError(f"tinygrad op {getattr(op, 'label', op)!r} cannot be replayed: {reason}")
@@ -291,6 +293,7 @@ def _local_gradients(root: Any, root_grad: Any) -> tuple[Any | None, ...]:
 
 
 def _is_float(dtype: Any) -> bool:
+    """Ask tinygrad whether a dtype supports floating-point differentiation."""
     from tinygrad import dtypes
 
     return bool(dtypes.is_float(dtype))
@@ -437,6 +440,7 @@ def _constant_refs(
 
 
 def _framework_version() -> str:
+    """Return the installed tinygrad distribution version, or an empty string if absent."""
     from importlib import metadata
 
     try:
@@ -570,6 +574,7 @@ def _rebuild_uop(
 
 
 def _encode_attrs(uop: Any) -> dict[str, Any]:
+    """Encode a UOp's identity, dtype, argument and source count, refusing runtime tags."""
     if uop.tag is not None:
         raise _not_data("tagged UOp")
     return {
@@ -650,6 +655,7 @@ def _decode_value(tree: Any, payload: Any = None) -> Any:
 
 
 def _digest(value: Any) -> str:
+    """Hash the tensor's host-array bytes for payload identity checks."""
     import hashlib
 
     return hashlib.sha256(value.numpy().tobytes()).hexdigest()
@@ -667,6 +673,7 @@ def _encode_uop(uop: Any, depth: int = 0) -> dict[str, Any]:
 
 
 def _decode_uop(tree: Any, depth: int = 0) -> Any:
+    """Rebuild an allowlisted literal UOp tree with validated source counts and depth."""
     from tinygrad.uop.ops import UOp
 
     if not isinstance(tree, Mapping) or depth > 16:
@@ -684,6 +691,7 @@ def _decode_uop(tree: Any, depth: int = 0) -> Any:
 
 
 def _encode_dtype(dtype: Any) -> dict[str, Any]:
+    """Encode scalar dtype identity and vector width, refusing pointer types."""
     from tinygrad.dtype import INVERSE_DTYPES_DICT, PtrDType
 
     if isinstance(dtype, PtrDType):
@@ -692,6 +700,7 @@ def _encode_dtype(dtype: Any) -> dict[str, Any]:
 
 
 def _decode_dtype(node: Any) -> Any:
+    """Resolve an encoded scalar dtype and vector width, refusing unknown identities."""
     from tinygrad.dtype import DTYPES_DICT, dtypes
 
     if not isinstance(node, Mapping) or type(node.get("count")) is not int:
@@ -723,6 +732,7 @@ def _encode_arg(arg: Any) -> Any:
 
 
 def _decode_arg(node: Any) -> Any:
+    """Decode scalar, tuple, float, op-enum and dtype arguments from recipe data."""
     from tinygrad.dtype import ConstFloat
 
     if node is None or type(node) in (bool, int, str):
@@ -743,6 +753,7 @@ def _decode_arg(node: Any) -> Any:
 
 
 def _decode_ops(name: Any) -> Any:
+    """Resolve a tinygrad Ops member only when its name belongs to a closed allowlist."""
     from tinygrad.uop import Ops
 
     if name not in REPLAY_UOP_OPS and name not in LITERAL_UOP_OPS and name not in _ARG_OPS:

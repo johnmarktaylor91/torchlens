@@ -184,6 +184,7 @@ def vjp(
         return tuple(None for _ in values)
 
     def fn(*primals: Any) -> list[Any]:
+        """Replay with differentiable parents replaced and retain inexact outputs for VJP."""
         bound = list(values)
         for index, primal in zip(in_idx, primals, strict=True):
             bound[index] = primal

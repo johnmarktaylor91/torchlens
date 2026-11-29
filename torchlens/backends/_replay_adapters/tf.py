@@ -295,10 +295,12 @@ def _extra_kernels() -> dict[str, Callable[[Any, Sequence[Any]], Any]]:
     raw = tf.raw_ops
 
     def _out_type(item: Any) -> Any:
+        """Resolve a captured output dtype, defaulting absent values to TensorFlow int32."""
         value = item.attrs.get("out_type")
         return tf.int32 if value is None else tf.dtypes.as_dtype(value)
 
     def _mask(item: Any, name: str) -> int:
+        """Read an integer StridedSlice mask, treating missing or false values as zero."""
         return int(item.attrs.get(name) or 0)
 
     return {

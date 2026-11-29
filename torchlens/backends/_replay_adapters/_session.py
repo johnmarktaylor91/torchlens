@@ -118,6 +118,7 @@ class ReplaySession:
     # --- plan check -------------------------------------------------------
 
     def _check_plan(self) -> None:
+        """Preflight every step and reject substitutions naming no planned value."""
         available = set(self._values) | set(self._subs)
         produced: set[str] = set()
         for step in self._steps:
@@ -131,6 +132,7 @@ class ReplaySession:
             )
 
     def _check_step(self, step: ReplayStep, available: set[str], produced: set[str]) -> None:
+        """Reject missing parents, duplicate slots, or an adapter's replay refusal."""
         if not step.output_slots:
             raise ReplayRefusal("arity", "step has no output slots")
         label = step.label
@@ -178,6 +180,7 @@ class ReplaySession:
         return step.output_slots
 
     def _replay(self, step: ReplayStep) -> dict[str, Any]:
+        """Replay parent occurrences and validate output arity before applying substitutes."""
         parents = [self.value(occ.parent_label) for occ in step.inputs]
         result = tuple(self._adapter.forward(self._trace, step.op, parents))
         if len(result) != len(step.output_slots):
@@ -192,6 +195,7 @@ class ReplaySession:
         }
 
     def _release(self, step: ReplayStep) -> None:
+        """Consume input-use counts and drop unkept values with no remaining consumers."""
         for occ in step.inputs:
             name = occ.parent_label
             self._remaining[name] -= 1
@@ -202,6 +206,7 @@ class ReplaySession:
                 self._values.pop(slot, None)
 
     def _kept(self, label: str) -> bool:
+        """Return whether the plan retains this label past its last consumer."""
         return self._keep is None or label in self._keep
 
     # --- reading and cleanup ---------------------------------------------
@@ -246,6 +251,7 @@ class ReplaySession:
         self.close()
 
     def _require_open(self) -> None:
+        """Refuse access after session cleanup has released its values."""
         if self._closed:
             raise ReplayRefusal("closed", "the replay session is closed")
 
