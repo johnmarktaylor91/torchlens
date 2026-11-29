@@ -126,6 +126,8 @@ def _framed_backward(
     """
 
     def framed(*grads: Any, **kwargs: Any) -> Any:
+        """Observe this Python gradient rule only on the active recorder's owning thread."""
+
         recorder = active[-1] if active else None
         if recorder is None or not recorder.owns_thread():
             return backward(*grads, **kwargs)
@@ -156,6 +158,8 @@ def backward_ready_scope(session: Any) -> Iterator[Any]:
     def recording(
         op_type: Any, outputs: Any, inputs: Any, backward: Any, *rest: Any, **kw: Any
     ) -> Any:
+        """Register the original forward call with its Python backward wrapped for observation."""
+
         framed = _framed_backward(op_type, (list(inputs), list(outputs)), backward, active)
         return original(op_type, outputs, inputs, framed, *rest, **kw)
 
@@ -326,6 +330,8 @@ def _observing(
     original = bindings.backprop._gradient_function
 
     def framed(*args: Any) -> Any:
+        """Run TensorFlow's gradient entry inside a frame on the recorder's owning thread."""
+
         if not recorder.owns_thread():
             return original(*args)
         op_name, _attrs, _num_inputs, inputs, outputs, out_grads = args[:6]
@@ -466,6 +472,8 @@ def forward_calls(trace: Any) -> list[ForwardCall]:
     group: list[Any] = []
 
     def close() -> None:
+        """Append the pending output-record group as one forward call and clear the group."""
+
         if group:
             inputs = sorted(group[0].inputs, key=lambda item: item.input_index)
             calls.append(
@@ -579,6 +587,8 @@ class _PassJournal:
         set_pass_roots(self.trace, self.pass_index, roots)
 
     def _discovery(self, frame: Frame) -> GradFnDiscovered:
+        """Describe a rule frame's native identity, linked forward op and gradient consumers."""
+
         linked = self.links[frame.index]
         op_label = (
             None
@@ -604,6 +614,8 @@ class _PassJournal:
         )
 
     def _fired(self, frame: Frame) -> GradFnFired:
+        """Build a timed rule firing, aligning retained outgoing gradients to parent slots."""
+
         linked = self.links[frame.index]
         results = frame.results
         if linked is not None:
@@ -640,6 +652,8 @@ class _PassJournal:
                 )
 
     def _op_grad_event(self, label: str, grad: Any, stamp: float) -> None:
+        """Journal a non-None op gradient's metadata and its optionally retained snapshot."""
+
         if grad is None:
             return
         tensor = self.state.tf.convert_to_tensor(grad)
@@ -658,6 +672,8 @@ class _PassJournal:
         )
 
     def _param_grad_event(self, address: str, grad: Any, stamp: float) -> None:
+        """Journal a non-None parameter gradient's metadata and optionally retained snapshot."""
+
         if grad is None:
             return
         tensor = self.state.tf.convert_to_tensor(grad)

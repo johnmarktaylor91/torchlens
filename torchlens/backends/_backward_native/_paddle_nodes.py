@@ -58,14 +58,20 @@ class Unavailable(Exception):
 
 
 def node_ptr(node: Any) -> int:
+    """Return the native grad node's pointer as its stable integer identity."""
+
     return int(node.node_ptr())
 
 
 def node_name(node: Any) -> str:
+    """Read Paddle's native name for the gradient rule represented by ``node``."""
+
     return str(node.name())
 
 
 def next_nodes(node: Any) -> list[Any]:
+    """Read successor grad nodes in gradient-slot order, preserving empty slots."""
+
     return list(node.next_functions or ())
 
 
@@ -93,6 +99,8 @@ def copy_group(values: Any) -> tuple[Any, ...]:
 
 
 def is_differentiable(tensor: Any) -> bool:
+    """Check that Paddle allows gradients for this floating-point or complex tensor."""
+
     import paddle
 
     if bool(getattr(tensor, "stop_gradient", True)):
@@ -130,6 +138,8 @@ def frontier(site_node: Any, owned: set[int]) -> tuple[list[Edge], list[Any]]:
     inner: list[Any] = []
 
     def visit(node: Any) -> None:
+        """Expand unowned inner nodes in place and append their boundary gradient slots."""
+
         for index, target in enumerate(next_nodes(node)):
             inner_node = (
                 target is not None
@@ -147,6 +157,8 @@ def frontier(site_node: Any, owned: set[int]) -> tuple[list[Edge], list[Any]]:
 
 
 def matches(expected: Any, target: Any) -> bool:
+    """Match absent slots, the accumulation-node sentinel, or native node identity."""
+
     if expected is None or target is None:
         return expected is None and target is None
     if expected == ACCUMULATION:
@@ -168,6 +180,8 @@ def alignments(wants: list[Any], edges: list[Edge]) -> Iterator[tuple[int | None
     """Every way to give each input one edge or none, in order, using every edge once."""
 
     def walk(i: int, j: int) -> Iterator[tuple[int | None, ...]]:
+        """Yield ordered suffix alignments consuming every remaining edge exactly once."""
+
         if i == len(wants):
             if j == len(edges):
                 yield ()

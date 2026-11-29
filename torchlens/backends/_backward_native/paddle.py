@@ -180,9 +180,13 @@ class BackwardScope:
             self.handles.append(tensor.register_hook(self._tensor_hook(label_raw, "tensor")))
 
     def _tensor_hook(self, key: str, kind: str) -> Callable[[Any], None]:
+        """Create a weakly bound hook recording tensor or parameter gradients during a pass."""
+
         ref = weakref.ref(self)
 
         def hook(grad: Any) -> None:
+            """Copy this gradient and its timestamp into the live scope's active recorder."""
+
             scope = ref()
             recorder = None if scope is None else scope.recorder
             if recorder is not None:
@@ -202,6 +206,8 @@ class BackwardScope:
         ref = weakref.ref(self)
 
         def hook(grad_in: Any, grad_out: Any) -> list[Any]:
+            """Record the node's first firing, preserving gradients and collecting copy errors."""
+
             scope = ref()
             recorder = None if scope is None else scope.recorder
             if recorder is not None:
@@ -335,6 +341,8 @@ def _resolve_loss(state: _Retained, loss: Any) -> Any:
 
 
 def _has_list_slot(site: _Site | None, node: Any) -> bool:
+    """Detect a list-valued input from captured leaf paths or a known native rule name."""
+
     if site is None:
         return node_name(node) in LIST_SLOT_NODES
     return any(len(tuple(leaf.path)) > 2 for leaf in site.capture.tensor_inputs)
@@ -485,6 +493,8 @@ def _outgoing(state: _Retained, plan: _Plan, recorder: _Recorder, ptr: int) -> t
 
 
 def _discoveries(state: _Retained, plan: _Plan) -> list[GradFnDiscovered]:
+    """Describe walked grad nodes with their recorded op, parameter and successor links."""
+
     events = []
     for ptr, node in plan.nodes.items():
         site = plan.op_nodes.get(ptr)
@@ -508,6 +518,8 @@ def _discoveries(state: _Retained, plan: _Plan) -> list[GradFnDiscovered]:
 
 
 def _fire(ptr: int, pass_index: int, stamp: float, outgoing: Any, incoming: Any) -> GradFnFired:
+    """Build one native-node firing with outgoing input and incoming output gradients."""
+
     return GradFnFired(
         object_id=ptr,
         pass_index=pass_index,
@@ -521,6 +533,8 @@ def _fire(ptr: int, pass_index: int, stamp: float, outgoing: Any, incoming: Any)
 def _op_fire(
     state: _Retained, plan: _Plan, recorder: _Recorder, ptr: int, pass_index: int
 ) -> GradFnFired | None:
+    """Build an observed op firing from aligned outgoing slots and its output tensor hooks."""
+
     site = plan.op_nodes[ptr]
     incoming = tuple(recorder.tensor_grads.get(label) for label in site.slots)
     fire = recorder.fires.get(ptr)
@@ -537,6 +551,8 @@ def _op_fire(
 
 
 def _leaf_fire(plan: _Plan, recorder: _Recorder, ptr: int, pass_index: int) -> GradFnFired | None:
+    """Build an accumulation-node firing only when its input or parameter hook reported."""
+
     kind, key = plan.leaf_of[ptr]
     grads = recorder.tensor_grads if kind == "input" else recorder.param_grads
     times = recorder.tensor_times if kind == "input" else recorder.param_times
@@ -563,7 +579,11 @@ def _fires(
 
 
 def _grad_events(state: _Retained, recorder: _Recorder, pass_index: int, stamp: float) -> list[Any]:
+    """Build metadata and payload observations for recorded op and parameter gradients."""
+
     def meta(value: Any) -> dict[str, Any]:
+        """Read a Paddle gradient's shape, dtype and storage byte count for an event."""
+
         return {
             "shape": tuple(int(dim) for dim in value.shape),
             "dtype": str(value.dtype),
@@ -597,6 +617,8 @@ def _grad_events(state: _Retained, recorder: _Recorder, pass_index: int, stamp: 
 
 
 def _start(pass_index: int, stamp: float) -> BackwardPassStart:
+    """Build an explicit Paddle pass-start event, leaving unobserved engine fields unset."""
+
     return BackwardPassStart(
         pass_index=pass_index,
         trigger="backward",

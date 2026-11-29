@@ -90,6 +90,8 @@ class Program:
 
 
 def _is_inexact(value: Any) -> bool:
+    """Return whether ``value`` has a floating-point or complex JAX-compatible dtype."""
+
     import jax.numpy as jnp
 
     dtype = getattr(value, "dtype", None)
@@ -105,6 +107,8 @@ def _elements(value: Any) -> tuple[tuple[int | None, Any], ...]:
 
 
 def _select(value: Any, element: int | None) -> Any:
+    """Select one multi-result output, or preserve the whole value for ``None``."""
+
     return value if element is None else value[element]
 
 
@@ -116,6 +120,8 @@ class _TapCounter:
         self.edges = 0
 
     def out_taps(self, label: str, value: Any) -> tuple[int | None, ...]:
+        """Allocate output tap indexes and record their labels, skipping exact dtypes."""
+
         taps: list[int | None] = []
         for element, item in _elements(value):
             if _is_inexact(item):
@@ -126,6 +132,8 @@ class _TapCounter:
         return tuple(taps)
 
     def edge(self, value: Any) -> int | None:
+        """Allocate the next edge tap index, or return ``None`` for an exact dtype."""
+
         if not _is_inexact(value):
             return None
         self.edges += 1
@@ -133,6 +141,8 @@ class _TapCounter:
 
 
 def _occurrences(plan: Any, values: Mapping[str, Any], taps: _TapCounter) -> tuple[Occurrence, ...]:
+    """Bind planned parent occurrences to labels, output elements and fresh edge taps."""
+
     occurrences = []
     for position, parent, element in zip(
         plan.positions, plan.parents, plan.element_index, strict=True
@@ -254,6 +264,8 @@ def build_program(trace: Any) -> Program | str:
 
 
 def _node_inputs(node: ProgramNode, env: Mapping[str, Any], edge_taps: Sequence[Any]) -> list[Any]:
+    """Substitute current parent values and edge taps into the node's saved inputs."""
+
     inputs = list(node.capture.input_values) if node.capture is not None else [None]
     for occ in node.occurrences:
         value = _select(env[occ.parent], occ.element)
@@ -297,6 +309,8 @@ def program_function(
     def run(
         leaves: Sequence[Any], out_taps: Sequence[Any], edge_taps: Sequence[Any]
     ) -> tuple[Any, dict[str, Any]]:
+        """Replay the tapped forward and return its loss plus per-node auxiliary values."""
+
         env: dict[str, Any] = dict(sources)
         env.update(zip(program.leaves, leaves, strict=True))
         for node in program.nodes:
@@ -339,12 +353,16 @@ class BackwardRun:
 
 
 def _zeros(values: Sequence[Any]) -> list[Any]:
+    """Create a zero JAX array matching the shape and dtype of each value."""
+
     import jax.numpy as jnp
 
     return [jnp.zeros_like(value) for value in values]
 
 
 def _primals(program: Program, sources: Mapping[str, Any]) -> tuple[list[Any], ...]:
+    """Build the differentiable source values and zero output/edge taps for ``jax.vjp``."""
+
     edge_values: list[Any] = [None] * program.edge_tap_count
     for node in program.nodes:
         for occ in node.occurrences:
@@ -359,6 +377,8 @@ def _primals(program: Program, sources: Mapping[str, Any]) -> tuple[list[Any], .
 
 
 def _saved(program: Program, sources: Mapping[str, Any], label: str) -> Any:
+    """Read a supplied source value, falling back to the node's captured output."""
+
     return sources[label] if label in sources else program.node(label).op.out
 
 
@@ -409,6 +429,8 @@ def run_backward(program: Program, loss: Callable[[Any], Any]) -> BackwardRun | 
 
 
 def _eqn_scopes(eqn: Any) -> set[int]:
+    """Extract forward capture indexes from the equation's ``tlb_`` name-stack tags."""
+
     return {int(match) for match in TLB_SCOPE.findall(str(eqn.source_info.name_stack))}
 
 

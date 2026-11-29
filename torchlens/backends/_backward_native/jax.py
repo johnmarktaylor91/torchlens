@@ -99,6 +99,8 @@ def retain_backward_state(trace: Any, session: Any) -> None:
 
 
 def _stream(trace: Any) -> Any:
+    """Return the first retained capture-event stream, or ``None`` if all were released."""
+
     for name in _STREAM_NAMES:
         stream = getattr(trace, name, None)
         if stream is not None:
@@ -119,6 +121,8 @@ def _ensure_stream(trace: Any) -> None:
 
 
 def _captures_present(trace: Any) -> bool:
+    """Restore pinned equation captures if needed and report whether captures are available."""
+
     kept = trace.__dict__.get("_jax_backward_captures")
     if kept and not getattr(trace, "jax_equation_captures", None):
         trace.jax_equation_captures = kept
@@ -153,6 +157,8 @@ class _Reached:
     elements: Mapping[str, frozenset[int | None]]
 
     def has(self, label: str) -> bool:
+        """Return whether the pass's cotangent reached any output of this op."""
+
         return label in self.elements
 
 
@@ -230,10 +236,14 @@ def _link_problem(fired: tuple[ProgramNode, ...], run: BackwardRun) -> str | Non
 
 
 def _rule_name(node: ProgramNode) -> str:
+    """Format JAX's transposed-JVP rule name for the node's forward primitive."""
+
     return f"transpose(jvp({node.capture.primitive}))"
 
 
 def _discoveries(fired: tuple[ProgramNode, ...]) -> list[GradFnDiscovered]:
+    """Describe fired equation rules and their parent topology in reverse forward order."""
+
     ids = {node.label: node.capture.index for node in fired}
     events = []
     for node in reversed(fired):
@@ -256,6 +266,8 @@ def _discoveries(fired: tuple[ProgramNode, ...]) -> list[GradFnDiscovered]:
 
 
 def _shape_dtype_memory(value: Any) -> tuple[Any, Any, Any]:
+    """Read gradient metadata, using only summed bytes for a multi-output tuple."""
+
     if isinstance(value, tuple):
         return None, None, sum(int(getattr(v, "nbytes", 0) or 0) for v in value if v is not None)
     shape = tuple(int(dim) for dim in value.shape)
@@ -272,6 +284,8 @@ class _Solved:
 
 
 def _op_grad_events(solved: _Solved, pass_index: int, stamp: float) -> list[OpGradObserved]:
+    """Build gradient observations for the ops reached by this solved backward pass."""
+
     program, run, reached = solved.program, solved.run, solved.reached
     events = []
     for node in program.nodes:
@@ -314,6 +328,8 @@ def _param_address(trace: Any, node: ProgramNode) -> str | None:
 def _param_grad_events(
     trace: Any, solved: _Solved, pass_index: int, stamp: float
 ) -> list[ParamGradObserved]:
+    """Build gradient observations for reached source ops mapped to parameter addresses."""
+
     program, run, reached = solved.program, solved.run, solved.reached
     events = []
     for node in program.nodes:
@@ -337,6 +353,8 @@ def _param_grad_events(
 
 
 def _journal(trace: Any, solved: _Solved, fired: tuple[ProgramNode, ...], started: float) -> None:
+    """Journal one solved pass's rules, calls and gradients, then register its root nodes."""
+
     program, run, reached = solved.program, solved.run, solved.reached
     _ensure_stream(trace)
     pass_index = next_backward_pass_index(trace)
@@ -372,6 +390,8 @@ def _roots(program: Program, fired: tuple[ProgramNode, ...]) -> list[int]:
 
 
 def _start_event(pass_index: int, started: float) -> BackwardPassStart:
+    """Build the explicit backward start event with unobserved engine fields unset."""
+
     return BackwardPassStart(
         pass_index=pass_index,
         trigger="backward",
@@ -391,6 +411,8 @@ def _start_event(pass_index: int, started: float) -> BackwardPassStart:
 
 
 def _end_event(pass_index: int, duration: float) -> BackwardPassEnd:
+    """Build a successful pass-end event with the measured JAX evaluation duration."""
+
     return BackwardPassEnd(
         pass_index=pass_index,
         duration=duration,
@@ -401,6 +423,8 @@ def _end_event(pass_index: int, duration: float) -> BackwardPassEnd:
 
 
 def _forward_problem(program: Program, run: BackwardRun) -> str | None:
+    """Explain the first rebuilt forward value mismatch, or return ``None`` when all match."""
+
     for node in program.nodes:
         if not jax_adapter.close(node.op.out, run.forward[node.label]):
             return (
@@ -483,6 +507,8 @@ class _LossConsumer:
         import jax.numpy as jnp
 
         def loss_of(*leaves: Any) -> Any:
+            """Rebuild the output tree from differentiable leaves and apply the loss callable."""
+
             return self.loss(jax.tree.unflatten(self.treedef, list(leaves)))
 
         value, pullback = jax.vjp(loss_of, *outputs)
@@ -529,11 +555,15 @@ class _MarkerAdapter:
     markers: frozenset[str]
 
     def can_replay(self, trace: Any, op: Any) -> str | None:
+        """Accept loss consumers and output markers locally; delegate other replay checks."""
+
         if isinstance(op, _LossConsumer) or jax_adapter._parent_label(op) in self.markers:
             return None
         return self.adapter.can_replay(trace, op)
 
     def vjp(self, trace: Any, op: Any, parent_values: Any, cotangents: Any) -> tuple[Any, ...]:
+        """Differentiate the loss or output identity, delegating equation VJPs to JAX."""
+
         if isinstance(op, _LossConsumer):
             return op.cotangents(parent_values)
         if jax_adapter._parent_label(op) in self.markers:
