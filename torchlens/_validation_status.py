@@ -724,6 +724,8 @@ TORCH_DECISION_REASONS: frozenset[str] = frozenset(
         "intentional_intervention_replacement",
         "edge_boundary_reexecuted",
         "multiplicative_zero_annihilator",
+        "skip_perturbation_entirely:zeros_like",
+        "skip_perturbation_entirely:ones_like",
     }
 )
 

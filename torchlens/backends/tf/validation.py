@@ -31,7 +31,12 @@ TFOpClass = Literal[
     "control-region",
 ]
 
-_PURE_REPLAY_ALLOWLIST = frozenset(
+# A template supplies shape and dtype, but its values cannot affect either fill.
+_TEMPLATE_PERTURBATION_REASONS = {
+    "ZerosLike": "skip_perturbation_entirely:zeros_like",
+    "OnesLike": "skip_perturbation_entirely:ones_like",
+}
+_PURE_REPLAY_ALLOWLIST = frozenset(_TEMPLATE_PERTURBATION_REASONS) | frozenset(
     {
         "AddV2",
         "AvgPool",
@@ -293,6 +298,12 @@ def validate_tf_trace_detailed(trace: Any) -> TFValidationResult:
         if outcome == _REASON_REPLAYED:
             replayed_histogram[op_type] += 1
             decisions_list.append(_decision(op_label, op_type, "replay", "validated", outcome))
+            if op_type in _TEMPLATE_PERTURBATION_REASONS:
+                reason = _TEMPLATE_PERTURBATION_REASONS[op_type]
+                exempted_reasons[reason] += 1
+                decisions_list.append(
+                    _decision(op_label, op_type, "perturbation", "exempted", reason)
+                )
             continue
         failures.append(f"replay_or_perturbation_failed:{label}:{op_type}:{outcome}")
         phase = "perturbation" if outcome == _REASON_PERTURBATION else "replay"
@@ -808,6 +819,10 @@ def _replay_and_perturb_op(
         saved = _saved_payload(op)
         if not _payloads_close(replayed, saved):
             return _REASON_REPLAY_MISMATCH
+        if capture.op_type != op.func_name:
+            return _REASON_REPLAY_MISMATCH
+        if capture.op_type in _TEMPLATE_PERTURBATION_REASONS:
+            return _REASON_REPLAYED
         if _parent_perturbations_change_output(
             capture=capture,
             ops_by_label=ops_by_label,

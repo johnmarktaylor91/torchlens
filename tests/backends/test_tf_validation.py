@@ -410,3 +410,32 @@ def test_tf_function_root_trace_has_buffers_and_graph_shape_hash() -> None:
     assert isinstance(first.provenance.fingerprint, str)
     assert first.provenance.fingerprint == second.provenance.fingerprint
     assert different.provenance.fingerprint != first.provenance.fingerprint
+
+
+@pytest.mark.parametrize("op_type", ["ZerosLike", "OnesLike"])
+def test_tf_template_replays_and_exempts_only_perturbation(op_type: str) -> None:
+    """A constant fill is replayed from its parent before exempting perturbation."""
+
+    def model(x: Any) -> Any:
+        """Use a raw template op so the eager callback sees its actual type."""
+        return getattr(tf.raw_ops, op_type)(x=x)
+
+    trace = tl.trace(model, tf.constant([2.0, 5.0]), backend="tf")
+    assert _validate(trace)
+    decisions = [d for d in _result(trace).decisions if d["func_name"] == op_type]
+    assert [(d["phase"], d["decision"]) for d in decisions] == [
+        ("replay", "validated"),
+        ("perturbation", "exempted"),
+    ]
+
+
+def test_tf_value_op_still_fails_insensitive_perturbation() -> None:
+    """Subtracting the same parent from itself cancels every perturbation."""
+
+    def model(x: Any) -> Any:
+        """Use both edges from the same parent."""
+        return tf.raw_ops.Sub(x=x, y=x)
+
+    trace = tl.trace(model, tf.constant([2.0, 5.0]), backend="tf")
+    assert _validate(trace) is False
+    assert any(":Sub:perturbation_insensitive" in failure for failure in _failures(trace))

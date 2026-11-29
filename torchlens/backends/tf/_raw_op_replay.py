@@ -76,6 +76,8 @@ def _raw_op_dispatch() -> dict[str, Callable[[TFOpCapture, Sequence[Any]], Any]]
         "MaxPool": _replay_pool,
         "Mean": _replay_mean,
         "Mul": lambda item, args: _raw(item).Mul(x=args[0], y=args[1]),
+        "ZerosLike": lambda item, args: _raw(item).ZerosLike(x=args[0]),
+        "OnesLike": lambda item, args: _raw(item).OnesLike(x=args[0]),
         "Neg": lambda item, args: _raw(item).Neg(x=args[0]),
         "Pad": lambda item, args: _raw(item).Pad(input=args[0], paddings=args[1]),
         "RealDiv": lambda item, args: _raw(item).RealDiv(x=args[0], y=args[1]),
