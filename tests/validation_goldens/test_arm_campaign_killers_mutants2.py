@@ -237,12 +237,7 @@ def test_equivalence_symmetry_fires_on_registry_label_outside_op_labels() -> Non
 
 
 def test_equivalence_symmetry_fires_on_layer_pass_mismatch() -> None:
-    """Arm 9 (last): a Layer's equivalent_ops must match its pass's equivalent_ops.
-
-    (M1 raise-arm campaign: ``equivalence_symmetry#a09`` survivor -- every
-    earlier arm (registry shape, per-Op checks) must stay silent, so the only
-    corruption is at the LAYER level disagreeing with its own single pass.)
-    """
+    """A single-pass layer must agree with its pass."""
 
     op = FlatNamespace(label="op_1_1", equivalence_class=None, equivalent_ops={"op_1_1"})
     layer = FlatNamespace(
@@ -260,6 +255,26 @@ def test_equivalence_symmetry_fires_on_layer_pass_mismatch() -> None:
 
     with pytest.raises(MetadataInvariantError, match="pass equivalent_ops"):
         _check_equivalence_symmetry(fake_trace)  # type: ignore[arg-type]
+
+
+def test_equivalence_symmetry_requires_one_of_the_call_site_pass_groups() -> None:
+    """Call-site grouping permits distinct pass groups but must serve one of them."""
+
+    labels = ["relu_1", "relu_2"]
+    ops = [
+        FlatNamespace(label=label, equivalence_class="relu_same", equivalent_ops={label})
+        for label in labels
+    ]
+    layer = FlatNamespace(layer_label="relu", ops=dict(enumerate(ops, 1)), equivalent_ops=set())
+    trace = SimpleNamespace(
+        _options_grouping_policy={"detector": "callsite_v2"},
+        op_labels=labels,
+        _graph_op_equivalence_classes={},
+        _layer_list=ops,
+        _layer_logs={"relu": layer},
+    )
+    with pytest.raises(MetadataInvariantError, match="none of its passes' equivalent_ops"):
+        _check_equivalence_symmetry(trace)  # type: ignore[arg-type]
 
 
 # ---------------------------------------------------------------------------
@@ -434,6 +449,39 @@ def test_loop_detection_invariants_fires_on_mismatched_member_layer_label() -> N
 
     with pytest.raises(MetadataInvariantError, match="recurrent_ops inconsistency"):
         _check_loop_detection_invariants(fake_trace)  # type: ignore[arg-type]
+
+
+def test_loop_detection_rejects_splitting_one_shared_parameter_group() -> None:
+    """Legacy grouping must join two operations using the same weights and class."""
+
+    labels = ["linear_1", "linear_2"]
+    ops = [
+        FlatNamespace(
+            label=label,
+            layer_label=label,
+            recurrent_ops=[label],
+            is_input=False,
+            is_buffer=False,
+            is_output=False,
+            equivalence_class="linear_eq",
+            func_name="linear",
+            num_passes=1,
+            pass_number=1,
+            has_params=True,
+            _param_barcodes=["shared_weight"],
+        )
+        for label in labels
+    ]
+    trace = SimpleNamespace(
+        _options_grouping_policy=None,
+        op_labels=labels,
+        _layer_logs=dict(zip(labels, ops, strict=True)),
+        _layer_dict_all_keys={},
+        _layer_list=ops,
+        _graph_op_equivalence_classes={},
+    )
+    with pytest.raises(MetadataInvariantError, match="Param sharing violation"):
+        _check_loop_detection_invariants(trace)  # type: ignore[arg-type]
 
 
 def test_loop_detection_invariants_fires_on_noncontiguous_pass_numbering() -> None:
