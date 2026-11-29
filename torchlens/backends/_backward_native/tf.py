@@ -47,6 +47,7 @@ from ..._ir.events import (
 from ...errors import RunCapabilityUnavailableError
 from .._backward_neutral import journal_backward_event, next_backward_pass_index, set_pass_roots
 from .._validation_shared import ops_by_label
+from ..tf._tf_compat import _private_bindings
 from ._tf_frames import (
     BackwardRecorder,
     ForwardCall,
@@ -78,37 +79,6 @@ _SOURCE_FIELDS = (
 
 
 # --- private TensorFlow bindings (feature detection) ------------------------
-
-
-def _private_bindings() -> tuple[SimpleNamespace | None, str | None]:
-    """Return the private bindings backward capture needs, or the first missing one.
-
-    Feature detection only, never version parsing: the tape's gradient entry
-    (``backprop._gradient_function``), its registration
-    (``pywrap_tfe.TFE_Py_RegisterGradientFunction``), Python-recorded backward
-    functions (``record.record_operation``) and eager op callbacks.
-    """
-
-    try:
-        from tensorflow.python import pywrap_tfe
-        from tensorflow.python.eager import backprop, record
-        from tensorflow.python.framework import op_callbacks
-    except ImportError as exc:
-        return None, f"tensorflow.python private modules ({exc})"
-    wanted = (
-        (backprop, "_gradient_function", "backprop._gradient_function"),
-        (pywrap_tfe, "TFE_Py_RegisterGradientFunction", "pywrap_tfe.TFE_Py_RegisterGradientFunction"),
-        (record, "record_operation", "record.record_operation"),
-        (op_callbacks, "add_op_callback", "op_callbacks.add_op_callback"),
-        (op_callbacks, "remove_op_callback", "op_callbacks.remove_op_callback"),
-    )  # fmt: skip
-    for module, attribute, name in wanted:
-        if not hasattr(module, attribute):
-            return None, name
-    bindings = SimpleNamespace(
-        backprop=backprop, pywrap_tfe=pywrap_tfe, record=record, op_callbacks=op_callbacks
-    )
-    return bindings, None
 
 
 def _require_bindings() -> SimpleNamespace:

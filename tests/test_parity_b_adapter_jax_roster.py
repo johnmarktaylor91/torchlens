@@ -31,10 +31,11 @@ ROWS = {row.family: row for row in config_built_roster()}
 
 def _row_trace(family: str):
     row = ROWS[family]
-    try:
-        net, example = row.builder()
-    except ImportError as exc:  # optional ecosystem package (equinox, flax) absent
-        pytest.skip(f"{family}: {exc}")
+    if family == "mlp_eqx_module":
+        pytest.importorskip("equinox")
+    if family in {"mlp_nnx_module", "nested_residual_nnx_module"}:
+        pytest.importorskip("flax.nnx")
+    net, example = row.builder()
     return net, example, capture(net, example)
 
 

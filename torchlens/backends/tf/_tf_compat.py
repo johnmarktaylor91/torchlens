@@ -7,6 +7,7 @@ import importlib.util
 import sys
 import warnings
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 from ..._utils._torch_compat import TorchCapabilityWarning
@@ -222,3 +223,44 @@ def get_tf_op_namespace_modules() -> tuple[Any, ...]:
     """
 
     return _import_present(_OP_NAMESPACE_MODULE_NAMES)
+
+
+def _private_bindings() -> tuple[SimpleNamespace | None, str | None]:
+    """Return the private bindings backward capture needs, or the first missing one.
+
+    Feature detection only, never version parsing: the tape's gradient entry
+    (``backprop._gradient_function``), its registration
+    (``pywrap_tfe.TFE_Py_RegisterGradientFunction``), Python-recorded backward
+    functions (``record.record_operation``) and eager op callbacks.
+    """
+
+    try:
+        from tensorflow.python import pywrap_tfe
+        from tensorflow.python.eager import backprop, record
+        from tensorflow.python.framework import op_callbacks
+    except ImportError as exc:
+        return None, f"tensorflow.python private modules ({exc})"
+    wanted = (
+        (backprop, "_gradient_function", "backprop._gradient_function"),
+        (pywrap_tfe, "TFE_Py_RegisterGradientFunction", "pywrap_tfe.TFE_Py_RegisterGradientFunction"),
+        (record, "record_operation", "record.record_operation"),
+        (op_callbacks, "add_op_callback", "op_callbacks.add_op_callback"),
+        (op_callbacks, "remove_op_callback", "op_callbacks.remove_op_callback"),
+    )  # fmt: skip
+    for module, attribute, name in wanted:
+        if not hasattr(module, attribute):
+            return None, name
+    bindings = SimpleNamespace(
+        backprop=backprop, pywrap_tfe=pywrap_tfe, record=record, op_callbacks=op_callbacks
+    )
+    return bindings, None
+
+
+def _gen_stateful_ops() -> Any | None:
+    """TensorFlow's generated stateful random op module, if present."""
+
+    try:
+        from tensorflow.python.ops import gen_stateful_random_ops
+    except ImportError:
+        return None
+    return gen_stateful_random_ops

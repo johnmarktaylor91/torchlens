@@ -35,7 +35,7 @@ from typing import Any
 import numpy as np
 
 from ... import _state
-from ..tf._tf_compat import get_op_callbacks_module
+from ..tf._tf_compat import _gen_stateful_ops, get_op_callbacks_module
 from . import (
     RngDraw,
     RngLog,
@@ -82,16 +82,6 @@ def _tf() -> Any:
     import tensorflow as tf
 
     return tf
-
-
-def _gen_stateful_ops() -> Any | None:
-    """TensorFlow's generated stateful random op module, if present."""
-
-    try:
-        from tensorflow.python.ops import gen_stateful_random_ops
-    except ImportError:
-        return None
-    return gen_stateful_random_ops
 
 
 def _attr_map(attrs: Any) -> dict[str, Any]:
