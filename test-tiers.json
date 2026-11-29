@@ -8922,6 +8922,10 @@
         "tests/test_parity_b_recipe_contract.py",
         "tests/test_parity_b_recipe_session.py"
       ],
+      "torchlens/backends/_replay_adapters/_trace_sidecars.py": [
+        "tests/test_parity_b_adapter_mlx_replay.py",
+        "tests/test_parity_b_bwd_paddle_capture.py"
+      ],
       "torchlens/backends/_replay_adapters/jax.py": [
         "tests/test_parity_b_bwd_jax_records.py"
       ],
@@ -9015,9 +9019,9 @@
         "tests/test_parity_b_adapter_jax_roster.py",
         "tests/test_parity_b_adapter_jax_support.py",
         "tests/test_parity_b_jax_cap_record.py",
-        "tests/test_parity_b_jax_cap_scopes.py",
         "tests/test_parity_b_jax_interp_halt.py",
-        "tests/test_preview_grad_tolerance_tripwires.py"
+        "tests/test_preview_grad_tolerance_tripwires.py",
+        "tests/test_validation_reasons_structural.py"
       ],
       "torchlens/backends/jax/_capture_scopes.py": [
         "tests/backend_conformance/test_deviceref_vocabulary.py",
@@ -9032,10 +9036,10 @@
       "torchlens/backends/jax/_closure_consts.py": [
         "tests/backend_conformance/test_deviceref_vocabulary.py",
         "tests/backend_conformance/test_preview_label_numbering.py",
+        "tests/test_jax_backend_derived_grads.py",
         "tests/test_parity_b_adapter_jax_replay.py",
         "tests/test_parity_b_adapter_jax_roster.py",
         "tests/test_parity_b_adapter_jax_support.py",
-        "tests/test_parity_b_jax_cap_scopes.py",
         "tests/test_preview_grad_tolerance_tripwires.py",
         "tests/test_validation_reasons_structural.py"
       ],
@@ -9045,7 +9049,7 @@
         "tests/test_parity_b_adapter_jax_replay.py",
         "tests/test_parity_b_adapter_jax_roster.py",
         "tests/test_parity_b_adapter_jax_support.py",
-        "tests/test_parity_b_jax_cap_scopes.py",
+        "tests/test_parity_b_jax_int_grads.py",
         "tests/test_preview_grad_tolerance_tripwires.py",
         "tests/test_validation_reasons_structural.py"
       ],
@@ -9088,10 +9092,10 @@
       "torchlens/backends/jax/_host_state.py": [
         "tests/backend_conformance/test_deviceref_vocabulary.py",
         "tests/backend_conformance/test_preview_label_numbering.py",
+        "tests/test_jax_backend_derived_grads.py",
         "tests/test_parity_b_adapter_jax_replay.py",
         "tests/test_parity_b_adapter_jax_roster.py",
         "tests/test_parity_b_adapter_jax_support.py",
-        "tests/test_parity_b_jax_cap_scopes.py",
         "tests/test_preview_grad_tolerance_tripwires.py",
         "tests/test_validation_reasons_structural.py"
       ],
@@ -9176,20 +9180,20 @@
       "torchlens/backends/jax/_pytree_param_barcodes.py": [
         "tests/backend_conformance/test_deviceref_vocabulary.py",
         "tests/backend_conformance/test_preview_label_numbering.py",
+        "tests/test_jax_backend_derived_grads.py",
         "tests/test_parity_b_adapter_jax_replay.py",
         "tests/test_parity_b_adapter_jax_roster.py",
         "tests/test_parity_b_adapter_jax_support.py",
-        "tests/test_parity_b_jax_cap_scopes.py",
         "tests/test_preview_grad_tolerance_tripwires.py",
         "tests/test_validation_reasons_structural.py"
       ],
       "torchlens/backends/jax/_raw_relabel.py": [
         "tests/backend_conformance/test_deviceref_vocabulary.py",
         "tests/backend_conformance/test_preview_label_numbering.py",
+        "tests/test_jax_backend_derived_grads.py",
         "tests/test_parity_b_adapter_jax_replay.py",
         "tests/test_parity_b_adapter_jax_roster.py",
         "tests/test_parity_b_adapter_jax_support.py",
-        "tests/test_parity_b_jax_cap_scopes.py",
         "tests/test_preview_grad_tolerance_tripwires.py",
         "tests/test_validation_reasons_structural.py"
       ],
@@ -9199,11 +9203,11 @@
         "tests/test_parity_b_jax_cap_record.py"
       ],
       "torchlens/backends/jax/_retention.py": [
+        "tests/backend_conformance/test_deviceref_vocabulary.py",
         "tests/test_parity_b_adapter_jax_replay.py",
         "tests/test_parity_b_adapter_jax_roster.py",
         "tests/test_parity_b_adapter_jax_support.py",
         "tests/test_parity_b_jax_cap_record.py",
-        "tests/test_parity_b_jax_cap_scopes.py",
         "tests/test_parity_b_jax_interp_halt.py",
         "tests/test_preview_grad_tolerance_tripwires.py",
         "tests/test_validation_reasons_structural.py"
@@ -9258,10 +9262,10 @@
       "torchlens/backends/jax/_validation_log.py": [
         "tests/backend_conformance/test_deviceref_vocabulary.py",
         "tests/backend_conformance/test_preview_label_numbering.py",
+        "tests/test_jax_backend_derived_grads.py",
         "tests/test_parity_b_adapter_jax_replay.py",
         "tests/test_parity_b_adapter_jax_roster.py",
         "tests/test_parity_b_adapter_jax_support.py",
-        "tests/test_parity_b_jax_cap_scopes.py",
         "tests/test_preview_grad_tolerance_tripwires.py",
         "tests/test_validation_reasons_structural.py"
       ],
@@ -9272,10 +9276,10 @@
       "torchlens/backends/jax/backend.py": [
         "tests/backend_conformance/test_deviceref_vocabulary.py",
         "tests/backend_conformance/test_preview_label_numbering.py",
+        "tests/test_backend_rosters_tf_jax.py",
         "tests/test_parity_b_adapter_jax_replay.py",
         "tests/test_parity_b_adapter_jax_roster.py",
         "tests/test_parity_b_adapter_jax_support.py",
-        "tests/test_parity_b_jax_cap_scopes.py",
         "tests/test_preview_grad_tolerance_tripwires.py",
         "tests/test_validation_reasons_structural.py"
       ],
@@ -9286,8 +9290,8 @@
       "torchlens/backends/jax/jaxpr.py": [
         "tests/test_parity_b_adapter_jax_replay.py",
         "tests/test_parity_b_adapter_jax_roster.py",
+        "tests/test_parity_b_adapter_jax_support.py",
         "tests/test_parity_b_jax_cap_record.py",
-        "tests/test_parity_b_jax_cap_scopes.py",
         "tests/test_parity_b_jax_interp_halt.py",
         "tests/test_parity_b_jax_interp_modules.py",
         "tests/test_preview_grad_tolerance_tripwires.py",
