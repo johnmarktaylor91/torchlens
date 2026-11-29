@@ -750,7 +750,6 @@ class JAXBackend:
             raise AssertionError("pytree_module mode requires JAX module metadata.")
         tree = module_tree if use_pytree_module else None
         closed_jaxpr, closure_consts, output = _derive_and_run(call_fn, args, static_argnums, tree)
-        flat_args, _args_treedef = flatten_dynamic_args(args, static_argnums)
         session_capture = (args, closure_consts, grad_options, save_code_context)
         session = open_equation_session(self, trace, intervene, session_capture)
         result = _interpret_forward(
@@ -758,7 +757,7 @@ class JAXBackend:
             stop,
             backward_ready,
             return_probe.jaxpr_to_interpret(tree, closed_jaxpr),
-            flat_args,
+            flatten_dynamic_args(args, static_argnums)[0],
             jax_control_flow,
             jax_max_control_flow_unroll,
         )

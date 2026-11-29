@@ -427,6 +427,10 @@ def test_tf_template_replays_and_exempts_only_perturbation(op_type: str) -> None
         ("replay", "validated"),
         ("perturbation", "exempted"),
     ]
+    target = next(op for op in trace._layer_list if op.func_name == op_type)
+    target.out = target.out + 1
+    assert _validate(trace) is False
+    assert any(f":{op_type}:replay_mismatch" in failure for failure in _failures(trace))
 
 
 def test_tf_value_op_still_fails_insensitive_perturbation() -> None:

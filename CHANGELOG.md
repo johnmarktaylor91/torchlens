@@ -7,6 +7,12 @@
 
 ### Added
 
+- **Backend validation**: JAX traces with a static `save=` selector keep unselected equation
+  values on disk for forward replay. TensorFlow replays `ZerosLike` and `OnesLike` and skips
+  parent-value perturbation for these two constant fills. Tinygrad backward node replay accepts
+  fused float32 rounding differences of up to five ulps at the largest gradient magnitude in
+  the comparison.
+
 - **backends**: Paddle, TensorFlow, JAX and tinygrad record what each module call returned, so
   `Module.out`, `output_ops` and `output_paths` work there, live and after loading. A returned value
   that no recorded op produced (a tinygrad tensor nothing read, a JAX return under `jax.vmap`) is
