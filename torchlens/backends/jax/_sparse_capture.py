@@ -232,17 +232,29 @@ def jax_tensor_ref(value: object, label_raw: str, *, is_tensor: bool) -> TensorR
 
 
 def _write_witness(path: str, value: Any) -> None:
-    """Write the native dtype using the JAX safetensors codec."""
-    from safetensors.flax import save_file
+    """Write the array buffer directly, preserving extended dtypes such as bfloat16."""
+    import json
 
-    save_file({"v": value}, path)
+    import numpy as np
+
+    array = np.asarray(value)
+    if array.dtype.hasobject:
+        raise TypeError("Object arrays cannot be stored as private replay witnesses")
+    with open(path, "wb") as stream:
+        stream.write((json.dumps([array.dtype.name, array.shape]) + "\n").encode("ascii"))
+        array.tofile(stream)
 
 
 def _read_witness(path: str) -> Any:
-    """Load one array without retaining its decoded buffer."""
-    from safetensors.flax import load_file
+    """Read just this equation's saved array and check its shape."""
+    import json
 
-    return load_file(path)["v"]
+    import jax.numpy as jnp
+    import numpy as np
+
+    with open(path, "rb") as stream:
+        dtype_name, shape = json.loads(stream.readline())
+        return jnp.asarray(np.fromfile(stream, dtype=jnp.dtype(dtype_name)).reshape(shape))
 
 
 class _WitnessOutputs(Mapping[str, Any]):

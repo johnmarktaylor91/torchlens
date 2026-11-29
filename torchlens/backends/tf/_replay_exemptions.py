@@ -172,3 +172,35 @@ def tally_early(
     failures.extend(read_failures(label, decision))
     if decision.get("decision") == "exempted":
         exempted_reasons[str(decision.get("reason"))] += 1
+
+
+# A template supplies shape and dtype, but its values cannot affect either fill.
+_TEMPLATE_PERTURBATION_REASONS = {
+    "ZerosLike": "skip_perturbation_entirely:zeros_like",
+    "OnesLike": "skip_perturbation_entirely:ones_like",
+}
+
+
+def _decision(
+    op_label: str, func_name: str, phase: str, decision: str, reason: str
+) -> Mapping[str, Any]:
+    """One per-op validation decision in the torch record shape."""
+
+    return {
+        "op_label": op_label,
+        "func_name": func_name,
+        "phase": phase,
+        "decision": decision,
+        "reason": reason,
+    }
+
+
+def _record_success(
+    label: str, op_type: str, decisions: list[Mapping[str, Any]], exempted: Counter[str]
+) -> None:
+    """Record the successful replay and any template-only perturbation exemption."""
+    decisions.append(_decision(label, op_type, "replay", "validated", "replay_match"))
+    if op_type in _TEMPLATE_PERTURBATION_REASONS:
+        reason = _TEMPLATE_PERTURBATION_REASONS[op_type]
+        exempted[reason] += 1
+        decisions.append(_decision(label, op_type, "perturbation", "exempted", reason))

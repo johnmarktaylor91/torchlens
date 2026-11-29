@@ -389,6 +389,30 @@ def _jax_ops_by_label(trace: Trace) -> dict[str, Any]:
     return ops_by_label
 
 
+def _interpret_forward(
+    session: Any,
+    stop: Any,
+    backward_ready: Any,
+    jaxpr: Any,
+    flat_args: Any,
+    control_flow: Any,
+    max_unroll: Any,
+) -> Any:
+    """Run the same equation hooks for capture, early stop and sparse release."""
+    with forward_scopes(session, backward_ready=cast(bool, backward_ready)) as scope:
+        interpreter = stop.interpreter_kwargs(session, scope.hooks)
+        interpreter["equation_hook"] = scope.equation_hook(interpreter["equation_hook"])
+        return scope.finish(
+            interpret_closed_jaxpr_with_inlining(
+                jaxpr,
+                flat_args,
+                jax_control_flow=control_flow,
+                jax_max_control_flow_unroll=max_unroll,
+                **interpreter,
+            )
+        )
+
+
 def _validate_one_jax_equation(
     jax: Any,
     capture: Any,
@@ -729,18 +753,15 @@ class JAXBackend:
         flat_args, _args_treedef = flatten_dynamic_args(args, static_argnums)
         session_capture = (args, closure_consts, grad_options, save_code_context)
         session = open_equation_session(self, trace, intervene, session_capture)
-        with forward_scopes(session, backward_ready=cast(bool, backward_ready)) as scope:
-            interpreter = stop.interpreter_kwargs(session, scope.hooks)
-            interpreter["equation_hook"] = scope.equation_hook(interpreter["equation_hook"])
-            result = scope.finish(
-                interpret_closed_jaxpr_with_inlining(
-                    return_probe.jaxpr_to_interpret(tree, closed_jaxpr),
-                    flat_args,
-                    jax_control_flow=cast(str, jax_control_flow),
-                    jax_max_control_flow_unroll=cast(int, jax_max_control_flow_unroll),
-                    **interpreter,
-                )
-            )
+        result = _interpret_forward(
+            session,
+            stop,
+            backward_ready,
+            return_probe.jaxpr_to_interpret(tree, closed_jaxpr),
+            flat_args,
+            jax_control_flow,
+            jax_max_control_flow_unroll,
+        )
         result, output = stop.finish(return_probe.split_outputs(result, tree), session, output)
         output_leaf_paths = self._output_leaf_paths(output)
         output_container_spec = self._builtin_output_container_spec(output)

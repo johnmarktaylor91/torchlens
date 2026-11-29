@@ -31,6 +31,9 @@ def _replay_raw_op(capture: TFOpCapture, inputs: Sequence[Any]) -> Any:
         Replayed TensorFlow output tensor.
     """
 
+    if capture.op_type in {"ZerosLike", "OnesLike"}:
+        with _state.pause_logging():
+            return getattr(_raw(capture), capture.op_type)(x=inputs[0])
     replay = _raw_op_dispatch().get(capture.op_type)
     if replay is None:
         raise ValueError(f"op is not raw-op replayable: {capture.op_type}")
@@ -76,8 +79,6 @@ def _raw_op_dispatch() -> dict[str, Callable[[TFOpCapture, Sequence[Any]], Any]]
         "MaxPool": _replay_pool,
         "Mean": _replay_mean,
         "Mul": lambda item, args: _raw(item).Mul(x=args[0], y=args[1]),
-        "ZerosLike": lambda item, args: _raw(item).ZerosLike(x=args[0]),
-        "OnesLike": lambda item, args: _raw(item).OnesLike(x=args[0]),
         "Neg": lambda item, args: _raw(item).Neg(x=args[0]),
         "Pad": lambda item, args: _raw(item).Pad(input=args[0], paddings=args[1]),
         "RealDiv": lambda item, args: _raw(item).RealDiv(x=args[0], y=args[1]),

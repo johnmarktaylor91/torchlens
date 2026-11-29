@@ -18,7 +18,13 @@ from .._validation_shared import (
     replay_payload,
 )
 from ._raw_op_replay import _import_tensorflow, _replay_raw_op
-from ._replay_exemptions import early_decision, tally_early
+from ._replay_exemptions import (
+    _TEMPLATE_PERTURBATION_REASONS,
+    _decision,
+    _record_success,
+    early_decision,
+    tally_early,
+)
 from .op_callback_capture import TFOpCapture
 
 TFOpClass = Literal[
@@ -31,11 +37,6 @@ TFOpClass = Literal[
     "control-region",
 ]
 
-# A template supplies shape and dtype, but its values cannot affect either fill.
-_TEMPLATE_PERTURBATION_REASONS = {
-    "ZerosLike": "skip_perturbation_entirely:zeros_like",
-    "OnesLike": "skip_perturbation_entirely:ones_like",
-}
 _PURE_REPLAY_ALLOWLIST = frozenset(_TEMPLATE_PERTURBATION_REASONS) | frozenset(
     {
         "AddV2",
@@ -297,13 +298,7 @@ def validate_tf_trace_detailed(trace: Any) -> TFValidationResult:
         outcome = _replay_and_perturb_op(op=op, capture=capture, ops_by_label=ops_by_label)
         if outcome == _REASON_REPLAYED:
             replayed_histogram[op_type] += 1
-            decisions_list.append(_decision(op_label, op_type, "replay", "validated", outcome))
-            if op_type in _TEMPLATE_PERTURBATION_REASONS:
-                reason = _TEMPLATE_PERTURBATION_REASONS[op_type]
-                exempted_reasons[reason] += 1
-                decisions_list.append(
-                    _decision(op_label, op_type, "perturbation", "exempted", reason)
-                )
+            _record_success(op_label, op_type, decisions_list, exempted_reasons)
             continue
         failures.append(f"replay_or_perturbation_failed:{label}:{op_type}:{outcome}")
         phase = "perturbation" if outcome == _REASON_PERTURBATION else "replay"
@@ -408,20 +403,6 @@ def _structural_failure_result(
         decisions=decisions,
         first_failure=_first_failure(decisions),
     )
-
-
-def _decision(
-    op_label: str, func_name: str, phase: str, decision: str, reason: str
-) -> Mapping[str, Any]:
-    """One per-op validation decision in the torch record shape."""
-
-    return {
-        "op_label": op_label,
-        "func_name": func_name,
-        "phase": phase,
-        "decision": decision,
-        "reason": reason,
-    }
 
 
 def _constant_leaf_decisions(op_label: str) -> tuple[Mapping[str, Any], ...]:
