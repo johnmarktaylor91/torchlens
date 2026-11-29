@@ -3,11 +3,11 @@
 A static-label selector (``tl.label``, ``tl.func``, ``tl.label_contains`` and
 their boolean composites) names ops by their final labels, which exist only
 after the capture pipeline runs. A JAX capture whose ``save=`` is such a
-selector therefore runs twice:
+selector can use two passes:
 
 1. a structure pass keeps no equation values (each is freed after its last use)
    and yields the final labels; the selector is evaluated on its ops;
-2. a value pass keeps the values of the selected equations only.
+2. if any selected equation was released, a value pass retains the selected equations.
 
 Both passes interpret the same closed jaxpr with the same concrete inputs, so
 labels, edges and taken branches agree. The returned trace holds payloads for
@@ -67,31 +67,38 @@ def _wrap_capture(
         selector: Any = options.get("save")
         if not _eligible(selector, options, accepted, is_static):
             return capture_trace(self, model, input_args, input_kwargs, **options)
-        with pending_retention(KEEP_NONE):
-            structure = capture_trace(
-                self, model, input_args, input_kwargs, **{**options, "save": None}
-            )
-        keep = selected_capture_indexes(structure, selector)
-        del structure
         witnesses = _SpillStore(_write_witness, _read_witness)
         try:
+            with pending_retention(dataclasses.replace(KEEP_NONE, witnesses=witnesses)):
+                structure = capture_trace(self, model, input_args, input_kwargs, **options)
+            keep = selected_capture_indexes(structure, selector)
+            if all(op.has_saved_activation for op in structure._layer_list if selector(op)):
+                return _attach_witnesses(structure, witnesses)
+            del structure
+            witnesses.close()
+            witnesses = _SpillStore(_write_witness, _read_witness)
             with pending_retention(dataclasses.replace(keep, witnesses=witnesses)):
                 trace = capture_trace(self, model, input_args, input_kwargs, **options)
-            by_index = trace._jax_capture_index_to_raw_op_label
-            outputs = {
-                by_index[c.index]: c.output_values
-                for c in trace.jax_equation_captures
-                if c.index in by_index and any(is_released(v) for v in c.output_values)
-            }
-            trace._selective_save_hidden_payloads = _WitnessOutputs(
-                witnesses, outputs, trace._selective_save_hidden_payloads
-            )
+            return _attach_witnesses(trace, witnesses)
         except BaseException:
             witnesses.close()
             raise
-        return trace
 
     return capture
+
+
+def _attach_witnesses(trace: Any, witnesses: _SpillStore) -> Any:
+    """Expose released values to replay through their original equation labels."""
+    by_index = trace._jax_capture_index_to_raw_op_label
+    outputs = {
+        by_index[c.index]: c.output_values
+        for c in trace.jax_equation_captures
+        if c.index in by_index and any(is_released(v) for v in c.output_values)
+    }
+    trace._selective_save_hidden_payloads = _WitnessOutputs(
+        witnesses, outputs, trace._selective_save_hidden_payloads
+    )
+    return trace
 
 
 def _eligible(

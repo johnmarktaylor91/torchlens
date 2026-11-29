@@ -395,8 +395,7 @@ def _interpret_forward(
     backward_ready: Any,
     jaxpr: Any,
     flat_args: Any,
-    control_flow: Any,
-    max_unroll: Any,
+    **control_flow_options: Any,
 ) -> Any:
     """Run the same equation hooks for capture, early stop and sparse release."""
     with forward_scopes(session, backward_ready=cast(bool, backward_ready)) as scope:
@@ -406,8 +405,7 @@ def _interpret_forward(
             interpret_closed_jaxpr_with_inlining(
                 jaxpr,
                 flat_args,
-                jax_control_flow=control_flow,
-                jax_max_control_flow_unroll=max_unroll,
+                **control_flow_options,
                 **interpreter,
             )
         )
@@ -758,8 +756,8 @@ class JAXBackend:
             backward_ready,
             return_probe.jaxpr_to_interpret(tree, closed_jaxpr),
             flatten_dynamic_args(args, static_argnums)[0],
-            jax_control_flow,
-            jax_max_control_flow_unroll,
+            jax_control_flow=jax_control_flow,
+            jax_max_control_flow_unroll=jax_max_control_flow_unroll,
         )
         result, output = stop.finish(return_probe.split_outputs(result, tree), session, output)
         output_leaf_paths = self._output_leaf_paths(output)
