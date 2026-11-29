@@ -19,7 +19,6 @@ from ..._ir.container import DictKey, TupleIndex
 from ..._ir.events import is_control_edge_use
 from ..._ir.refs import TensorRef
 from ..._utils._record_group_table import record_member
-from .._finalize import value_nbytes
 from .._validation_shared import float_replay_tolerances
 from ._perturbation_probes import _all_bool_outputs, _candidate_stream
 from ._retention import is_released
@@ -574,7 +573,7 @@ def jax_tensor_ref(value: object, label_raw: str, *, is_tensor: bool) -> TensorR
         dtype=str(array.dtype),
         device=str(array.device),
         requires_grad=None,
-        memory=value_nbytes(array),
+        memory=int(array.nbytes),
         payload=array,
         blob_ref=None,
         backend_handle_id=str(id(array)),
