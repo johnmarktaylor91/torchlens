@@ -216,15 +216,10 @@ def realize_recorded_values(
 ) -> tuple[dict[int, Any], frozenset[int]]:
     """Realize the sources, every recorded value and the outputs in one call.
 
-    Each source and recorded forward UOp is listed as ``CONTIGUOUS(uop)`` and
-    the whole list, plus the outputs, goes to a single ``realize_once``: one
-    tinygrad schedule, so random state is drawn once. The ``CONTIGUOUS``
-    wrapper gives each recorded value its own kernel and buffer without making
-    the UOp itself a buffer boundary, so every consumer, the outputs included,
-    is computed exactly as the eager forward computes it (tinygrad fuses
-    elementwise and reduce chains, and storing an intermediate would change
-    the rounding downstream). A pre-forward random value is listed the same
-    way, so the forward's outputs equal the eager forward of the same seed.
+    The schedule realizes two sets of targets. Each recorded UOp consumes its
+    parents' staged contiguous buffers, so replay reads the same rounded values
+    used to compute that saved payload. The model outputs retain their native
+    UOps and fusion order. Both sets share the original random draws.
 
     Parameters
     ----------
