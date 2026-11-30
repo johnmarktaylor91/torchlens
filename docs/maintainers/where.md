@@ -5,7 +5,7 @@ renaming a module and commit the result. Each row is a module's first docstring 
 so a wrong row is fixed in the module's docstring, not here. The index follows the tree:
 a package move shows up on the next run with no edit to the generator.
 
-90 packages, 1900 modules, 743262 lines, 0 modules without a docstring.
+90 packages, 1900 modules, 743263 lines, 0 modules without a docstring.
 
 ## Packages
 
@@ -63,7 +63,7 @@ a package move shows up on the next run with no edit to the generator.
 | `torchlens.backends.mlx` | MLX backend for TorchLens. | 24 | 8855 |
 | `torchlens.backends.paddle` | Paddle backend. | 24 | 9037 |
 | `torchlens.backends.tf` | TensorFlow backend exports. | 28 | 11107 |
-| `torchlens.backends.tinygrad` | tinygrad backend. | 22 | 7030 |
+| `torchlens.backends.tinygrad` | tinygrad backend. | 22 | 7032 |
 | `torchlens.backends.torch` | Torch backend implementation package for TorchLens capture. | 140 | 59512 |
 | `torchlens.bridge` | External-tool bridge namespace. | 28 | 8876 |
 | `torchlens.bridge.lit` | LIT (Google PAIR Language Interpretability Tool) bridge. | 6 | 2741 |
@@ -90,7 +90,7 @@ a package move shows up on the next run with no edit to the generator.
 | `torchlens.preprocessing` | Preprocessing provenance + verification (NeuroAI audience). | 9 | 2811 |
 | `torchlens.receptive_field` | Lazy public namespace for TorchLens receptive-field analysis. | 35 | 14816 |
 | `torchlens.receptive_field._builtin_rules` | Built-in receptive-field rules and idempotent pack registration. | 10 | 2006 |
-| `torchlens.receptive_field._unit_vjp` | Per-backend cone replay for gradient influence probes on non-torch traces. | 6 | 926 |
+| `torchlens.receptive_field._unit_vjp` | Per-backend cone replay for gradient influence probes on non-torch traces. | 6 | 925 |
 | `torchlens.recording` | Lightweight predicate-recording namespace for TorchLens. | 31 | 8574 |
 | `torchlens.repgeom` | Representation-geometry helpers (RDMs, MDS, Procrustes, CKA inputs) that need only NumPy, Torch and PIL. | 9 | 4057 |
 | `torchlens.report` | Reports that describe a completed trace: summary, cost, profile, FLOPs and health. | 39 | 14678 |
@@ -1583,7 +1583,7 @@ TensorFlow backend exports. (28 modules, 11107 lines)
 
 ### `torchlens.backends.tinygrad`
 
-tinygrad backend. (22 modules, 7030 lines)
+tinygrad backend. (22 modules, 7032 lines)
 
 | Module | What it holds | Lines |
 | --- | --- | ---: |
@@ -1595,7 +1595,7 @@ tinygrad backend. (22 modules, 7030 lines)
 | `_edited_grads` | Derived gradients of an edited tinygrad capture. | 217 |
 | `_edits` | Edits applied during a tinygrad capture. | 407 |
 | `_execution_guard` | Execution guard for tinygrad capture. | 78 |
-| `_fused_replay` | Rebuild fused reduction expressions from the graph's recorded data inputs. | 211 |
+| `_fused_replay` | Rebuild fused reduction expressions from the graph's recorded data inputs. | 219 |
 | `_grad_site_grads` | ''tl.grad'' edit sites on a tinygrad capture, applied in derived gradients. | 232 |
 | `_helper_edits` | Built-in edit helpers applied to tinygrad Tensors. | 152 |
 | `_module_tree` | tinygrad object-module tree, call frames, and the module returns each call records. | 155 |
@@ -1607,7 +1607,7 @@ tinygrad backend. (22 modules, 7030 lines)
 | `_source_lines` | User source lines for the ops of a tinygrad capture. | 191 |
 | `_uop_graph` | UOp-graph walks the tinygrad capture records ops from. | 316 |
 | `_value_edits` | Edit conditions that read predicate contexts, matched on a tinygrad capture. | 67 |
-| `backend` | UOp-snapshot tinygrad backend. | 2933 |
+| `backend` | UOp-snapshot tinygrad backend. | 2927 |
 | `capabilities` | Registry-backed capability exports for the tinygrad backend. | 38 |
 
 ### `torchlens.backends.torch`
@@ -2303,7 +2303,7 @@ Built-in receptive-field rules and idempotent pack registration. (10 modules, 20
 
 ### `torchlens.receptive_field._unit_vjp`
 
-Per-backend cone replay for gradient influence probes on non-torch traces. (6 modules, 926 lines)
+Per-backend cone replay for gradient influence probes on non-torch traces. (6 modules, 925 lines)
 
 | Module | What it holds | Lines |
 | --- | --- | ---: |
@@ -2312,7 +2312,7 @@ Per-backend cone replay for gradient influence probes on non-torch traces. (6 mo
 | `mlx` | MLX cone replay for gradient influence probes. | 162 |
 | `paddle` | Paddle cone replay for gradient influence probes. | 158 |
 | `tf` | TensorFlow cone replay for gradient influence probes. | 148 |
-| `tinygrad` | tinygrad cone replay for gradient influence probes. | 161 |
+| `tinygrad` | tinygrad cone replay for gradient influence probes. | 160 |
 
 ### `torchlens.recording`
 
