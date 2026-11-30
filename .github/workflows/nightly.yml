@@ -1065,6 +1065,10 @@ jobs:
 
   preview-backends:
     name: Preview backend tests (${{ matrix.backend }})
+    env:
+      # These Linux runners have no GPU. Select CPU wheels for torch and
+      # torchvision throughout the job, including later peer installs.
+      UV_TORCH_BACKEND: cpu
     # ubuntu-24.04, not ubuntu-latest (2026-10-20): ubuntu-latest became 26.04,
     # whose Graphviz 14.1 leaves neato (rank layout) out of the graphviz package
     # and writes different SVG bytes than the Graphviz 2.42 that the committed
@@ -1170,6 +1174,7 @@ jobs:
         # dissolve into importorskip-skipped tests downstream.
         run: |
           python -c '${{ matrix.import_check }}'
+          python -c 'import torch, torchvision; assert torch.version.cuda is None and torchvision.__version__.endswith("+cpu")'
 
       - name: Measure the edited-fork smoke test on its native runtime
         env:
