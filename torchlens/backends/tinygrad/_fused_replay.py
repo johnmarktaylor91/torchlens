@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from typing import Any
 
 from ..._utils._record_group_table import record_member
@@ -20,13 +20,15 @@ class _ObservedValues(dict[int, Any]):
 
     def __init__(self, values: Mapping[int, Any], initializers: Mapping[Any, Any]) -> None:
         super().__init__(values)
-        self.initializers = initializers
+        self._initializers = initializers
 
 
-def _pin_draws(plan: Any) -> dict[Any, dict[Any, Any]]:
+def _pin_draws(plan: Any, sources: Sequence[Any]) -> dict[Any, dict[Any, Any]] | None:
     """Hold the already required uniform-draw buffer across the single realization."""
     from tinygrad import Tensor
 
+    if any(node.op.name in RNG_UOP_NAMES for root in sources for node in root.toposort()):
+        return None  # A lazy input must share realization with its consumers.
     draws = {}
     for root in plan.recorded:
         if id(root) not in plan.random_values:
@@ -37,6 +39,9 @@ def _pin_draws(plan: Any) -> dict[Any, dict[Any, Any]]:
             has_rng[node] = node.op.name in RNG_UOP_NAMES or any(has_rng[s] for s in node.src)
             if has_rng[node] and node.op.name == "CONTIGUOUS":
                 cuts[node] = Tensor(node)
+                has_rng[node] = False
+        if has_rng[root]:
+            return None  # No existing buffer separates this draw from its consumer.
         draws[root] = cuts
     return draws
 
@@ -74,8 +79,6 @@ def _eager_observations(
         if id(node) in realized:
             continue
         value = node.substitute(samples) if samples else node
-        if draws and any(item.op.name in RNG_UOP_NAMES for item in value.toposort()):
-            raise ValueError("tinygrad did not bind a random draw in the output schedule")
         call, buffers = transform_to_call(UOp.sink(value))
         observer, bindings = create_linear_with_vars(call)
         kernels.extend(observer.src)
@@ -156,3 +159,19 @@ def _raw_parent_bindings(
         for label in getattr(op, "parents", ())
     )
     return graph_positions, parent_labels
+
+
+def _replay_observation(
+    replay: Callable[..., Any],
+    saved: Any,
+    label: str,
+    expressions: dict[str, Any] | None,
+    initializers: Mapping[Any, Any],
+) -> tuple[Any, Any]:
+    """Return the perturbation control and the exact capture-schedule replay."""
+    isolated = replay()
+    if expressions is None:
+        return saved, isolated
+    expression = replay(expressions=expressions, initializers=initializers)
+    expressions[label] = expression.uop
+    return isolated, expression.realize()

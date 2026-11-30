@@ -250,8 +250,9 @@ def realize_recorded_values(
     """
 
     if not extra and not plan.edit_sites and any(_uop_name(u) == "REDUCE" for u in plan.recorded):
-        draws = _pin_draws(plan)
-        return _eager_observations((*source_uops, *plan.recorded), outputs, draws), frozenset()
+        draws = _pin_draws(plan, source_uops)
+        if draws is not None:
+            return _eager_observations((*source_uops, *plan.recorded), outputs, draws), frozenset()
     realized, owned = _realization_targets(plan, source_uops)
     if outputs and plan.edit_sites and not extra:
         # Schedule the forward before its observation targets. A mean
@@ -332,7 +333,7 @@ def _realize_forward(
             culprit, error, code=CONSTANT_UNREALIZABLE_CODE
         ) from error
     if isinstance(realized, _ObservedValues):
-        return realized, owned, realized.initializers, True
+        return realized, owned, realized._initializers, True
     return realized, owned, {}, False
 
 

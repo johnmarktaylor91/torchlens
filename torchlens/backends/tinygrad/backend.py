@@ -102,6 +102,7 @@ from ._edits import TinygradEditSession, capture_with_edits
 from ._execution_guard import _reject_mid_capture_execution
 from ._fused_replay import (
     _raw_parent_bindings,
+    _replay_observation,
     _saved_single_output,
     _source_matches_payload,
 )
@@ -1496,13 +1497,9 @@ class TinygradBackend:
                 ops_by_raw_label,
                 hidden_outputs_by_label=hidden_outputs_by_label,
             )
-            replayed = replay()
-            raw_output = saved_output
-            if expressions is not None:
-                raw_output = replayed
-                expression = replay(expressions=expressions, initializers=initializers)
-                expressions[label] = expression.uop
-                replayed = expression.realize()
+            raw_output, replayed = _replay_observation(
+                replay, saved_output, label, expressions, initializers
+            )
         except (KeyError, ValueError) as error:
             return ReplayVerdict.fail(label, "replay_mismatch", str(error), index)
         if capture.edit is not None:  # the payload is the edit applied to the replayed op
