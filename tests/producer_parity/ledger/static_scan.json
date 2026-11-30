@@ -7424,6 +7424,14 @@
   "via_getattr": false
  },
  {
+  "ambiguous": true,
+  "field": "parents",
+  "file": "torchlens/backends/tinygrad/_fused_replay.py",
+  "has_default": true,
+  "sites": 1,
+  "via_getattr": true
+ },
+ {
   "ambiguous": false,
   "field": "is_output_parent",
   "file": "torchlens/backends/tinygrad/_grad_site_grads.py",
@@ -7500,16 +7508,8 @@
   "field": "parent_arg_positions",
   "file": "torchlens/backends/tinygrad/backend.py",
   "has_default": false,
-  "sites": 1,
+  "sites": 2,
   "via_getattr": false
- },
- {
-  "ambiguous": true,
-  "field": "parents",
-  "file": "torchlens/backends/tinygrad/backend.py",
-  "has_default": true,
-  "sites": 1,
-  "via_getattr": true
  },
  {
   "ambiguous": false,
