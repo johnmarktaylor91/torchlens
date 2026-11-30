@@ -60,7 +60,7 @@ def _mean_fill(out: Any, source: Any | None, dim: Any) -> Any:
     axes = (dim,) if isinstance(dim, int) else tuple(dim)
     resolved = tuple(sorted({axis % values.ndim for axis in axes}))
     reduced = values.mean(axis=resolved, keepdim=True)
-    return out.zeros_like() + reduced.expand(out.shape)
+    return reduced.expand(out.shape)
 
 
 def _mean_ablate(args: tuple[Any, ...], kwargs: dict[str, Any]) -> Callable[[Any], Any]:
