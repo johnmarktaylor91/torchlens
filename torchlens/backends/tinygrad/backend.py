@@ -101,6 +101,7 @@ from ._derived_grads import (
 from ._edits import TinygradEditSession, capture_with_edits
 from ._execution_guard import _reject_mid_capture_execution
 from ._fused_replay import (
+    _FusedInputs,
     _raw_parent_bindings,
     _replay_observation,
     _saved_single_output,
@@ -1474,8 +1475,7 @@ class TinygradBackend:
         capture: TinygradUOpCapture,
         ops_by_raw_label: dict[str, Any],
         hidden_outputs_by_label: dict[str, Any],
-        expressions: dict[str, Any] | None,
-        initializers: Mapping[Any, Any],
+        fused: _FusedInputs | None,
     ) -> ReplayVerdict | None:
         """The failed verdict for one capture, or ``None`` when it replays and perturbs."""
 
@@ -1493,13 +1493,10 @@ class TinygradBackend:
             replay = partial(
                 self._replay_uop_from_trace_graph,
                 capture,
-                op,
                 ops_by_raw_label,
                 hidden_outputs_by_label=hidden_outputs_by_label,
             )
-            raw_output, replayed = _replay_observation(
-                replay, saved_output, label, expressions, initializers
-            )
+            raw_output, replayed = _replay_observation(replay, saved_output, label, fused)
         except (KeyError, ValueError) as error:
             return ReplayVerdict.fail(label, "replay_mismatch", str(error), index)
         if capture.edit is not None:  # the payload is the edit applied to the replayed op
@@ -1530,12 +1527,10 @@ class TinygradBackend:
     def _replay_uop_from_trace_graph(
         self,
         capture: TinygradUOpCapture,
-        op: Any,
         ops_by_raw_label: Mapping[str, Any],
         replacements: Mapping[int, Any] | None = None,
         hidden_outputs_by_label: Mapping[str, Any] | None = None,
-        expressions: Mapping[str, Any] | None = None,
-        initializers: Mapping[Any, Any] | None = None,
+        fused: _FusedInputs | None = None,
     ) -> Any:
         """Replay one captured UOp with inputs from materialized trace parents.
 
@@ -1543,8 +1538,6 @@ class TinygradBackend:
         ----------
         capture
             Captured UOp metadata.
-        op
-            Materialized TorchLens op corresponding to ``capture``.
         ops_by_raw_label
             Materialized operations keyed by raw label.
         replacements
@@ -1559,7 +1552,9 @@ class TinygradBackend:
         """
 
         src = list(getattr(capture.uop, "src", ()) or ())
-        graph_positions, parent_labels = _raw_parent_bindings(op, ops_by_raw_label)
+        graph_positions, parent_labels = _raw_parent_bindings(
+            ops_by_raw_label[capture.label_raw], ops_by_raw_label
+        )
         if not graph_positions and not parent_labels and not capture.parent_arg_positions:
             return capture.payload_snapshot
         positioned_labels = {label for label in graph_positions.values() if isinstance(label, str)}
@@ -1575,10 +1570,10 @@ class TinygradBackend:
             if _source_matches_payload(src[position], parent_value):
                 original = src[position]
                 src[position] = parent_value.to(original.device).uop
-                if expressions is not None:
-                    src[position] = expressions.get(parent_label, src[position])
-                    if initializers and original in initializers:
-                        initializer = initializers[original]
+                if fused is not None:
+                    src[position] = fused.expressions.get(parent_label, src[position])
+                    if original in fused.initializers:
+                        initializer = fused.initializers[original]
                         if not _payloads_close(self._tensor_from_uop(initializer), parent_value):
                             raise ValueError(
                                 "tinygrad initialized parent differs from its sampled value."
@@ -1589,7 +1584,7 @@ class TinygradBackend:
                 raise ValueError(f"tinygrad perturbation position {position!r} is invalid.")
             src[position] = replacement.to(capture.uop.src[position].device).uop
         replay_uop = capture.uop.replace(src=tuple(src))
-        if expressions is not None:
+        if fused is not None:
             return self._tensor_from_uop(replay_uop)
         return self._realized_copy(self._tensor_from_uop(replay_uop))
 
@@ -2712,7 +2707,6 @@ def _parent_perturbations_change_output(
             try:
                 perturbed_output = backend._replay_uop_from_trace_graph(
                     capture,
-                    op,
                     ops_by_raw_label,
                     replacements=replacements,
                     hidden_outputs_by_label=hidden_outputs_by_label,

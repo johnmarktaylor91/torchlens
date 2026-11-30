@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
+from dataclasses import dataclass, field
 from typing import Any
 
 from ..._utils._record_group_table import record_member
@@ -14,6 +15,14 @@ from ._rules import RNG_UOP_NAMES
 from ._uop_graph import _uop_name
 
 __tl_layer__ = "L2"
+
+
+@dataclass
+class _FusedInputs:
+    """Verified parent expressions and sampled initializers for one replay walk."""
+
+    initializers: Mapping[Any, Any]
+    expressions: dict[str, Any] = field(default_factory=dict)
 
 
 class _ObservedValues(dict[int, Any]):
@@ -199,13 +208,12 @@ def _replay_observation(
     replay: Callable[..., Any],
     saved: Any,
     label: str,
-    expressions: dict[str, Any] | None,
-    initializers: Mapping[Any, Any],
+    fused: _FusedInputs | None,
 ) -> tuple[Any, Any]:
     """Return the perturbation control and the exact capture-schedule replay."""
     isolated = replay()
-    if expressions is None:
+    if fused is None:
         return saved, isolated
-    expression = replay(expressions=expressions, initializers=initializers)
-    expressions[label] = expression.uop
+    expression = replay(fused=fused)
+    fused.expressions[label] = expression.uop
     return isolated, expression.realize()
