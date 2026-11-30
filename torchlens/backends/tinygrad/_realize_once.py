@@ -214,7 +214,10 @@ def plan_capture(
 
 
 def realize_recorded_values(
-    plan: RealizeOncePlan, source_uops: Sequence[Any], outputs: Sequence[Any]
+    plan: RealizeOncePlan,
+    source_uops: Sequence[Any],
+    outputs: Sequence[Any],
+    extra: Sequence[Any] = (),
 ) -> tuple[dict[int, Any], frozenset[int]]:
     """Realize the sources, every recorded value and the outputs in one call.
 
@@ -253,8 +256,8 @@ def realize_recorded_values(
 
     realized, owned = _realization_targets(plan, source_uops)
     try:
-        if plan.edit_sites and outputs:
-            # Schedule the edited forward before its observation targets. A mean
+        if outputs and (plan.edit_sites or any(_uop_name(u) == "REDUCE" for u in plan.recorded)):
+            # Schedule the forward before its observation targets. A mean
             # shared with those targets can otherwise split the following reduction.
             # callify constructs a call without executing it.
             output_targets = {id(value.uop): value for value in outputs}
@@ -263,7 +266,7 @@ def realize_recorded_values(
                 {key: value for key, value in output_targets.items() if key in realized}
             )
             owned = owned.difference(output_targets)
-        TinygradProtocol().realize_once([*realized.values(), *outputs])
+        TinygradProtocol().realize_once([*realized.values(), *extra, *outputs])
     except NotImplementedError as error:
         candidates = (*plan.recorded, *source_uops) or (cast(Any, outputs[0]).uop,)
         culprit = next((uop for uop in candidates if _uop_name(uop) == "BUFFER"), candidates[0])
@@ -372,7 +375,7 @@ def realize_capture(
         if defer_realize(session, targets, owned, (*extra, *outputs)):
             return RealizedCapture(plan, targets, owned, input_leaves, output_uops)
     draws = _pin_draws(plan)
-    realized, owned = realize_recorded_values(plan, source_uops, (*extra, *outputs))
+    realized, owned = realize_recorded_values(plan, source_uops, outputs, extra)
     after_realize(session)
     return RealizedCapture(plan, realized, owned, input_leaves, output_uops, _resolved_draws(draws))
 

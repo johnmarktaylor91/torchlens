@@ -50,7 +50,7 @@ def _replay_reductions(
 
     expressions: dict[str, Any] = {}
     values = {}
-    outputs = []
+    outputs = {}
     for capture in captures:
         op = ops[capture.label_raw]
         value = backend._replay_uop_from_trace_graph(
@@ -63,9 +63,13 @@ def _replay_reductions(
         )
         expressions[capture.label_raw] = value.uop
         values[capture.label_raw] = Tensor(value.uop.contiguous())
-        if op.is_output:
-            outputs.append(value)
-    Tensor.realize(*values.values(), *outputs)
+        if op.is_output_parent:
+            outputs[capture.label_raw] = value
+    if outputs:
+        first, *rest = outputs.values()
+        first.callify(*rest)
+        values.update(outputs)
+    Tensor.realize(*values.values())
     return values
 
 
