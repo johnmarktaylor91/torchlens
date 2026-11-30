@@ -3,7 +3,7 @@
 The shell delegates capture and validation to the registered spec and adds
 the framework-specific members: ``is_tensor``, ``host_copy`` (a NumPy copy
 that refuses ``constant_unrealizable`` when tinygrad cannot read the buffer),
-``realize_once`` (one ``Tensor.realize`` over every value) and ``validate``,
+``realize_once`` (a single native program for the requested values) and ``validate``,
 which always returns the replay status object the backend stored, never the
 public entry's boolean.
 """
@@ -138,7 +138,7 @@ class TinygradProtocol(SpecBackedProtocol):
         return status
 
     def realize_once(self, values: Sequence[Any]) -> None:
-        """One ``Tensor.realize`` over every value: each listed tensor gets its own buffer."""
+        """Execute the prepared native program or realize the listed tensors together."""
 
         from tinygrad import Tensor
 

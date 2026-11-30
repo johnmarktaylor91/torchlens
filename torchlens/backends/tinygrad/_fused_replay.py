@@ -15,6 +15,14 @@ from ._uop_graph import _uop_name
 __tl_layer__ = "L2"
 
 
+class _ObservedValues(dict[int, Any]):
+    """Realized tensors together with the deterministic initializer expressions."""
+
+    def __init__(self, values: Mapping[int, Any], initializers: Mapping[Any, Any]) -> None:
+        super().__init__(values)
+        self.initializers = initializers
+
+
 def _pin_draws(plan: Any) -> dict[Any, dict[Any, Any]]:
     """Hold the already required uniform-draw buffer across the single realization."""
     from tinygrad import Tensor
@@ -45,7 +53,7 @@ def _resolved_draws(draws: Mapping[Any, Mapping[Any, Any]]) -> dict[Any, Any]:
 
 def _eager_observations(
     nodes: Sequence[Any], outputs: Sequence[Any], draws: Mapping[Any, Mapping[Any, Any]]
-) -> dict[int, Any]:
+) -> _ObservedValues:
     """Run the eager output kernels, then independent observers in the same native program.
 
     Planning the return first assigns buffers to the existing random draws without
@@ -77,7 +85,7 @@ def _eager_observations(
         list(realized.values()), linear.replace(src=tuple(kernels)), variables
     )
     TinygradProtocol().realize_once(targets)
-    return realized
+    return _ObservedValues(realized, _resolved_draws(draws))
 
 
 def _source_matches_payload(source_uop: Any, value: Any) -> bool:

@@ -1496,8 +1496,10 @@ class TinygradBackend:
                 ops_by_raw_label,
                 hidden_outputs_by_label=hidden_outputs_by_label,
             )
-            raw_output = replayed = replay()
+            replayed = replay()
+            raw_output = saved_output
             if expressions is not None:
+                raw_output = replayed
                 expression = replay(expressions=expressions, initializers=initializers)
                 expressions[label] = expression.uop
                 replayed = expression.realize()

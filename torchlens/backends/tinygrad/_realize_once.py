@@ -30,7 +30,7 @@ from typing import Any, cast
 from .._protocols.tinygrad import TinygradProtocol
 from ._captures import TinygradCaptureSession, after_realize, extra_realize_targets
 from ._execution_guard import _reject_mid_capture_execution
-from ._fused_replay import _eager_observations, _pin_draws, _resolved_draws
+from ._fused_replay import _eager_observations, _ObservedValues, _pin_draws
 from ._retention import defer_realize, may_defer
 from ._rules import (
     CONSTANT_UNREALIZABLE_CODE,
@@ -249,6 +249,9 @@ def realize_recorded_values(
         ``BUFFER`` source, else the first recorded op.
     """
 
+    if not extra and not plan.edit_sites and any(_uop_name(u) == "REDUCE" for u in plan.recorded):
+        draws = _pin_draws(plan)
+        return _eager_observations((*source_uops, *plan.recorded), outputs, draws), frozenset()
     realized, owned = _realization_targets(plan, source_uops)
     if outputs and plan.edit_sites and not extra:
         # Schedule the forward before its observation targets. A mean
@@ -317,25 +320,20 @@ def _realize_forward(
     plan: RealizeOncePlan, source_uops: Sequence[Any], outputs: Sequence[Any], extra: Sequence[Any]
 ) -> tuple[dict[int, Any], frozenset[int], Mapping[Any, Any], bool]:
     """Choose the native schedule and preserve typed backend realization failures."""
-    eager_observers = (
-        not extra
-        and not plan.edit_sites
-        and any(_uop_name(uop) == "REDUCE" for uop in plan.recorded)
-    )
-    draws = _pin_draws(plan) if eager_observers else {}
     try:
-        if eager_observers:
-            realized = _eager_observations((*source_uops, *plan.recorded), outputs, draws)
-            owned: frozenset[int] = frozenset()
-        else:
+        if extra:
             realized, owned = realize_recorded_values(plan, source_uops, outputs, extra)
+        else:
+            realized, owned = realize_recorded_values(plan, source_uops, outputs)
     except NotImplementedError as error:
         candidates = (*plan.recorded, *source_uops) or (cast(Any, outputs[0]).uop,)
         culprit = next((uop for uop in candidates if _uop_name(uop) == "BUFFER"), candidates[0])
         raise refuse_constant_unrealizable(
             culprit, error, code=CONSTANT_UNREALIZABLE_CODE
         ) from error
-    return realized, owned, _resolved_draws(draws), eager_observers
+    if isinstance(realized, _ObservedValues):
+        return realized, owned, realized.initializers, True
+    return realized, owned, {}, False
 
 
 def realize_capture(
