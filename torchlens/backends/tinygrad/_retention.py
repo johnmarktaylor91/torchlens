@@ -180,6 +180,7 @@ def replay_captures(
     captures: Sequence[Any],
     ops_by_raw_label: dict[str, Any],
     hidden_outputs_by_label: dict[str, Any],
+    fused: Mapping[str, Any],
 ) -> ReplayVerdict:
     """Replay every checkable capture; the first failure ends the walk.
 
@@ -192,7 +193,7 @@ def replay_captures(
         if _decision(capture, ops_by_raw_label)[0] != "replay":
             continue
         failure = backend._uop_capture_failure(
-            index, capture, ops_by_raw_label, hidden_outputs_by_label
+            index, capture, ops_by_raw_label, hidden_outputs_by_label, fused
         )
         if failure is not None:
             return failure

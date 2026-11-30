@@ -30,6 +30,7 @@ from typing import Any, cast
 from .._protocols.tinygrad import TinygradProtocol
 from ._captures import TinygradCaptureSession, after_realize, extra_realize_targets
 from ._execution_guard import _reject_mid_capture_execution
+from ._fused_replay import _pin_draws, _resolved_draws
 from ._retention import defer_realize, may_defer
 from ._rules import (
     CONSTANT_UNREALIZABLE_CODE,
@@ -96,6 +97,7 @@ class RealizedCapture:
     owned: frozenset[int]
     input_leaves: tuple[tuple[str, Any, Any], ...]
     output_uops: tuple[Any, ...]
+    initializers: Mapping[Any, Any] = field(default_factory=dict)
 
 
 def live_tensor_uops() -> tuple[Any, ...]:
@@ -369,9 +371,10 @@ def realize_capture(
         targets, owned = _realization_targets(plan, source_uops)
         if defer_realize(session, targets, owned, (*extra, *outputs)):
             return RealizedCapture(plan, targets, owned, input_leaves, output_uops)
+    draws = _pin_draws(plan)
     realized, owned = realize_recorded_values(plan, source_uops, (*extra, *outputs))
     after_realize(session)
-    return RealizedCapture(plan, realized, owned, input_leaves, output_uops)
+    return RealizedCapture(plan, realized, owned, input_leaves, output_uops, _resolved_draws(draws))
 
 
 def recorded_values(capture: RealizedCapture) -> Iterator[tuple[Any, Any, Any, bool]]:

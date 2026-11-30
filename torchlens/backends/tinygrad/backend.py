@@ -100,6 +100,7 @@ from ._derived_grads import (
 )
 from ._edits import TinygradEditSession, capture_with_edits
 from ._execution_guard import _reject_mid_capture_execution
+from ._fused_replay import _replay_reductions
 from ._module_tree import (
     _ACTIVE_TINYGRAD_MODULE_STACK,
     TinygradModuleFrame,
@@ -499,6 +500,7 @@ class TinygradBackend:
         self._mark_output_events(trace, outputs, uop_labels, captures, realized.output_uops)
         _stamp_param_logs(trace, module_tree if use_object_module else None)
         trace.tinygrad_uop_captures = captures
+        trace._tinygrad_initializers = realized.initializers
         self._finish_trace(trace, module_tree if use_object_module else None)
         trace.tinygrad_payload_policy = REALIZE_ONCE_PAYLOAD_POLICY
         apply_static_label_save_policy(trace, save_predicate, backend_name="tinygrad")
@@ -1452,7 +1454,21 @@ class TinygradBackend:
             )
         ops_by_raw_label = {getattr(op, "_label_raw", ""): op for op in trace._layer_list}
         hidden_outputs_by_label = dict(getattr(trace, "_selective_save_hidden_payloads", {}))
-        return replay_captures(self, captures, ops_by_raw_label, hidden_outputs_by_label)
+        fused = {}
+        if all(c.retention == "full" and c.edit is None for c in captures) and any(
+            c.uop.op.name == "REDUCE" for c in captures
+        ):
+            try:
+                fused = _replay_reductions(
+                    self,
+                    captures,
+                    ops_by_raw_label,
+                    hidden_outputs_by_label,
+                    getattr(trace, "_tinygrad_initializers", {}),
+                )
+            except (KeyError, ValueError) as error:
+                return ReplayVerdict.fail(captures[0].label_raw, "replay_mismatch", str(error), 0)
+        return replay_captures(self, captures, ops_by_raw_label, hidden_outputs_by_label, fused)
 
     def _uop_capture_failure(
         self,
@@ -1460,6 +1476,7 @@ class TinygradBackend:
         capture: TinygradUOpCapture,
         ops_by_raw_label: dict[str, Any],
         hidden_outputs_by_label: dict[str, Any],
+        fused: Mapping[str, Any],
     ) -> ReplayVerdict | None:
         """The failed verdict for one capture, or ``None`` when it replays and perturbs."""
 
@@ -1482,7 +1499,8 @@ class TinygradBackend:
             )
         except (KeyError, ValueError) as error:
             return ReplayVerdict.fail(label, "replay_mismatch", str(error), index)
-        raw_output = saved_output
+        raw_output = replayed
+        replayed = fused.get(label, replayed)
         if capture.edit is not None:  # the payload is the edit applied to the replayed op
             raw_output, replayed = replayed, self._realized_copy(capture.edit(replayed))
         if not _payloads_close(replayed, saved_output):
@@ -1515,6 +1533,8 @@ class TinygradBackend:
         ops_by_raw_label: Mapping[str, Any],
         replacements: Mapping[int, Any] | None = None,
         hidden_outputs_by_label: Mapping[str, Any] | None = None,
+        expressions: Mapping[str, Any] | None = None,
+        initializers: Mapping[Any, Any] | None = None,
     ) -> Any:
         """Replay one captured UOp with inputs from materialized trace parents.
 
@@ -1559,7 +1579,7 @@ class TinygradBackend:
             final_to_raw.get(label, label) if isinstance(label, str) else label
             for label in getattr(op, "parents", ())
         )
-        if not graph_positions and not parent_labels:
+        if not graph_positions and not parent_labels and not capture.parent_arg_positions:
             return capture.payload_snapshot
         positioned_labels = {label for label in graph_positions.values() if isinstance(label, str)}
         if positioned_labels != set(parent_labels):
@@ -1572,12 +1592,24 @@ class TinygradBackend:
             parent_op = ops_by_raw_label[parent_label]
             parent_value = _saved_single_output(parent_op, hidden_outputs_by_label)
             if _source_matches_payload(src[position], parent_value):
+                original = src[position]
                 src[position] = parent_value.uop
+                if expressions is not None:
+                    src[position] = expressions.get(parent_label, src[position])
+                    if initializers and original in initializers:
+                        initializer = initializers[original]
+                        if not _payloads_close(self._tensor_from_uop(initializer), parent_value):
+                            raise ValueError(
+                                "tinygrad initialized parent differs from its sampled value."
+                            )
+                        src[position] = initializer
         for position, replacement in (replacements or {}).items():
             if position < 0 or position >= len(src):
                 raise ValueError(f"tinygrad perturbation position {position!r} is invalid.")
             src[position] = replacement.uop
         replay_uop = capture.uop.replace(src=tuple(src))
+        if expressions is not None:
+            return self._tensor_from_uop(replay_uop)
         return self._realized_copy(self._tensor_from_uop(replay_uop))
 
     def _input_identities(self, args: Sequence[Any]) -> tuple[str, ...]:
