@@ -170,6 +170,7 @@ def test_noop_edit_reproduces_every_payload(backend: str) -> None:
         assert np.array_equal(_host(adapter, op.out), before[op.label]), op.label
 
 
+@pytest.mark.smoke
 def test_edited_fork_equals_capture_of_edited_code(backend: str) -> None:
     build, value, adapter = _setup(backend)
     clean = _capture(backend, build, value, _identity)

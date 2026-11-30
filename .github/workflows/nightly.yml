@@ -725,6 +725,8 @@ jobs:
 
   coverage:
     name: Per-package coverage floors (smoke tier)
+    needs: [preview-backends]
+    if: ${{ !cancelled() }}
     # ubuntu-24.04, not ubuntu-latest (2026-10-20): ubuntu-latest became 26.04,
     # whose Graphviz 14.1 leaves neato (rank layout) out of the graphviz package
     # and writes different SVG bytes than the Graphviz 2.42 that the committed
@@ -808,6 +810,23 @@ jobs:
             --cov-report=json:"${{ runner.temp }}/coverage.json" \
             --cov-fail-under=0 \
             --tb=short -q
+
+      # The five optional runtimes live in isolated preview jobs. Each records
+      # its real edited-fork smoke test before the rest of the preview suite.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: coverage-smoke-backend-*
+          path: ${{ runner.temp }}/coverage-backends
+          merge-multiple: true
+
+      - name: Combine canonical and backend smoke coverage
+        run: |
+          for backend in jax mlx paddle tf tinygrad; do
+            test -s "${{ runner.temp }}/coverage-backends/coverage-smoke.$backend"
+          done
+          coverage combine --append "${{ runner.temp }}/coverage-backends"/coverage-smoke.*
+          coverage json --ignore-errors --fail-under=0 -o "${{ runner.temp }}/coverage.json"
+          coverage xml --ignore-errors --fail-under=0 -o "${{ runner.temp }}/coverage.xml"
 
       - name: Enforce per-package coverage floors
         # r7 R72 (sol MED): the aggregate floor alone let a subsystem hollow
@@ -1151,6 +1170,25 @@ jobs:
         # dissolve into importorskip-skipped tests downstream.
         run: |
           python -c '${{ matrix.import_check }}'
+
+      - name: Measure the edited-fork smoke test on its native runtime
+        env:
+          BACKEND: ${{ matrix.backend }}
+          COVERAGE_FILE: ${{ runner.temp }}/coverage-smoke.${{ matrix.backend }}
+          MLX_DISABLE_COMPILE: "1"
+          DEV: ${{ matrix.dev || '' }}
+        run: |
+          node="tests/test_parity_b_fork_backends.py::test_edited_fork_equals_capture_of_edited_code[$BACKEND]"
+          report="${{ runner.temp }}/fork-smoke.xml"
+          pytest "$node" -m "${{ matrix.marker }} and smoke" --cov=torchlens --cov-branch --cov-report= --cov-fail-under=0 --junitxml="$report"
+          python scripts/check_ci_executed_tests.py "$report" 1 --passed-ids <(echo "$node")
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage-smoke-backend-${{ matrix.backend }}
+          path: ${{ runner.temp }}/coverage-smoke.${{ matrix.backend }}
+          if-no-files-found: error
+          retention-days: 7
 
       - name: Run ${{ matrix.backend }} preview backend tests
         env:
