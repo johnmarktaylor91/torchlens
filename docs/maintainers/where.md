@@ -5,7 +5,7 @@ renaming a module and commit the result. Each row is a module's first docstring 
 so a wrong row is fixed in the module's docstring, not here. The index follows the tree:
 a package move shows up on the next run with no edit to the generator.
 
-90 packages, 1900 modules, 743238 lines, 0 modules without a docstring.
+90 packages, 1900 modules, 743262 lines, 0 modules without a docstring.
 
 ## Packages
 
@@ -56,14 +56,14 @@ a package move shows up on the next run with no edit to the generator.
 | `torchlens.attribution._onebackward` | One-backward attribution reads: one backward pass seeded at gradient edges resolved from existing op fields, returned as a :class:'ReadTa... | 11 | 3881 |
 | `torchlens.backends` | Backend Protocol and public registry exports for TorchLens adapters. | 28 | 8594 |
 | `torchlens.backends._backward_native` | Native backward capture, one private module per backend. | 8 | 3932 |
-| `torchlens.backends._protocols` | Per-backend ''BackendProtocol'' objects, kept import-light. | 8 | 944 |
+| `torchlens.backends._protocols` | Per-backend ''BackendProtocol'' objects, kept import-light. | 8 | 936 |
 | `torchlens.backends._replay_adapters` | Private per-backend replay adapters (see :mod:'._contract'). | 11 | 5124 |
 | `torchlens.backends._rng_capture` | Random-state capture and replay for the non-PyTorch backends (private). | 5 | 1581 |
 | `torchlens.backends.jax` | JAX backend exports. | 35 | 13109 |
 | `torchlens.backends.mlx` | MLX backend for TorchLens. | 24 | 8855 |
 | `torchlens.backends.paddle` | Paddle backend. | 24 | 9037 |
 | `torchlens.backends.tf` | TensorFlow backend exports. | 28 | 11107 |
-| `torchlens.backends.tinygrad` | tinygrad backend. | 22 | 6998 |
+| `torchlens.backends.tinygrad` | tinygrad backend. | 22 | 7030 |
 | `torchlens.backends.torch` | Torch backend implementation package for TorchLens capture. | 140 | 59512 |
 | `torchlens.bridge` | External-tool bridge namespace. | 28 | 8876 |
 | `torchlens.bridge.lit` | LIT (Google PAIR Language Interpretability Tool) bridge. | 6 | 2741 |
@@ -1399,7 +1399,7 @@ Native backward capture, one private module per backend. (8 modules, 3932 lines)
 
 ### `torchlens.backends._protocols`
 
-Per-backend ''BackendProtocol'' objects, kept import-light. (8 modules, 944 lines)
+Per-backend ''BackendProtocol'' objects, kept import-light. (8 modules, 936 lines)
 
 | Module | What it holds | Lines |
 | --- | --- | ---: |
@@ -1409,7 +1409,7 @@ Per-backend ''BackendProtocol'' objects, kept import-light. (8 modules, 944 line
 | `mlx_wrapped_state` | Import-light probe of the MLX wrapper state for the protocol shell. | 19 |
 | `paddle` | Paddle ''BackendProtocol'' shell (delegating; eager dygraph). | 153 |
 | `tf` | TensorFlow ''BackendProtocol'' (delegating; eager). | 129 |
-| `tinygrad` | tinygrad ''BackendProtocol'' shell (delegating; lazy, realize-once). | 156 |
+| `tinygrad` | tinygrad ''BackendProtocol'' shell (delegating; lazy, realize-once). | 148 |
 | `torch` | Torch's ''BackendProtocol'' object: the reference, by delegation. | 208 |
 
 ### `torchlens.backends._replay_adapters`
@@ -1583,7 +1583,7 @@ TensorFlow backend exports. (28 modules, 11107 lines)
 
 ### `torchlens.backends.tinygrad`
 
-tinygrad backend. (22 modules, 6998 lines)
+tinygrad backend. (22 modules, 7030 lines)
 
 | Module | What it holds | Lines |
 | --- | --- | ---: |
@@ -1595,13 +1595,13 @@ tinygrad backend. (22 modules, 6998 lines)
 | `_edited_grads` | Derived gradients of an edited tinygrad capture. | 217 |
 | `_edits` | Edits applied during a tinygrad capture. | 407 |
 | `_execution_guard` | Execution guard for tinygrad capture. | 78 |
-| `_fused_replay` | Rebuild fused reduction expressions from the graph's recorded data inputs. | 177 |
+| `_fused_replay` | Rebuild fused reduction expressions from the graph's recorded data inputs. | 211 |
 | `_grad_site_grads` | ''tl.grad'' edit sites on a tinygrad capture, applied in derived gradients. | 232 |
 | `_helper_edits` | Built-in edit helpers applied to tinygrad Tensors. | 152 |
 | `_module_tree` | tinygrad object-module tree, call frames, and the module returns each call records. | 155 |
 | `_observer` | Tensor-API observation for the tinygrad capture. | 160 |
 | `_raw_labels` | Resolve materialized tinygrad op labels back to their raw capture labels. | 37 |
-| `_realize_once` | Realize-once capture: every recorded tinygrad value comes from one evaluation. | 436 |
+| `_realize_once` | Realize-once capture: every recorded tinygrad value comes from one evaluation. | 434 |
 | `_retention` | Retention decided at capture for a tinygrad ''save='' selector. | 257 |
 | `_rules` | tinygrad adoption of the shared backend rules: typed refusals, named verdicts, constants. | 323 |
 | `_source_lines` | User source lines for the ops of a tinygrad capture. | 191 |
