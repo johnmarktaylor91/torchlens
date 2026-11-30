@@ -168,3 +168,17 @@ def test_jax_static_save_of_live_output_preserves_replay(monkeypatch: pytest.Mon
         next(op.out for op in trace._layer_list if op.has_saved_activation), jnp.sin(sample + 1)
     )
     assert trace.validate_forward_pass([]) is True
+
+
+@pytest.mark.backend_jax
+@pytest.mark.rare
+def test_private_jax_witness_refuses_an_oversized_header(tmp_path: Path) -> None:
+    """Reject an oversized but otherwise valid header before reading its array."""
+    from json import JSONDecodeError
+
+    from torchlens.backends.jax._sparse_capture import _read_witness
+
+    path = tmp_path / "witness"
+    path.write_bytes(b'["float32", [0], null]' + b" " * 65536 + b"\n")
+    with pytest.raises(JSONDecodeError):
+        _read_witness(str(path))
