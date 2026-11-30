@@ -22,6 +22,7 @@ import inspect
 from collections.abc import Callable, Iterator, Mapping
 from typing import Any
 
+from ..._io._json import loads_bounded
 from .._spill import _SpillStore
 from ._retention import KEEP_NONE, is_released, keep_only, pending_retention
 
@@ -211,15 +212,15 @@ def _write_witness(path: str, value: Any) -> None:
 
 
 def _read_witness(path: str) -> Any:
-    """Read just this equation's saved array and check its shape."""
-    import json
-
+    """Read a bounded dtype and shape header before loading the array."""
     import jax
     import jax.numpy as jnp
     import numpy as np
 
     with open(path, "rb") as stream:
-        dtype_name, shape, key_impl = json.loads(stream.readline())
+        header_limit = 64 * 1024
+        header = stream.readline(header_limit + 1).decode("ascii")
+        dtype_name, shape, key_impl = loads_bounded(header, max_bytes=header_limit)
         array = jnp.asarray(np.fromfile(stream, dtype=jnp.dtype(dtype_name)).reshape(shape))
     return array if key_impl is None else jax.random.wrap_key_data(array, impl=key_impl)
 
