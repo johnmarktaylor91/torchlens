@@ -1574,7 +1574,7 @@ class TinygradBackend:
             parent_value = _saved_single_output(parent_op, hidden_outputs_by_label)
             if _source_matches_payload(src[position], parent_value):
                 original = src[position]
-                src[position] = parent_value.uop
+                src[position] = parent_value.to(original.device).uop
                 if expressions is not None:
                     src[position] = expressions.get(parent_label, src[position])
                     if initializers and original in initializers:
@@ -1587,7 +1587,7 @@ class TinygradBackend:
         for position, replacement in (replacements or {}).items():
             if position < 0 or position >= len(src):
                 raise ValueError(f"tinygrad perturbation position {position!r} is invalid.")
-            src[position] = replacement.uop
+            src[position] = replacement.to(capture.uop.src[position].device).uop
         replay_uop = capture.uop.replace(src=tuple(src))
         if expressions is not None:
             return self._tensor_from_uop(replay_uop)
