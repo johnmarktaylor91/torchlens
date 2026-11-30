@@ -27,6 +27,20 @@ TINYGRAD_FRAMEWORK = FrameworkRequirement(
 )
 
 
+class _ScheduledValues(list[Any]):
+    """Targets whose native kernels were planned in eager execution order."""
+
+    def __init__(self, values: Sequence[Any], linear: Any, variables: dict[str, int]) -> None:
+        super().__init__(values)
+        self._linear = linear
+        self._variables = variables
+
+    def _run(self) -> None:
+        from tinygrad.engine.realize import run_linear
+
+        run_linear(self._linear, self._variables)
+
+
 class TinygradProtocol(SpecBackedProtocol):
     """The tinygrad backend's protocol object."""
 
@@ -128,6 +142,9 @@ class TinygradProtocol(SpecBackedProtocol):
 
         from tinygrad import Tensor
 
+        if isinstance(values, _ScheduledValues):
+            values._run()
+            return
         tensors = [value for value in values if isinstance(value, Tensor)]
         if tensors:
             Tensor.realize(*tensors)

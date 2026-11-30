@@ -53,6 +53,7 @@ class TinygradUOpCapture:
     edit: Callable[[Any], Any] | None = None
     retention: str = RETENTION_FULL
     _initializer: tuple[Any, Any] | None = None
+    _eager_observer: bool = False
 
 
 @dataclass(frozen=True)

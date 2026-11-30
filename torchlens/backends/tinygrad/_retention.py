@@ -180,7 +180,6 @@ def replay_captures(
     captures: Sequence[Any],
     ops_by_raw_label: dict[str, Any],
     hidden_outputs_by_label: dict[str, Any],
-    fused: Mapping[str, Any],
 ) -> ReplayVerdict:
     """Replay every checkable capture; the first failure ends the walk.
 
@@ -188,12 +187,16 @@ def replay_captures(
     ops whose parents were kept (:func:`_decision`).
     """
 
+    expressions: dict[str, Any] | None = (
+        {} if all(c._eager_observer and c.retention == RETENTION_FULL for c in captures) else None
+    )
+    initializers = dict(c._initializer for c in captures if c._initializer is not None)
     checked = 0
     for index, capture in enumerate(captures):
         if _decision(capture, ops_by_raw_label)[0] != "replay":
             continue
         failure = backend._uop_capture_failure(
-            index, capture, ops_by_raw_label, hidden_outputs_by_label, fused
+            index, capture, ops_by_raw_label, hidden_outputs_by_label, expressions, initializers
         )
         if failure is not None:
             return failure

@@ -101,7 +101,6 @@ from ._edits import TinygradEditSession, capture_with_edits
 from ._execution_guard import _reject_mid_capture_execution
 from ._fused_replay import (
     _raw_parent_bindings,
-    _replay_reductions,
     _saved_single_output,
     _source_matches_payload,
 )
@@ -825,8 +824,13 @@ class TinygradBackend:
         for value in recorded_values(capture):
             record = self._emit_uop(trace, value, uop_labels, observed)
             model_uop = value[2]
-            if model_uop in capture.initializers:
-                record = replace(record, _initializer=(model_uop, capture.initializers[model_uop]))
+            if capture._eager_observers:
+                init = capture._initializers.get(model_uop)
+                record = replace(
+                    record,
+                    _eager_observer=True,
+                    _initializer=None if init is None else (model_uop, init),
+                )
             captures.append(record)
         record_returns(observed[2], uop_labels)
         self._source_lines = None  # the recorder's work ends with the last event
@@ -1460,21 +1464,7 @@ class TinygradBackend:
             )
         ops_by_raw_label = {getattr(op, "_label_raw", ""): op for op in trace._layer_list}
         hidden_outputs_by_label = dict(getattr(trace, "_selective_save_hidden_payloads", {}))
-        fused = {}
-        if all(c.retention == "full" and c.edit is None for c in captures) and any(
-            c.uop.op.name == "REDUCE" for c in captures
-        ):
-            try:
-                fused = _replay_reductions(
-                    self,
-                    captures,
-                    ops_by_raw_label,
-                    hidden_outputs_by_label,
-                    dict(c._initializer for c in captures if c._initializer is not None),
-                )
-            except (KeyError, ValueError) as error:
-                return ReplayVerdict.fail(captures[0].label_raw, "replay_mismatch", str(error), 0)
-        return replay_captures(self, captures, ops_by_raw_label, hidden_outputs_by_label, fused)
+        return replay_captures(self, captures, ops_by_raw_label, hidden_outputs_by_label)
 
     def _uop_capture_failure(
         self,
@@ -1482,7 +1472,8 @@ class TinygradBackend:
         capture: TinygradUOpCapture,
         ops_by_raw_label: dict[str, Any],
         hidden_outputs_by_label: dict[str, Any],
-        fused: Mapping[str, Any],
+        expressions: dict[str, Any] | None,
+        initializers: Mapping[Any, Any],
     ) -> ReplayVerdict | None:
         """The failed verdict for one capture, or ``None`` when it replays and perturbs."""
 
@@ -1503,10 +1494,20 @@ class TinygradBackend:
                 ops_by_raw_label,
                 hidden_outputs_by_label=hidden_outputs_by_label,
             )
+            raw_output = replayed
+            if expressions is not None:
+                expression = self._replay_uop_from_trace_graph(
+                    capture,
+                    op,
+                    ops_by_raw_label,
+                    hidden_outputs_by_label=hidden_outputs_by_label,
+                    expressions=expressions,
+                    initializers=initializers,
+                )
+                expressions[label] = expression.uop
+                replayed = expression.realize()
         except (KeyError, ValueError) as error:
             return ReplayVerdict.fail(label, "replay_mismatch", str(error), index)
-        raw_output = replayed
-        replayed = fused.get(label, replayed)
         if capture.edit is not None:  # the payload is the edit applied to the replayed op
             raw_output, replayed = replayed, self._realized_copy(capture.edit(replayed))
         if not _payloads_close(replayed, saved_output):

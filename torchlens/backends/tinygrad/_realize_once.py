@@ -30,7 +30,7 @@ from typing import Any, cast
 from .._protocols.tinygrad import TinygradProtocol
 from ._captures import TinygradCaptureSession, after_realize, extra_realize_targets
 from ._execution_guard import _reject_mid_capture_execution
-from ._fused_replay import _pin_draws, _resolved_draws
+from ._fused_replay import _eager_observations, _pin_draws, _resolved_draws
 from ._retention import defer_realize, may_defer
 from ._rules import (
     CONSTANT_UNREALIZABLE_CODE,
@@ -97,7 +97,8 @@ class RealizedCapture:
     owned: frozenset[int]
     input_leaves: tuple[tuple[str, Any, Any], ...]
     output_uops: tuple[Any, ...]
-    initializers: Mapping[Any, Any] = field(default_factory=dict)
+    _initializers: Mapping[Any, Any] = field(default_factory=dict)
+    _eager_observers: bool = False
 
 
 def live_tensor_uops() -> tuple[Any, ...]:
@@ -256,7 +257,7 @@ def realize_recorded_values(
 
     realized, owned = _realization_targets(plan, source_uops)
     try:
-        if outputs and (plan.edit_sites or any(_uop_name(u) == "REDUCE" for u in plan.recorded)):
+        if outputs and plan.edit_sites and not extra:
             # Schedule the forward before its observation targets. A mean
             # shared with those targets can otherwise split the following reduction.
             # callify constructs a call without executing it.
@@ -374,10 +375,21 @@ def realize_capture(
         targets, owned = _realization_targets(plan, source_uops)
         if defer_realize(session, targets, owned, (*extra, *outputs)):
             return RealizedCapture(plan, targets, owned, input_leaves, output_uops)
-    draws = _pin_draws(plan)
-    realized, owned = realize_recorded_values(plan, source_uops, outputs, extra)
+    eager_observers = (
+        not extra
+        and not plan.edit_sites
+        and any(_uop_name(uop) == "REDUCE" for uop in plan.recorded)
+    )
+    draws = _pin_draws(plan) if eager_observers else {}
+    if eager_observers:
+        realized = _eager_observations((*source_uops, *plan.recorded), outputs, draws)
+        owned: frozenset[int] = frozenset()
+    else:
+        realized, owned = realize_recorded_values(plan, source_uops, outputs, extra)
     after_realize(session)
-    return RealizedCapture(plan, realized, owned, input_leaves, output_uops, _resolved_draws(draws))
+    return RealizedCapture(
+        plan, realized, owned, input_leaves, output_uops, _resolved_draws(draws), eager_observers
+    )
 
 
 def recorded_values(capture: RealizedCapture) -> Iterator[tuple[Any, Any, Any, bool]]:

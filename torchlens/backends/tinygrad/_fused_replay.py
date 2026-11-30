@@ -6,6 +6,7 @@ from collections.abc import Mapping, Sequence
 from typing import Any
 
 from ..._utils._record_group_table import record_member
+from .._protocols.tinygrad import TinygradProtocol, _ScheduledValues
 from .._validation_shared import replay_payload
 from ._raw_labels import _final_to_raw_labels
 from ._rules import RNG_UOP_NAMES
@@ -40,39 +41,41 @@ def _resolved_draws(draws: Mapping[Any, Mapping[Any, Any]]) -> dict[Any, Any]:
     return result
 
 
-def _replay_reductions(
-    backend: Any,
-    captures: Sequence[Any],
-    ops: dict[str, Any],
-    hidden: Mapping[str, Any],
-    initializers: Mapping[Any, Any],
-) -> dict[str, Any]:
-    """Evaluate the full recorded DAG jointly so reductions can fuse as in capture."""
-    from tinygrad import Tensor
+def _eager_observations(
+    nodes: Sequence[Any], outputs: Sequence[Any], draws: Mapping[Any, Mapping[Any, Any]]
+) -> dict[int, Any]:
+    """Run the eager output kernels, then independent observers in the same native program.
 
-    expressions: dict[str, Any] = {}
-    values = {}
-    outputs = {}
-    for capture in captures:
-        op = ops[capture.label_raw]
-        value = backend._replay_uop_from_trace_graph(
-            capture,
-            op,
-            ops,
-            hidden_outputs_by_label=hidden,
-            expressions=expressions,
-            initializers=initializers,
-        )
-        expressions[capture.label_raw] = value.uop
-        values[capture.label_raw] = Tensor(value.uop.contiguous())
-        if op.graph.is_output_parent:
-            outputs[capture.label_raw] = value
-    if outputs:
-        first, *rest = outputs.values()
-        first.callify(*rest)
-        values.update(outputs)
-    Tensor.realize(*values.values())
-    return values
+    Planning the return first assigns buffers to the existing random draws without
+    executing them. Observers read those buffers after the forward, so asking for a
+    weight or a product cannot split a fused multiply-add in the returned value.
+    Each observer is planned alone, just as an eager read of that UOp would be.
+    """
+    from tinygrad import Tensor
+    from tinygrad.callify import transform_to_call
+    from tinygrad.tensor import create_linear_with_vars
+    from tinygrad.uop.ops import UOp
+
+    realized = {id(tensor.uop): tensor for tensor in outputs}
+    linear, variables = Tensor.linear_with_vars(*outputs)
+    kernels = list(linear.src)
+    samples = {node: tensor.uop for group in draws.values() for node, tensor in group.items()}
+    for node in nodes:
+        if id(node) in realized:
+            continue
+        value = node.substitute(samples) if samples else node
+        if samples and any(item.op.name in RNG_UOP_NAMES for item in value.toposort()):
+            raise ValueError("tinygrad did not bind a random draw in the output schedule")
+        call, buffers = transform_to_call(UOp.sink(value))
+        observer, bindings = create_linear_with_vars(call)
+        kernels.extend(observer.src)
+        variables.update(bindings)
+        realized[id(node)] = Tensor(value.substitute(buffers))
+    targets = _ScheduledValues(
+        list(realized.values()), linear.replace(src=tuple(kernels)), variables
+    )
+    TinygradProtocol().realize_once(targets)
+    return realized
 
 
 def _source_matches_payload(source_uop: Any, value: Any) -> bool:
