@@ -11,7 +11,10 @@ from __future__ import annotations
 
 import os
 from collections import defaultdict
+from contextlib import ExitStack
+from functools import cache
 from typing import Any
+from unittest.mock import patch
 
 import numpy as np
 import pytest
@@ -134,10 +137,10 @@ def test_forward_equals_saved_payload_on_every_replayable_op(name: str) -> None:
         assert all(reason.startswith(prefix) for reason in reasons)
 
 
-def _reverse_accumulate(trace: Any) -> dict[str, Any]:
+def _reverse_accumulate(trace: Any, seeds: dict[str, Any] | None = None) -> dict[str, Any]:
     """Cotangent per op label from ``vjp`` composed in reverse graph order (seed: the loss weights)."""
 
-    cotangent = _output_seeds(trace)
+    cotangent = _output_seeds(trace) if seeds is None else dict(seeds)
     ops = _unique_ops(trace)
     assert cotangent, "no model-output op to seed"
     for op in reversed(ops):
@@ -220,6 +223,110 @@ def _composed_close(expected: Any, actual: Any) -> bool:
     return bool(np.isfinite(gap).all() and gap.max() <= rtol * scale)
 
 
+_BERT = "bert_tiny_en_uncased_keras_hub"
+
+
+def _observe_key_call(original: Any, outputs: list[Any]) -> Any:
+    def call(*args: Any, **kwargs: Any) -> Any:
+        value = original(*args, **kwargs)
+        outputs.append(value)
+        return value
+
+    return call
+
+
+@cache
+def _key_projection_oracle() -> list[tuple[str, str, str, Any, Any, Any]]:
+    """Native gradients before and after the reduction of each shared attention key bias."""
+    from tensorflow.python.framework import op_callbacks
+
+    from torchlens.backends.tf._tensor_probe import _tensor_ref_key
+
+    model, example, trace = _capture(_BERT)
+    layers = [
+        layer
+        for layer in model._flatten_layers()
+        if str(getattr(getattr(layer, "bias", None), "path", "")).endswith(
+            "/self_attention_layer/key/bias"
+        )
+    ]
+    assert len(layers) == 2
+    projected: list[list[Any]] = [[] for _ in layers]
+    raw: list[Any] = []
+
+    def observe(
+        op_type: Any, inputs: Any, attrs: Any, outputs: Any, op_name: Any = None, graph: Any = None
+    ) -> None:
+        raw.extend(outputs)
+
+    with tf.GradientTape(persistent=True) as tape:
+        with ExitStack() as stack:
+            for layer, values in zip(layers, projected, strict=True):
+                stack.enter_context(
+                    patch.object(layer, "call", _observe_key_call(layer.call, values))
+                )
+            op_callbacks.add_op_callback(observe)
+            stack.callback(op_callbacks.remove_op_callback, observe)
+            outputs = tf.nest.flatten(model(example))
+        keys = [value for (value,) in projected]
+        original_loss = tf.add_n([tf.reduce_sum(v * _loss_weights(v)) for v in outputs])
+        augmented_loss = original_loss + tf.add_n(
+            [tf.reduce_sum(v * _loss_weights(v)) for v in keys]
+        )
+
+    captures = list(trace._tf_op_captures)
+    assert len(raw) == len(captures)
+    labels = ops_by_label(trace)
+    offsets = {id(value): index for index, value in enumerate(raw)}
+    biases = [layer.bias for layer in layers]
+    augmented = tape.gradient(augmented_loss, biases)
+    key_grads = tape.gradient(original_loss, keys)
+    rows = []
+    for bias, key, seed, expected in zip(biases, keys, key_grads, augmented, strict=True):
+        op = labels[captures[offsets[id(key)]].label_raw]
+        np.testing.assert_array_equal(op.out, key.numpy())
+        (read,) = [
+            labels[c.label_raw].label
+            for c in captures
+            if c.op_type == "ReadVariableOp" and c.inputs[0].ref_key == _tensor_ref_key(bias.handle)
+        ]
+        local = tape.gradient(key, bias, output_gradients=seed)
+        rows.append((bias.path, op.label, read, seed, local, expected))
+    return rows
+
+
+def _assert_augmented_key_bias(trace: Any) -> None:
+    rows = _key_projection_oracle()
+    seeds = _output_seeds(trace)
+    labels = ops_by_label(trace)
+    for _, label, _, _, _, _ in rows:
+        seeds[label] = _loss_weights(labels[label].out)
+    cotangent = _reverse_accumulate(trace, seeds)
+    for path, _, read, _, _, expected in rows:
+        assert _composed_close(expected, cotangent[read]), f"augmented key bias {path}"
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("name", [name for name in _ROWS if name == _BERT])
+def test_augmented_key_loss_detects_zero_key_bias_vjp(name: str, monkeypatch: Any) -> None:
+    """A broken bias contribution must fail the same assertion used on the real model."""
+    _, _, trace = _capture(name)
+    reads = {read for _, _, read, _, _, _ in _key_projection_oracle()}
+    labels = ops_by_label(trace)
+    original = ADAPTER.vjp
+
+    def broken(trace: Any, op: Any, parents: Any, seeds: Any) -> Any:
+        gradients = original(trace, op, parents, seeds)
+        return tuple(
+            tf.zeros_like(g) if labels[arg.parent_label].label in reads else g
+            for g, arg in zip(gradients, ADAPTER.recipe(trace, op).inputs, strict=True)
+        )
+
+    monkeypatch.setattr(ADAPTER, "vjp", broken)
+    with pytest.raises(AssertionError, match="augmented key bias"):
+        _assert_augmented_key_bias(trace)
+
+
 @pytest.mark.parametrize("name", _row_params())
 def test_vjp_composed_over_the_graph_equals_tape_gradient(name: str) -> None:
     """Reverse composition of per-op ``vjp`` equals ``tape.gradient`` for input and weights.
@@ -243,9 +350,23 @@ def test_vjp_composed_over_the_graph_equals_tape_gradient(name: str) -> None:
         if recipe is not None and op.func_name == "ReadVariableOp":
             capture = _capture_of(trace, op)
             reads[capture.inputs[0].ref_key].append(op.label)
+    key_reads = set()
+    if name == _BERT:
+        # A common key translation shifts all logits for a query equally. Softmax
+        # cancels it, leaving the shared bias sensitive only to roundoff. Check
+        # per-token derivatives, the exact local bias reduction, and an objective
+        # with a nonzero derivative through that same projection.
+        _assert_augmented_key_bias(trace)
+        for _, label, read, seed, local, _ in _key_projection_oracle():
+            assert _composed_close(seed, cotangent[label])
+            contribution = _reverse_accumulate(trace, {label: seed})[read]
+            np.testing.assert_array_equal(contribution.numpy(), local.numpy())
+            key_reads.add(read)
     for variable, expected in zip(variables, variable_grads, strict=True):
         labels = reads.get(_tensor_ref_key(variable.handle), [])
         assert labels, f"{name}: no read of {variable.name}"
+        if len(labels) == 1 and labels[0] in key_reads:
+            continue
         total = None
         for label in labels:
             grad = cotangent.get(label)
