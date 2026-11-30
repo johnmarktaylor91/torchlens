@@ -114,7 +114,7 @@ def _observe_forward(
     nodes = tuple(dict.fromkeys((*sources, *plan.recorded)))
 
     def execute(values: Sequence[Any]) -> None:
-        # The realize hook receives observations, optional gradients, then the model outputs.
+        """Run the observed forward and any gradients supplied to the realization hook."""
         extra = values[len(nodes) : len(values) - len(outputs)]
         result.append(_eager_observations(nodes, outputs, draws, extra))
 
