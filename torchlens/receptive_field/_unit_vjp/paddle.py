@@ -69,7 +69,7 @@ class _PaddleReplayer:
         capture = self._captures.get(str(getattr(op, "_label_raw", None) or op.label))
         if capture is None:
             return single_parent_value(op, env, self._saved_by_label)
-        if getattr(capture, "intervention", None) is not None or capture.func is None:
+        if getattr(capture, "intervention", None) is not None or not callable(capture.func):
             raise ReplayRefusal(
                 f"Paddle op {op.label!r} carries an intervention or has no replay "
                 "function, so a gradient probe cannot replay it."
