@@ -171,7 +171,7 @@ _GOD_FILE_CEILINGS: dict[str, int] = {
     # merged tree; next 50-line step above it. Conscious raise, not drift;
     # the duplicate relabel/module-building code this same commit removed
     # already kept the net growth well under the commit's own diff size.
-    "torchlens/backends/jax/backend.py": 4400,
+    "torchlens/backends/jax/backend.py": 4250,
     # 4600 -> 4650: the L8 C2-recording settle above re-stepped bundle to 4600
     # but the merged file MEASURES 4603 -- the settle's own re-step was three
     # lines short, red on main since the merge. Reconciled to the next 50-line
@@ -384,7 +384,7 @@ _GOD_FILE_CEILINGS: dict[str, int] = {
     # 50-line step above it; conscious raise, not drift.
     # 3250 -> 3150 (2026-11-03 tinygrad realize-once): capture planning and the
     # single realization moved to _realize_once.py (measured 3149 after the train merge).
-    "torchlens/backends/tinygrad/backend.py": 3150,
+    "torchlens/backends/tinygrad/backend.py": 3050,
     # 3250 -> 2600 (2026-11-01 preview-protocol union): the intermediate-tap
     # observers moved to _tap_observers.py and the derived-gradient oracle
     # helpers to _grad_oracle.py (measured 2573); next 50-line step above it.
@@ -442,10 +442,12 @@ _GOD_FILE_CEILINGS: dict[str, int] = {
     # conditional relabel epilogue plus intervention/halt predicate
     # intermediate-grad dual-spelling resolution here as on jax/tinygrad;
     # merged tree measures 2753. Next 50-line step above it.
-    "torchlens/backends/paddle/backend.py": 2800,
+    # 2800 -> 2650 (2026-11-12 paddle parity lane): source frames and source
+    # leaves (buffers, closure constants) moved to their own modules; 2650 measured.
+    "torchlens/backends/paddle/backend.py": 2650,
     "torchlens/_runnable/state.py": 2850,
     "torchlens/_capture/arg_positions.py": 2650,
-    "torchlens/backends/jax/jaxpr.py": 2550,
+    "torchlens/backends/jax/jaxpr.py": 2200,
     "torchlens/_capture_state_helpers.py": 2350,
     # 2500 -> 2550 (2026-08-29 F10 re-reconcile): merge union -- the F03
     # split base measured 2464 and the F10 lovely bundle card (outcome
@@ -468,7 +470,6 @@ _GOD_FILE_CEILINGS: dict[str, int] = {
     # Re-keyed down 2300 -> 2200 (r7 R43-F2 slack rule): the branch-label text
     # helpers moved to _branch_label_text.py; measured 2198.
     "torchlens/_visualization/_render_leaf.py": 2200,
-    "torchlens/debug/_infer_input_shape.py": 2100,
     "torchlens/_postprocess/ast_branches.py": 2250,
     # Re-keyed down 2150 -> 2050 (r7 R43-F2 slack rule): the raw-input scratch
     # folder, input photo and picture-box layout moved to _input_photo.py and

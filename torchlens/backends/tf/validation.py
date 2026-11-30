@@ -12,8 +12,19 @@ import numpy as np
 from ..._validation_status import ValidationReplaySource, ValidationStatus
 from .._constants import CONSTANT_PARENT_PAYLOAD_REASON, CONSTANT_PRODUCER_LEAF_REASON
 from .._invariants import run_metadata_invariants
-from .._validation_shared import float_replay_tolerances, ops_by_label as _ops_by_label
+from .._validation_shared import (
+    float_replay_tolerances,
+    ops_by_label as _ops_by_label,
+    replay_payload,
+)
 from ._raw_op_replay import _import_tensorflow, _replay_raw_op
+from ._replay_exemptions import (
+    _TEMPLATE_PERTURBATION_REASONS,
+    _decision,
+    _record_success,
+    early_decision,
+    tally_early,
+)
 from .op_callback_capture import TFOpCapture
 
 TFOpClass = Literal[
@@ -26,7 +37,7 @@ TFOpClass = Literal[
     "control-region",
 ]
 
-_PURE_REPLAY_ALLOWLIST = frozenset(
+_PURE_REPLAY_ALLOWLIST = frozenset(_TEMPLATE_PERTURBATION_REASONS) | frozenset(
     {
         "AddV2",
         "AvgPool",
@@ -250,9 +261,6 @@ def validate_tf_trace_detailed(trace: Any) -> TFValidationResult:
     if failures:
         return _structural_failure_result(failures, classes, ops_by_label)
 
-    replayed_count = 0
-    pure_unverified_count = 0
-    effect_region_count = 0
     decisions_list: list[Mapping[str, Any]] = []
     unverified_reasons: Counter[str] = Counter()
     exempted_reasons: Counter[str] = Counter()
@@ -266,9 +274,13 @@ def validate_tf_trace_detailed(trace: Any) -> TFValidationResult:
             if op_type == "constant":
                 _record_constant_leaf(op_label, decisions_list, exempted_reasons)
             continue
+        args = (op_class, _PURE_REPLAY_ALLOWLIST, (ops_by_label, captures_by_label))
+        if early := early_decision(trace, op, *args):
+            decisions_list.append(early)
+            tally_early(label, early, failures, exempted_reasons)
+            continue
         if op_class != "value":
             if op_class in {"pure-resource-read", "effect-denied", "control-region"}:
-                effect_region_count += 1
                 effect_region_histogram[op_type] += 1
                 unverified_reasons[_REASON_EFFECT] += 1
                 decisions_list.append(
@@ -277,7 +289,6 @@ def validate_tf_trace_detailed(trace: Any) -> TFValidationResult:
             continue
         capture = captures_by_label.get(label)
         if op_type not in _PURE_REPLAY_ALLOWLIST or capture is None:
-            pure_unverified_count += 1
             pure_unverified_histogram[op_type] += 1
             unverified_reasons[_REASON_NO_FUNCTION] += 1
             decisions_list.append(
@@ -286,9 +297,8 @@ def validate_tf_trace_detailed(trace: Any) -> TFValidationResult:
             continue
         outcome = _replay_and_perturb_op(op=op, capture=capture, ops_by_label=ops_by_label)
         if outcome == _REASON_REPLAYED:
-            replayed_count += 1
             replayed_histogram[op_type] += 1
-            decisions_list.append(_decision(op_label, op_type, "replay", "validated", outcome))
+            _record_success(op_label, op_type, decisions_list, exempted_reasons)
             continue
         failures.append(f"replay_or_perturbation_failed:{label}:{op_type}:{outcome}")
         phase = "perturbation" if outcome == _REASON_PERTURBATION else "replay"
@@ -296,9 +306,9 @@ def validate_tf_trace_detailed(trace: Any) -> TFValidationResult:
 
     return _detailed_result(
         counts=TFValidationCounts(
-            replayed_node_count=replayed_count,
-            pure_unverified_node_count=pure_unverified_count,
-            effect_region_node_count=effect_region_count,
+            replayed_node_count=sum(replayed_histogram.values()),
+            pure_unverified_node_count=sum(pure_unverified_histogram.values()),
+            effect_region_node_count=sum(effect_region_histogram.values()),
             failed_node_count=len(failures),
         ),
         failures=failures,
@@ -393,20 +403,6 @@ def _structural_failure_result(
         decisions=decisions,
         first_failure=_first_failure(decisions),
     )
-
-
-def _decision(
-    op_label: str, func_name: str, phase: str, decision: str, reason: str
-) -> Mapping[str, Any]:
-    """One per-op validation decision in the torch record shape."""
-
-    return {
-        "op_label": op_label,
-        "func_name": func_name,
-        "phase": phase,
-        "decision": decision,
-        "reason": reason,
-    }
 
 
 def _constant_leaf_decisions(op_label: str) -> tuple[Mapping[str, Any], ...]:
@@ -804,6 +800,10 @@ def _replay_and_perturb_op(
         saved = _saved_payload(op)
         if not _payloads_close(replayed, saved):
             return _REASON_REPLAY_MISMATCH
+        if capture.op_type != op.func_name:
+            return _REASON_REPLAY_MISMATCH
+        if capture.op_type in _TEMPLATE_PERTURBATION_REASONS:
+            return _REASON_REPLAYED
         if _parent_perturbations_change_output(
             capture=capture,
             ops_by_label=ops_by_label,
@@ -1028,22 +1028,11 @@ def _to_tf_tensor(tf: Any, value: Any) -> Any:
 
 
 def _saved_payload(op: Any) -> Any:
-    """Return an op's saved output payload or raise on missing data.
+    """Return ``op.out``, else the hidden copy a filtered or shaped trace keeps; raise if neither."""
 
-    Parameters
-    ----------
-    op
-        Materialized TorchLens op.
-
-    Returns
-    -------
-    Any
-        Saved output payload.
-    """
-
-    if not bool(getattr(op, "has_saved_activation", False)):
+    if (output := replay_payload(op)) is None:
         raise ValueError(f"op has no saved activation: {getattr(op, 'label', op)!r}")
-    return op.out
+    return output
 
 
 def _captures_by_label(trace: Any) -> dict[str, TFOpCapture]:

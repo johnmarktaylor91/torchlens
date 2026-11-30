@@ -6,8 +6,10 @@ from collections import defaultdict
 from collections.abc import Mapping
 from typing import TYPE_CHECKING
 
-from torchlens.backends.registry import UnknownBackendError
+from torchlens._data_classes._site_key import ROOT_MODULE_ADDRESS
+from torchlens.backends.registry import UnknownBackendError, get_backend_spec
 
+from ._invariants_native_backward import check_declared_backward_records
 from ._status import has_importer_region_provenance, is_region_replay_annotation
 
 if TYPE_CHECKING:
@@ -232,12 +234,25 @@ def _check_compute_op_module_attribution(trace: Trace) -> None:
     MetadataInvariantError
         If a compute op has no module/module-call attribution, or the
         attribution does not resolve to a module that lists the op.
+
+    Notes
+    -----
+    Torch's top-level ops carry no module claim, and preview backends drop the
+    root call's frame from op fields to match. An unclaimed op passes only when
+    the root call itself lists it and no other module does: the finalizer built
+    those lists from raw stacks it refuses when they lack the root frame, so the
+    op's raw stack was the root frame alone. Every other unclaimed op fails.
     """
 
     name = "module_attribution"
+    root_only: frozenset[str] | None = None
     for layer in _compute_ops(trace):
         claims = _module_claims(layer)
         if not claims:
+            if root_only is None:
+                root_only = _root_call_only_ops(trace)
+            if layer.label in root_only:
+                continue
             raise MetadataInvariantError(
                 name,
                 f"Compute op '{layer.layer_label}' has no module/module-call attribution",
@@ -262,6 +277,40 @@ def _check_compute_op_module_attribution(trace: Trace) -> None:
                 f"Compute op '{layer.layer_label}' attribution {claims} does not resolve "
                 "to a Module that lists it",
             )
+
+
+def _root_call_only_ops(trace: Trace) -> frozenset[str]:
+    """Return the ops only the root call lists (their raw stacks were the root frame alone).
+
+    Parameters
+    ----------
+    trace:
+        Trace whose module logs are read.
+
+    Returns
+    -------
+    frozenset[str]
+        Pass labels of ops a recorded root call lists and no other module lists;
+        empty when the trace records no root module.
+    """
+
+    try:
+        root = trace.modules[ROOT_MODULE_ADDRESS]
+    except (KeyError, IndexError):
+        return frozenset()
+    calls = [root.calls.get(index) for index in root.calls]
+    root_ops = {label for call in calls if call is not None for label in call.ops}
+    nested = {
+        label
+        for module in trace.modules
+        if module.address != ROOT_MODULE_ADDRESS
+        for label in module.layer_labels
+    }
+    return frozenset(
+        op.label
+        for op in trace._layer_list
+        if op.label in root_ops and op.layer_label not in nested
+    )
 
 
 def _compute_ops(trace: Trace) -> list[Op]:
@@ -391,8 +440,34 @@ def _check_backend_identity_invariants(trace: Trace) -> None:
         )
 
 
+def _declares_backward_capture(trace: Trace) -> bool:
+    """Return whether the trace's registered backend declares backward capture.
+
+    A trace with no backend name, or one naming an unregistered backend, does not
+    declare it, so the inert arms still run on it (fail closed).
+    """
+
+    try:
+        backend = trace._provenance_backend
+    except AttributeError:
+        # A stand-in with no backend field declares nothing, so the inert arms run.
+        return False
+    if not isinstance(backend, str) or backend == "":
+        return False
+    try:
+        spec = get_backend_spec(backend)
+    except UnknownBackendError:
+        return False
+    return bool(spec.capabilities.backward_capture)
+
+
 def _check_non_torch_backward_inert(trace: Trace) -> None:
-    """Check that non-torch traces do not fake true backward graph metadata.
+    """Check that non-torch backward metadata is inert, or consistent where declared.
+
+    A backend that does not declare ``backward_capture`` must leave every
+    true-backward field empty. A backend that declares it records backward
+    through the neutral builder, and its records must be consistent instead
+    (``check_declared_backward_records``).
 
     Parameters
     ----------
@@ -402,10 +477,14 @@ def _check_non_torch_backward_inert(trace: Trace) -> None:
     Raises
     ------
     MetadataInvariantError
-        If true-backward metadata is populated on a non-torch trace.
+        If true-backward metadata is populated on a non-declaring backend's
+        trace, or a declaring backend's backward records are inconsistent.
     """
 
     name = "non_torch_backward_inert"
+    if _declares_backward_capture(trace):
+        check_declared_backward_records(trace, name)
+        return
     if trace._autograd_has_backward_pass:
         raise MetadataInvariantError(name, "non-torch traces must not set has_backward_pass")
     if trace._grad_fn_logs:

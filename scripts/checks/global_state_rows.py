@@ -105,7 +105,7 @@ _SCOPED_CAPTURE_STATE = frozenset(
         ("torchlens/_trace_core/op_store.py", "_CLONE_SCOPE_DEPTH"),
         ("torchlens/backends/mlx/wrappers.py", "_ACTIVE_TAP_OBSERVER"),
         ("torchlens/backends/paddle/wrappers.py", "_ACTIVE_TAP_OBSERVER"),
-        ("torchlens/backends/tinygrad/backend.py", "_ACTIVE_TINYGRAD_MODULE_STACK"),
+        ("torchlens/backends/tinygrad/_module_tree.py", "_ACTIVE_TINYGRAD_MODULE_STACK"),
         ("torchlens/backends/torch/completeness_witness.py", "_ACTIVE_WITNESS_STATE"),
         # Plane-W funcol completion session: published by the capture-scoped
         # distributed_recording_session context (armed captures only) and
@@ -196,6 +196,9 @@ _INSTALL_STATE_AND_CACHES = frozenset(
         # 3.0 runnable binder: the bind-time helpers (digest, device, state universe) are
         # installed once by torchlens._io.bundle at import (install_runnable_binders).
         ("torchlens/_io/_format3_runnable_bind.py", "_BINDERS"),
+        # Cone-replay gradient probes: installed once when the receptive_field package
+        # imports torchlens.receptive_field._gradient_provider; never rebound afterwards.
+        ("torchlens/receptive_field/_gradient_replay_hook.py", "_REPLAY_PROBES"),
         ("torchlens/_io/prerelease.py", "_ACTIVE"),
         ("torchlens/_io/prerelease.py", "_ANNOTATIONS_KEY_REGISTRY"),
         ("torchlens/_io/prerelease.py", "_REGISTRY"),
@@ -614,6 +617,13 @@ _WEAK_SUBJECT_TABLES = frozenset(
         # Call-site grouping side table per live Trace (WeakKeyDictionary keyed
         # by the Trace), so re-validation of a fresh capture can re-check it.
         ("torchlens/_postprocess/_call_site_contract.py", "_CALL_SITE_CLASSES"),
+        # TF variable-read ledger per live Trace (WeakKeyDictionary keyed by the
+        # Trace): pre-forward snapshots and handle writes for validation; dies with it.
+        ("torchlens/backends/tf/_variable_reads.py", "_LEDGERS"),
+        ("torchlens/intervention/_grad_site_neutral.py", "_ARMED"),
+        # Replay recipe section read with a loaded Trace (WeakKeyDictionary keyed
+        # by the Trace), bound on its first validation-status read; dies with it.
+        ("torchlens/_io/_replay_recipe_codec.py", "_LOADED_SECTIONS"),
         ("torchlens/_state.py", "_log_registry"),
         # L9 runtime journals are keyed by the owning Trace and contain only
         # timing/token/finalization bookkeeping. They must disappear with
@@ -622,6 +632,10 @@ _WEAK_SUBJECT_TABLES = frozenset(
         # Backward-ready rerun results -> the rerun capture whose tensor grad
         # hooks route to them; weak on the result, dies with it.
         ("torchlens/intervention/_rerun.py", "_RERUN_GRAPH_SOURCES"),
+        # Neutral tl.grad edit sites armed per non-torch trace: keyed by the
+        # trace's id with a weak reference whose death callback evicts the
+        # entry, so it dies with the trace.
+        ("torchlens/intervention/_grad_site_neutral.py", "_ARMED"),
         ("torchlens/backends/torch/backward.py", "_CHECKPOINT_TOKEN_STATE"),
         ("torchlens/backends/torch/_fire_timing.py", "_FIRE_TIMING_STAMPS"),
         # F27 FLIP-2 open-marker LIFO + session-time Kineto join results:
@@ -822,6 +836,10 @@ _PROCESS_CACHES = frozenset(
         # by the 16 view classes, and the per-type record-kind memo (Op, Layer or
         # neither) that record_member() consults on every duck-typed read.
         ("torchlens/_utils/_record_group_table.py", "OP_GROUP_VIEWS"),
+        # BackwardPass provider table: filled at import by the torch backward
+        # dispatch and the backward attribution module (name -> function); never
+        # cleared, holds no capture state.
+        ("torchlens/_data_classes/_backward_providers.py", "_PROVIDERS"),
         ("torchlens/_utils/_record_group_table.py", "_RECORD_KIND_BY_TYPE"),
         ("torchlens/_utils/_call_site.py", "_CODE_TOKENS"),
         ("torchlens/_utils/_call_site.py", "_INSTRUCTION_MAPS"),
@@ -997,6 +1015,9 @@ _WEAKLY_HELD = frozenset(
     {
         ("torchlens/_utils/_optimizer_hooks.py", "_BINDINGS"),
         ("torchlens/_postprocess/_call_site_contract.py", "_CALL_SITE_CLASSES"),
+        ("torchlens/backends/tf/_variable_reads.py", "_LEDGERS"),
+        ("torchlens/intervention/_grad_site_neutral.py", "_ARMED"),
+        ("torchlens/_io/_replay_recipe_codec.py", "_LOADED_SECTIONS"),
         ("torchlens/_utils/_call_site.py", "_CODE_TOKENS"),
         ("torchlens/_utils/_call_site.py", "_INSTRUCTION_MAPS"),
         ("torchlens/_capture_state_helpers.py", "_VALIDATION_DEEPCOPY_WARNING_TYPES"),
@@ -1028,6 +1049,7 @@ _WEAKLY_HELD = frozenset(
         ("torchlens/backends/torch/_held_refs.py", "_RELEASED_MODELS"),
         ("torchlens/backends/torch/backward.py", "_BACKWARD_TRACE_SLOTS"),
         ("torchlens/intervention/_rerun.py", "_RERUN_GRAPH_SOURCES"),
+        ("torchlens/intervention/_grad_site_neutral.py", "_ARMED"),
         ("torchlens/backends/torch/backward.py", "_CHECKPOINT_TOKEN_STATE"),
         ("torchlens/backends/torch/_fire_timing.py", "_FIRE_TIMING_STAMPS"),
         # Executed-backward dispatch census: per-trace recorded ops by pass,
@@ -1265,6 +1287,8 @@ _STATIC_EXPORT_LISTS = frozenset(
         ("torchlens/backends/paddle/backend.py", "__all__"),
         ("torchlens/backends/paddle/capabilities.py", "__all__"),
         ("torchlens/backends/paddle/interventions.py", "__all__"),
+        ("torchlens/backends/paddle/source_frames.py", "__all__"),
+        ("torchlens/backends/paddle/source_leaves.py", "__all__"),
         ("torchlens/backends/paddle/tensor_store.py", "__all__"),
         ("torchlens/backends/paddle/validation.py", "__all__"),
         ("torchlens/backends/paddle/wrappers.py", "__all__"),

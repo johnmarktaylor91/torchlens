@@ -7,6 +7,7 @@ import importlib.util
 import sys
 import warnings
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 from ..._utils._torch_compat import TorchCapabilityWarning
@@ -162,3 +163,104 @@ __all__ = [
     "get_tf_capability_snapshot",
     "mark_tf_capability_missing",
 ]
+
+
+#: TensorFlow's generated op-wrapper modules. Every Python-issued eager op runs
+#: through one of these functions, so wrapping them presents nearly every op to
+#: the intervention layer (op callbacks themselves are read-only).
+_GEN_OP_MODULE_NAMES = (
+    "tensorflow.python.ops.gen_math_ops",
+    "tensorflow.python.ops.gen_nn_ops",
+    "tensorflow.python.ops.gen_array_ops",
+    "tensorflow.python.ops.gen_image_ops",
+    "tensorflow.python.ops.gen_linalg_ops",
+    "tensorflow.python.ops.gen_special_math_ops",
+)
+
+#: Internal TensorFlow op modules that re-export generated wrappers by name.
+_OP_NAMESPACE_MODULE_NAMES = (
+    "tensorflow.python.ops.math_ops",
+    "tensorflow.python.ops.array_ops",
+    "tensorflow.python.ops.nn_ops",
+    "tensorflow.python.ops.nn_impl",
+)
+
+
+def _import_present(names: tuple[str, ...]) -> tuple[Any, ...]:
+    """Import each named private TensorFlow module that exists (feature detection)."""
+
+    modules = []
+    for name in names:
+        try:
+            modules.append(importlib.import_module(name))
+        except ImportError:
+            continue
+    return tuple(modules)
+
+
+def get_tf_gen_op_modules() -> tuple[Any, ...]:
+    """Return the generated op-wrapper modules this TensorFlow provides.
+
+    Returns
+    -------
+    tuple[Any, ...]
+        Imported ``gen_*_ops`` modules; empty when TensorFlow lays them out
+        differently. Nothing degrades silently then: the curated public entry
+        points still apply, and the fail-closed reachability audit refuses a
+        site whose ops no wrapper presented.
+    """
+
+    return _import_present(_GEN_OP_MODULE_NAMES)
+
+
+def get_tf_op_namespace_modules() -> tuple[Any, ...]:
+    """Return internal op modules that hold direct references to generated wrappers.
+
+    Returns
+    -------
+    tuple[Any, ...]
+        Imported internal op modules that exist in this TensorFlow.
+    """
+
+    return _import_present(_OP_NAMESPACE_MODULE_NAMES)
+
+
+def _private_bindings() -> tuple[SimpleNamespace | None, str | None]:
+    """Return the private bindings backward capture needs, or the first missing one.
+
+    Feature detection only, never version parsing: the tape's gradient entry
+    (``backprop._gradient_function``), its registration
+    (``pywrap_tfe.TFE_Py_RegisterGradientFunction``), Python-recorded backward
+    functions (``record.record_operation``) and eager op callbacks.
+    """
+
+    try:
+        from tensorflow.python import pywrap_tfe
+        from tensorflow.python.eager import backprop, record
+        from tensorflow.python.framework import op_callbacks
+    except ImportError as exc:
+        return None, f"tensorflow.python private modules ({exc})"
+    wanted = (
+        (backprop, "_gradient_function", "backprop._gradient_function"),
+        (pywrap_tfe, "TFE_Py_RegisterGradientFunction", "pywrap_tfe.TFE_Py_RegisterGradientFunction"),
+        (record, "record_operation", "record.record_operation"),
+        (op_callbacks, "add_op_callback", "op_callbacks.add_op_callback"),
+        (op_callbacks, "remove_op_callback", "op_callbacks.remove_op_callback"),
+    )  # fmt: skip
+    for module, attribute, name in wanted:
+        if not hasattr(module, attribute):
+            return None, name
+    bindings = SimpleNamespace(
+        backprop=backprop, pywrap_tfe=pywrap_tfe, record=record, op_callbacks=op_callbacks
+    )
+    return bindings, None
+
+
+def _gen_stateful_ops() -> Any | None:
+    """TensorFlow's generated stateful random op module, if present."""
+
+    try:
+        from tensorflow.python.ops import gen_stateful_random_ops
+    except ImportError:
+        return None
+    return gen_stateful_random_ops

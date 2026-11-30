@@ -1,4 +1,4 @@
-"""Paddle function-call interception for technical-preview capture."""
+"""Paddle function-call interception for Paddle capture."""
 
 from __future__ import annotations
 
@@ -18,6 +18,7 @@ from .._protocols.paddle import (
     PADDLE_REFUSAL_SCALAR_ESCAPE,
     PADDLE_REFUSAL_STOCHASTIC,
 )
+from ._op_call import PaddleOpCall
 from .conv_layers import (
     PADDLE_CONV_LAYER_OPS,
     conv_layer_call,
@@ -91,7 +92,10 @@ _FUNCTIONAL_CORE_OPS = {
     "avg_pool3d",
     "batch_norm",
     "conv1d",
+    "conv1d_transpose",
     "conv2d",
+    "conv2d_transpose",
+    "conv3d_transpose",
     "dropout",
     "gelu",
     "hardsigmoid",
@@ -251,6 +255,7 @@ class _PaddleWrapperRegistry:
         self._wrapper_by_original: dict[int, tuple[object, object]] = {}
         self._wrapped = False
         self._inventory = PaddleInventory((), ())
+        self.backend: object | None = None
 
     def wrap(self, backend: object) -> None:
         """Install wrappers bound to ``backend``.
@@ -288,6 +293,7 @@ class _PaddleWrapperRegistry:
             raise
         self._inventory = PaddleInventory(tuple(sorted(wrapped)), tuple(sorted(denied)))
         self._wrapped = True
+        self.backend = backend
 
     def unwrap(self) -> None:
         """Restore all original Paddle callables.
@@ -314,6 +320,7 @@ class _PaddleWrapperRegistry:
         self._wrapper_by_original.clear()
         self._wrapped = False
         self._inventory = PaddleInventory((), ())
+        self.backend = None
 
     def _wrap_layer_module_aliases(self, paddle: object) -> None:
         """Point Paddle's own Layer modules' import-time aliases at the wrappers.
@@ -459,9 +466,9 @@ class _PaddleWrapperRegistry:
                 output = original(*args, **kwargs)
             finally:
                 trace._paddle_capture_depth = depth
-            module_stack = tuple(trace._paddle_module_stack)
             emit = cast(Any, backend).emit_paddle_operation
-            return emit(trace, op_name, original, args, kwargs, output, module_stack=module_stack)
+            call = PaddleOpCall(original, args, kwargs, output)
+            return emit(trace, op_name, call, module_stack=tuple(trace._paddle_module_stack))
 
         setattr(owner, name, wrapper)
         self._wrapper_by_original.setdefault(id(original), (original, wrapper))
@@ -510,15 +517,8 @@ def _conv_layer_wrapper(original: Any, op_name: str, backend: object) -> Any:
         call_args, call_kwargs = conv_layer_call(layer, op_name, x)
         module_stack = tuple(trace._paddle_module_stack)
         emit = cast(Any, backend).emit_paddle_operation
-        return emit(
-            trace,
-            op_name,
-            paddle_conv_layer_replay,
-            call_args,
-            call_kwargs,
-            output,
-            module_stack=module_stack,
-        )
+        call = PaddleOpCall(paddle_conv_layer_replay, call_args, call_kwargs, output)
+        return emit(trace, op_name, call, module_stack=module_stack)
 
     return forward
 
@@ -563,6 +563,18 @@ def unwrap_paddle() -> None:
     """Restore original Paddle callables."""
 
     _REGISTRY.unwrap()
+
+
+def bound_paddle_backend() -> object | None:
+    """Return the backend the installed wrappers report to.
+
+    Returns
+    -------
+    object | None
+        Active Paddle backend, or ``None`` when the wrappers are not installed.
+    """
+
+    return _REGISTRY.backend
 
 
 def is_paddle_wrapped() -> bool:
@@ -735,14 +747,14 @@ def _raise_denied(op_name: str) -> None:
     base_name = op_name.rsplit(".", 1)[-1]
     if base_name in _SCALAR_ESCAPE_NAMES:
         raise BackendUnsupportedError(
-            "tensor-derived Python scalar/control escape is unsupported in the paddle preview; "
+            "tensor-derived Python scalar/control escape is unsupported in the paddle backend; "
             "keep it as a paddle.Tensor or pass it as an explicit input",
             code=PADDLE_REFUSAL_SCALAR_ESCAPE,
         )
     if base_name in _RNG_NAMES or "rand" in base_name or base_name in {"normal", "uniform"}:
         raise BackendUnsupportedError(
-            "Paddle stochastic operations are unsupported in the preview; pass stochastic values "
-            "as explicit inputs.",
+            "Paddle stochastic operations are unsupported in the Paddle backend; pass "
+            "stochastic values as explicit inputs.",
             code=PADDLE_REFUSAL_STOCHASTIC,
         )
     raise BackendUnsupportedError(

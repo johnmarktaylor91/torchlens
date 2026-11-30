@@ -172,6 +172,21 @@ def test_tinygrad_codec_fixture_loads_lazy_refs_as_tensors(tmp_path: Path) -> No
     np.testing.assert_allclose(materialized.numpy(), expected)
 
 
+def test_tinygrad_payload_codec_round_trips_a_scalar_as_0d() -> None:
+    """A 0-d tinygrad payload stays 0-d through encode and decode (``output_device``)."""
+
+    codec = get_payload_codec("tinygrad")
+    value = Tensor(2.0).realize()
+    encoded = codec.to_numpy(value)
+    rebuilt = codec.from_numpy(
+        encoded.array, codec.manifest_fields(value, encoded), map_location="cpu"
+    )
+
+    assert encoded.array.shape == ()
+    assert tuple(rebuilt.shape) == ()
+    assert float(rebuilt.numpy()) == 2.0
+
+
 def test_tinygrad_payload_codec_rejects_unresolved_load_dtype() -> None:
     """tinygrad load should fail closed for unresolvable dtype strings."""
 
@@ -392,7 +407,7 @@ def test_tinygrad_spec_registered() -> None:
     assert spec.capabilities.backward_capture is False
     assert spec.capabilities.has_validation_replay is True
     assert spec.capabilities.fastlog is False
-    assert spec.capabilities.can_intervene is False
+    assert spec.capabilities.can_intervene is True
     assert spec.capabilities.payload_materialization is True
     assert spec.capabilities.module_identity_modes == ("function_root", "object_module")
     assert spec.serialization_policy.payload_policy == "array_payloads"
@@ -400,7 +415,7 @@ def test_tinygrad_spec_registered() -> None:
     assert capabilities.supports_backward_capture is False
     assert capabilities.supports_validation_replay is True
     assert capabilities.supports_fastlog is False
-    assert capabilities.supports_intervention is False
+    assert capabilities.supports_intervention is True
     assert capabilities.supports_payload_materialization is True
     assert capabilities.module_identity_modes == ("function_root", "object_module")
     assert capabilities.payload_policy == "array_payloads"
@@ -610,28 +625,37 @@ def test_tinygrad_rejects_tinyjit_callable() -> None:
 @pytest.mark.parametrize(
     ("kwargs", "pattern"),
     (
-        ({"save": tl.where(lambda op: op.out is not None)}, "concrete activation values"),
         ({"save": ["relu"]}, "full-save only.*save shaping"),
-        ({"lookback": 1}, "full-save only.*save-window"),
-        # Gated options refuse through the central capability gate, whose
-        # canonical message names the owning flag and the refused option.
-        (
-            {"intervene": tl.when(tl.func("relu"), tl.zero_ablate())},
-            "can_intervene=False.*intervene",
-        ),
-        ({"stop_after": tl.func("relu")}, "can_intervene=False.*stop_after"),
+        # stop_after passes the can_intervene gate and refuses in the edit
+        # resolver; save_grads refuses through the central capability gate.
+        ({"stop_after": tl.func("where")}, "stop_after"),
         ({"save_grads": True}, "backward_capture=False.*save_grads"),
     ),
 )
 def test_tinygrad_save_shaping_rejected(kwargs: dict[str, Any], pattern: str) -> None:
-    """Reject save shaping because tinygrad preview is full-save only."""
+    """Reject save shaping because the tinygrad backend is full-save only."""
 
     with pytest.raises(BackendUnsupportedError, match=pattern):
         _trace(**kwargs)
 
 
+@pytest.mark.parametrize(
+    "kwargs",
+    (
+        {"save": tl.where(lambda ctx: ctx.func_name == "where")},
+        {"save": tl.func("where") & tl.preceded_by(tl.func("cmplt")), "lookback": 1},
+    ),
+    ids=("value_dependent", "lookback"),
+)
+def test_tinygrad_post_capture_save_policies_run(kwargs: dict[str, Any]) -> None:
+    """Value-dependent and lookback ``save=`` run on the finished tinygrad capture."""
+
+    trace = _trace(**kwargs)
+    assert {op.func_name for op in trace.saved_ops} == {"where"}
+
+
 def test_tinygrad_static_label_save_filters_public_payloads(tmp_path: Path) -> None:
-    """tinygrad static-label save should filter public payloads after full capture."""
+    """tinygrad static-label save keeps only the selected payloads, decided at capture."""
 
     trace = _trace(save=tl.func("where"))
     saved_ops = list(trace.saved_ops)
@@ -646,7 +670,14 @@ def test_tinygrad_static_label_save_filters_public_payloads(tmp_path: Path) -> N
     assert int(trace.cost.saved_activation_memory) == sum(
         int(op.cost.activation_memory or 0) for op in saved_ops
     )
-    assert trace.validate_forward_pass([_tiny_block(Tensor([1.0, -2.0, 3.0]))]) is True
+    # As on torch: the kept ``where`` ops' parents were not saved, so replay
+    # cannot check them and the trace is unverified, never passed or failed.
+    status = trace.validate_forward_pass([_tiny_block(Tensor([1.0, -2.0, 3.0]))])
+    assert status.state == "unverified"
+    assert status.num_failed_ops == 0
+    assert set(status.unverified_reason_counts) == {"parent_payload_missing"}
+    dropped = [c for c in trace.tinygrad_uop_captures if c.retention == "dropped"]
+    assert status.exempted_reason_counts["not_saved_by_user"] == len(dropped)
 
     path = tmp_path / "tinygrad_selective_save.tlspec"
     trace.save(path, level="portable")

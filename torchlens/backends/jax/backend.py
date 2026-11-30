@@ -1,4 +1,4 @@
-"""Jaxpr-first JAX backend preview."""
+"""Jaxpr-first JAX backend."""
 
 from __future__ import annotations
 
@@ -12,7 +12,6 @@ from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from typing import Any, Final, NamedTuple, cast
 
-from ..._capture._nonfinite_prefix import strip_raw_label_suffix
 from ..._capture.outcome import stamp_backend_finalized
 from ..._data_classes._compaction import compact_op_metadata
 from ..._data_classes.derived_grad import (
@@ -20,6 +19,7 @@ from ..._data_classes.derived_grad import (
     DerivedGradRecord,
     IntermediateDerivedGradAccessor,
     IntermediateDerivedGradRecord,
+    set_intermediate_derived_grads,
 )
 from ..._data_classes.layer import Layer
 from ..._data_classes.param import Param, ParamAccessor
@@ -30,7 +30,6 @@ from ..._ir.container import ContainerSpec, DictKey, OutputPathComponent, TupleI
 from ..._ir.events import (
     ArgTemplateRef,
     FunctionCallRef,
-    ModuleFrame,
     OpEvent,
     OutputRef,
     ParentEdge,
@@ -40,10 +39,10 @@ from ..._ir.predicate import RecordContext
 from ..._ir.refs import DeviceRef, DtypeRef, ReservedLabel, TensorRef
 from ..._ir.semantics import BackendSemantics, CapturePolicy
 from ..._ir.workspaces import _init_module_hierarchy_data
-from ..._output_slot import returned
 from ..._postprocess._grouping_stamp import build_grouping_policy_stamp
 from ..._postprocess._materialize import materialize_from_events
 from ..._postprocess._selective_save import (
+    _is_static_label_selector,
     apply_static_label_save_policy,
     pop_static_label_save_predicate,
 )
@@ -82,6 +81,7 @@ from ...recording._types import CaptureSpec
 from .._entry_refusals import refuse_if_bad_jax_control_flow, refuse_if_bad_max_intermediate_grads
 from .._facet_recipes import attach_facet_recipes, pop_facet_recipes
 from .._finalize import _attach_param_usage
+from .._finalize_labels import apply_final_label, torch_rule_final_labels
 from .._finalize_totals import _stamp_param_totals
 from .._invariants import run_metadata_invariants
 from .._options import (
@@ -93,15 +93,30 @@ from .._options import (
     reject_unsupported_trace_options,
     resolve_optional_capture_field as _resolve_optional_capture_field,
 )
+from .._root_frames import refuse_rootless_stack, strip_op_root_frames
 from .._validation_shared import float_replay_tolerances
+from . import _module_return_probe as return_probe
+from ._capture_scopes import forward_scopes, retain_backward_state
 from ._closure_consts import _readable_closure_consts
+from ._converted_grads import DerivedGradCapture, attach_jax_derived_grads
+from ._edits import append_session_event, open_equation_session, pop_edit_kwargs, replay_with_edits
+from ._halt import JaxStop
+from ._host_state import _reject_closed_over_host_state
+from ._input_kwargs import bind_input_kwargs
+from ._module_frames import jax_event_module_frames
 from ._perturbation_probes import _perturb_candidates
+from ._pytree_param_barcodes import stamp_pytree_param_barcodes
 from ._raw_relabel import (
     _is_jax_recurrence_source,
     _jax_equivalent_labels_by_key,
     _relabel_jax_lineage_fields,
 )
+from ._retention import is_released
 from ._site_dialect import jax_site_keys
+from ._sparse_capture import (
+    restore_capture_inputs,
+    sparse_save_passes,
+)
 from ._trace_graph_helpers import (
     _control_parent_labels,
     _data_parent_arg_positions,
@@ -117,6 +132,7 @@ from ._trace_graph_helpers import (
     _saved_parent_input,
     _saved_region_boundary_outputs,
     _values_close,
+    jax_tensor_ref,
 )
 from ._validation_log import (
     _JaxValidationLog,
@@ -153,7 +169,7 @@ from .modules import (
 
 @dataclass(frozen=True)
 class GradOptions:
-    """JAX derived-gradient preview options.
+    """JAX derived-gradient options.
 
     Parameters
     ----------
@@ -373,6 +389,28 @@ def _jax_ops_by_label(trace: Trace) -> dict[str, Any]:
     return ops_by_label
 
 
+def _interpret_forward(
+    session: Any,
+    stop: Any,
+    backward_ready: Any,
+    jaxpr: Any,
+    flat_args: Any,
+    **control_flow_options: Any,
+) -> Any:
+    """Run the same equation hooks for capture, early stop and sparse release."""
+    with forward_scopes(session, backward_ready=cast(bool, backward_ready)) as scope:
+        interpreter = stop.interpreter_kwargs(session, scope.hooks)
+        interpreter["equation_hook"] = scope.equation_hook(interpreter["equation_hook"])
+        return scope.finish(
+            interpret_closed_jaxpr_with_inlining(
+                jaxpr,
+                flat_args,
+                **control_flow_options,
+                **interpreter,
+            )
+        )
+
+
 def _validate_one_jax_equation(
     jax: Any,
     capture: Any,
@@ -394,8 +432,9 @@ def _validate_one_jax_equation(
         )
         return False
     try:
+        capture = restore_capture_inputs(capture, hidden_outputs_by_label)
         inputs = _inputs_from_trace_graph(capture, op, ops_by_label, hidden_outputs_by_label)
-        replayed = replay_equation(capture, inputs)
+        replayed, raw = replay_with_edits(capture, op, replay_equation(capture, inputs))
         saved_outputs = _saved_op_outputs(
             op,
             len(replayed),
@@ -415,9 +454,10 @@ def _validate_one_jax_equation(
             log, op_label, func_name, _JaxVerdict("replay", "failed", "replay_mismatch")
         )
         return False
-    if not _parent_perturbations_change_output(capture, op, inputs, saved_outputs):
+    reference = saved_outputs if raw is None else raw  # edits: sensitivity of the raw replay
+    if not _parent_perturbations_change_output(capture, op, inputs, reference):
         return _record_insensitive_outcome(
-            log, (op_label, func_name), capture, op, (inputs, saved_outputs)
+            log, (op_label, func_name), capture, op, (inputs, reference)
         )
     _record_jax_decision(
         log, op_label, func_name, _JaxVerdict("replay", "validated", "replay_match")
@@ -430,6 +470,7 @@ class JAXBackend:
 
     name = "jax"
 
+    @sparse_save_passes(is_static=_is_static_label_selector)
     def capture_trace(
         self,
         model: Callable[..., Any],
@@ -480,7 +521,7 @@ class JAXBackend:
         input_args
             Positional arguments for the callable.
         input_kwargs
-            Keyword arguments. Unsupported in this preview.
+            Keyword arguments: array values trace as pytree leaves, others bind statically.
         save
             ``"all"``, omitted, or a static ``tl.trace(save=)`` selector of ops to keep.
         keep_orphans
@@ -488,15 +529,15 @@ class JAXBackend:
         output_device
             Must be ``"same"``.
         activation_transform
-            Unsupported for JAX in this preview.
+            Unsupported for JAX.
         save_raw_activations
             Must be true.
         detach_saved_activations
             Must be false.
         save_grads
-            Unsupported for JAX in this preview.
+            Unsupported for JAX.
         random_seed
-            Unsupported for JAX in this preview; stochasticity must be explicit
+            Unsupported for JAX; stochasticity must be explicit
             through params/input PRNG key leaves.
         num_context_lines
             Stored on the returned trace.
@@ -511,11 +552,11 @@ class JAXBackend:
         verbose
             Stored on the returned trace.
         backward_ready
-            Unsupported for JAX in this preview.
+            Unsupported for JAX.
         name
             Trace label.
         transform
-            Unsupported for JAX in this preview.
+            Unsupported for JAX.
         raw_input
             Original user input.
         save_raw_input
@@ -527,9 +568,9 @@ class JAXBackend:
         save_transformed_output
             Transformed-output save policy.
         layer_visualizers
-            Unsupported for JAX in this preview.
+            Unsupported for JAX.
         save_visualizations
-            Unsupported for JAX in this preview.
+            Unsupported for JAX.
         lookback
             Predicate lookback window. Only the default ``0`` is supported.
         lookback_payload_policy
@@ -567,18 +608,14 @@ class JAXBackend:
 
         save_predicate = pop_static_label_save_predicate({"save": save}, backend_name="JAX")
         facet_recipes = pop_facet_recipes(kwargs)
+        intervene = pop_edit_kwargs(kwargs)
+        stop = JaxStop.pop(kwargs)
         self._reject_extra_kwargs(kwargs)
         _reject_transformed_callable(model)
-        # N5 fix: ``trace()`` no longer passes these as flat kwargs at all --
-        # the grouped ``capture=CaptureOptions(...)`` object is the only
-        # surviving spelling, so an explicit ``capture=`` value must reach
-        # these fields instead of being silently dropped (or, before this
-        # backend accepted ``capture`` as a named parameter, crashing the
-        # whole call with "does not support: capture"). MISSING-typed flat
-        # kwargs merge directly; the handful that default to a concrete
-        # ``None`` (merged below via ``_resolve_optional_capture_field``)
-        # cannot use ``merge_capture_options`` because ``None`` is not
-        # distinguishable from ``MISSING`` for them.
+        # N5: ``trace()`` passes the grouped ``capture=CaptureOptions(...)`` only,
+        # so an explicit ``capture=`` value must reach these fields, never be
+        # dropped. MISSING-typed flat kwargs merge directly; fields defaulting to
+        # a concrete ``None`` merge below via ``_resolve_optional_capture_field``.
         capture_options = merge_capture_options(
             capture=capture,
             keep_orphans=keep_orphans,
@@ -666,14 +703,10 @@ class JAXBackend:
             module_identity_mode,
             module_tree,
         )
-        if use_pytree_module and grad_options is not None:
-            raise BackendUnsupportedError(
-                "JAX pytree_module capture does not yet support grad_options. "
-                "Use a raw fn(params, *inputs) function_root capture for derived gradients."
-            )
+        call_fn, args = bind_input_kwargs(model, args, input_kwargs)
         if not _is_missing(random_seed) and random_seed is not None:
             raise BackendUnsupportedError(
-                "JAX backend preview requires explicit PRNG keys as params/input leaves; "
+                "The JAX backend requires explicit PRNG keys as params/input leaves; "
                 "random_seed and torch-style RNG replay are unsupported."
             )
         static_argnums = _normalize_static_argnums(jax_static_argnums, len(args))
@@ -713,53 +746,51 @@ class JAXBackend:
         trace._provenance_start_time = time.time()
         if use_pytree_module and module_tree is None:
             raise AssertionError("pytree_module mode requires JAX module metadata.")
-        closed_jaxpr, closure_consts, output = _derive_and_run(
-            model, args, static_argnums, module_tree if use_pytree_module else None
+        tree = module_tree if use_pytree_module else None
+        closed_jaxpr, closure_consts, output = _derive_and_run(call_fn, args, static_argnums, tree)
+        session_capture = (args, closure_consts, grad_options, save_code_context)
+        session = open_equation_session(self, trace, intervene, session_capture)
+        result = _interpret_forward(
+            session,
+            stop,
+            backward_ready,
+            return_probe.jaxpr_to_interpret(tree, closed_jaxpr),
+            flatten_dynamic_args(args, static_argnums)[0],
+            jax_control_flow=jax_control_flow,
+            jax_max_control_flow_unroll=jax_max_control_flow_unroll,
         )
-        flat_args, _args_treedef = flatten_dynamic_args(args, static_argnums)
-        result = interpret_closed_jaxpr_with_inlining(
-            closed_jaxpr,
-            flat_args,
-            jax_control_flow=cast(str, jax_control_flow),
-            jax_max_control_flow_unroll=cast(int, jax_max_control_flow_unroll),
-        )
+        result, output = stop.finish(return_probe.split_outputs(result, tree), session, output)
         output_leaf_paths = self._output_leaf_paths(output)
         output_container_spec = self._builtin_output_container_spec(output)
         trace._cost_forward_duration = Duration(time.time() - trace._provenance_start_time)
 
-        trace._output_slot = returned(output)
-        trace.transformed_output = output_transform(output) if callable(output_transform) else None
+        stop.stamp_output(trace, output, output_transform)
         self._emit_arg_sources(trace, args)
         self._emit_const_sources(trace, closure_consts)
         self._emit_equations(trace, result)
         trace.jax_outvar_key_to_capture_index = dict(result.outvar_key_to_capture_index)
         self._mark_output_events(trace, result.outputs, output_leaf_paths, output_container_spec)
-        materialize_from_events(trace, trace.capture_events)
+        return_probe.note_return_labels(trace, tree)
+        events = trace.capture_events
+        materialize_from_events(trace, events)
         delattr(trace, "capture_events")
-        if use_pytree_module:
-            if module_tree is None:
-                raise AssertionError("pytree_module mode requires JAX module metadata.")
-            self._attach_pytree_params(trace, module_tree)
+        if tree is not None:
+            self._attach_pytree_params(trace, tree)
+            stamp_pytree_param_barcodes(trace, tree, result.captures)
         else:
             self._attach_params(trace, args[0] if args else None)
-        self._finish_trace(
-            trace,
-            module_tree if use_pytree_module else None,
-            result.equations,
-        )
+        self._finish_trace(trace, tree, result.captures)
         _stamp_jaxpr_results(trace, closed_jaxpr, result, static_argnums)
+        retain_backward_state(trace, session, events, backward_ready=cast(bool, backward_ready))
         apply_static_label_save_policy(trace, save_predicate, backend_name="JAX")
         if grad_options is not None:
-            self._attach_derived_grads(
+            captured = (model, call_fn, args, static_argnums, closed_jaxpr, tree, output)
+            flow = (cast(str, jax_control_flow), cast(int, jax_max_control_flow_unroll))
+            attach_jax_derived_grads(
+                self,
                 trace=trace,
-                model=model,
-                args=args,
-                static_argnums=static_argnums,
-                closed_jaxpr=closed_jaxpr,
-                captured_output=output,
-                grad_options=cast(GradOptions, grad_options),
-                jax_control_flow=cast(str, jax_control_flow),
-                jax_max_control_flow_unroll=cast(int, jax_max_control_flow_unroll),
+                capture=DerivedGradCapture(*captured, grad_options, flow),
+                derive=derive_closed_jaxpr,
             )
         attach_facet_recipes(trace, facet_recipes, backend_name="JAX")
         freeze_trace_relation_views(trace)
@@ -925,10 +956,7 @@ class JAXBackend:
         if not _jax_captures_consistent(captures, equation_ops, log):
             return False
         ops_by_label = _jax_ops_by_label(trace)
-        hidden_outputs_by_label: dict[str, tuple[Any, ...]] = {
-            label: value if isinstance(value, tuple) else (value,)
-            for label, value in getattr(trace, "_selective_save_hidden_payloads", {}).items()
-        }
+        hidden_outputs_by_label = getattr(trace, "_selective_save_hidden_payloads", {})
         # The len(captures) != len(equation_ops) guard above already returned
         # False, so these pair exactly.
         for capture, op in zip(captures, equation_ops, strict=True):
@@ -978,10 +1006,7 @@ class JAXBackend:
             for label in labels:
                 if isinstance(label, str):
                     ops_by_label[label] = op
-        hidden_outputs_by_label: dict[str, tuple[Any, ...]] = {
-            label: value if isinstance(value, tuple) else (value,)
-            for label, value in getattr(trace, "_selective_save_hidden_payloads", {}).items()
-        }
+        hidden_outputs_by_label = getattr(trace, "_selective_save_hidden_payloads", {})
         region_ops_by_capture_index = {
             capture.index: op for capture, op in zip(captures, region_ops, strict=False)
         }
@@ -1416,16 +1441,10 @@ class JAXBackend:
         reserved = trace.capture_events.reserve_label(layer_type)
         func_call_id = trace.capture_events.func_call_id_counter + 1
         trace.capture_events.func_call_id_counter = func_call_id
-        policy = CapturePolicy(
-            save_payload=True,
-            save_grad=False,
-        )
+        saved = not is_released(output)  # a sparse save= capture released this value
+        policy = CapturePolicy(save_payload=saved, save_grad=False)
         tensor_ref = self._tensor_ref(output, reserved.label_raw)
-        module_addresses = _jax_event_module_stack(module_stack)
-        module_calls = _jax_event_module_call_stack(module_addresses, module_call_stack)
-        module_frames = tuple(
-            _jax_module_frame(address, call_index) for address, call_index in module_calls
-        )
+        module_calls, module_frames = jax_event_module_frames(module_stack, module_call_stack)
         input_ancestors = frozenset(
             edge.parent_label_raw for edge in parents if edge.parent_label_raw.startswith("input.")
         )
@@ -1465,7 +1484,7 @@ class JAXBackend:
             output=OutputRef(
                 tensor=tensor_ref,
                 transformed_tensor=None,
-                has_saved_activation=True,
+                has_saved_activation=saved,
                 output_device="same",
                 activation_transform=None,
                 detach_saved_activations=False,
@@ -1530,40 +1549,14 @@ class JAXBackend:
             fire_results=(),
             intervention_template_ref=None,
             record_context=self._record_context(reserved, output, func_name),
-            capture_spec=CaptureSpec(save_out=True, save_metadata=True),
+            capture_spec=CaptureSpec(save_out=saved, save_metadata=True),
         )
-        trace.capture_events.append(event)
-        return event
+        return cast(OpEvent, append_session_event(self, trace, event))
 
     def _tensor_ref(self, value: object, label_raw: str) -> TensorRef:
-        """Build a tensor reference for a JAX payload.
+        """Build a tensor reference for a JAX payload (no payload for a released value)."""
 
-        Parameters
-        ----------
-        value
-            Captured output value.
-        label_raw
-            Raw TorchLens label.
-
-        Returns
-        -------
-        TensorRef
-            Backend-neutral tensor reference.
-        """
-
-        if not self.is_tensor(value):
-            return TensorRef(label_raw, None, None, None, None, 0, value, None, str(id(value)))
-        return TensorRef(
-            label_raw=label_raw,
-            shape=tuple(cast(Any, value).shape),
-            dtype=str(cast(Any, value).dtype),
-            device=str(cast(Any, value).device),
-            requires_grad=None,
-            memory=_nbytes(value),
-            payload=value,
-            blob_ref=None,
-            backend_handle_id=str(id(value)),
-        )
+        return jax_tensor_ref(value, label_raw, is_tensor=self.is_tensor(value))
 
     def _record_context(
         self, reserved: ReservedLabel, output: object, func_name: str
@@ -1900,8 +1893,6 @@ class JAXBackend:
         mirror_param_derived_grads(trace, records)
         if grad_options.intermediate_grads:
             try:
-                from ..._data_classes.derived_grad import set_intermediate_derived_grads
-
                 set_intermediate_derived_grads(
                     trace,
                     (
@@ -1921,8 +1912,6 @@ class JAXBackend:
             except BackendUnsupportedError:
                 raise
             except Exception as exc:
-                from ..._data_classes.derived_grad import set_intermediate_derived_grads
-
                 set_intermediate_derived_grads(trace, IntermediateDerivedGradAccessor())
                 trace.jax_intermediate_derived_grad_status = {
                     "status": "degraded",
@@ -2136,6 +2125,10 @@ class JAXBackend:
             requested=trace._options_grouping,
         )
         raw_labels = tuple(trace._raw_graph_ws.raw_layer_labels_list)
+        raw_ops = trace._raw_graph_ws.raw_layer_dict
+        finals = torch_rule_final_labels(
+            {label: raw_ops[label] for label in raw_labels}, assignments
+        )
         raw_to_final_op_label: dict[str, str] = {}
         # TORCH PARITY: torch (``postprocess/labeling.py``) relabels graph-edge
         # fields (``parents``/``children``/the lineage sets) through a
@@ -2169,14 +2162,10 @@ class JAXBackend:
                     equivalence_key=op_log.graph.equivalence_class or label,
                 ),
             )
-            layer_label = strip_raw_label_suffix(assignment.layer_label)
-            pass_label = f"{layer_label}:{assignment.pass_index}"
+            pass_label = apply_final_label(op_log, finals[label])
+            layer_label = op_log.layer_label
             op_log._label_raw = label
             op_log._layer_label_raw = assignment.layer_label
-            op_log.label = pass_label
-            op_log.short_label = pass_label
-            op_log.layer_label = layer_label
-            op_log.short_layer_label = layer_label
             op_log.pass_number = assignment.pass_index
             op_log.num_passes = assignment.num_passes
             op_log._graph_equivalence_class = assignment.equivalence_key
@@ -2294,8 +2283,6 @@ class JAXBackend:
                     param_log_by_source_label[op_log.layer_label] = trace._param_logs[param_address]
 
             if param_log_by_source_label:
-                from .._finalize import _attach_param_usage
-
                 usage_membership: dict[int, tuple[set[str], set[str], set[str]]] = {}
                 for op_log in trace._layer_list:
                     seen_barcodes: set[str] = set()
@@ -2476,12 +2463,9 @@ class JAXBackend:
         trace
             Trace receiving module accessors.
         tree
-            Discovered Equinox or Flax NNX module tree.
-
-        Returns
-        -------
-        None
-            ``trace.modules`` is populated by the shared module-log builder.
+            Discovered Equinox or Flax NNX module tree. Module logs are built
+            from the decoded op stacks, then the root frame of root-only ops
+            leaves the public op fields, as on torch.
         """
 
         mbd = trace._module_capture_ws.module_build_data = _init_module_hierarchy_data()
@@ -2508,7 +2492,8 @@ class JAXBackend:
                 mbd["module_nparams_frozen"][owner] += param.num_params
 
         self._populate_pytree_module_build_data(trace)
-        _build_module_logs(trace)
+        return_probe.build_module_logs_with_returns(trace, tree, _build_module_logs)
+        strip_op_root_frames(trace._layer_list)
 
     def _populate_pytree_module_build_data(self, trace: Trace) -> None:
         """Populate module hierarchy side channels from attributed JAX ops.
@@ -2534,17 +2519,14 @@ class JAXBackend:
 
         for op_log in trace._layer_list:
             normalized_calls = normalize_op_module_calls(op_log.modules)
+            refuse_rootless_stack(op_log, normalized_calls, nested_root_dropped=True)
             op_log.modules = [f"{address}:{call_index}" for address, call_index in normalized_calls]
             op_log.module = op_log.modules[-1] if op_log.modules else None
-            # ``module_call_stack`` carries the same containment fact as
-            # ``modules`` and must get the identical raw-tuple -> "address:N"
-            # string normalization (torch does this in
-            # ``postprocess/labeling.py``'s ``_replace_layer_names_for_layer_entry``).
-            # Left as raw ``(address, call_index)`` tuples, ``str(item)``
-            # calls elsewhere (e.g. the ``module_attribution`` metadata
-            # invariant's claim collection) stringified them as literal
-            # ``"('fc1', 1)"`` tuple reprs instead of a parseable module
-            # address, so a JAX compute op's attribution never resolved.
+            # ``module_call_stack`` carries the same containment fact as ``modules`` and
+            # gets the same raw-tuple -> "address:N" normalization (torch: ``postprocess/
+            # labeling.py``); raw tuples would stringify as ``"('fc1', 1)"`` reprs the
+            # ``module_attribution`` invariant cannot resolve. An op decoded with no scope
+            # at all is refused (the decoder drops the root only before a submodule).
             module_call_stack_calls = normalize_op_module_calls(op_log.module_context.call_stack)
             op_log._module_context_call_stack = [
                 f"{address}:{call_index}" for address, call_index in module_call_stack_calls
@@ -2927,7 +2909,7 @@ class JAXBackend:
         return _UNSUPPORTED_CONTAINER_SPEC
 
     def _reject_unsupported_options(self, **options: Any) -> None:
-        """Reject public trace options unsupported by the JAX preview.
+        """Reject public trace options unsupported by the JAX backend.
 
         Parameters
         ----------
@@ -2942,7 +2924,7 @@ class JAXBackend:
 
         if options["save_rng"]:
             raise BackendUnsupportedError(
-                "JAX backend preview requires explicit PRNG keys as params/input leaves; "
+                "The JAX backend requires explicit PRNG keys as params/input leaves; "
                 "save_rng_states and torch-style RNG replay are unsupported."
             )
         reject_unsupported_trace_options(
@@ -3154,7 +3136,10 @@ def _derive_and_run(
         return closed_jaxpr, closure_consts, model(*args)
     try:
         with _scoped_pytree_module_calls(module_tree):
-            closed_jaxpr = derive_closed_jaxpr(model, args, static_argnums)
+            extended = return_probe.extend(model, module_tree)
+            closed_jaxpr = return_probe.strip(
+                derive_closed_jaxpr(extended, args, static_argnums), module_tree
+            )
     except Exception as exc:
         _raise_nnx_trace_context_error(module_tree, exc)
         raise
@@ -3168,79 +3153,6 @@ def _derive_and_run(
         _raise_nnx_trace_context_error(module_tree, exc)
         raise
     return closed_jaxpr, (), output
-
-
-def _jax_event_module_stack(module_stack: Sequence[str]) -> tuple[str, ...]:
-    """Normalize decoded JAX module scopes for TorchLens Op containment.
-
-    Root-only equations are attributed to ``self`` so non-function-root
-    invariants have an owning module. Nested equations omit ``self`` because
-    Torch module stacks historically contain only submodule calls.
-
-    Parameters
-    ----------
-    module_stack
-        Decoded module scopes in outer-to-inner order.
-
-    Returns
-    -------
-    tuple[str, ...]
-        Module stack to store on JAX operation events.
-    """
-
-    stack = tuple(module_stack)
-    if len(stack) > 1 and stack[0] == "self":
-        return stack[1:]
-    return stack
-
-
-def _jax_event_module_call_stack(
-    module_addresses: Sequence[str],
-    module_call_stack: Sequence[tuple[str, int]],
-) -> tuple[tuple[str, int], ...]:
-    """Normalize decoded JAX module-call scopes for event emission.
-
-    Parameters
-    ----------
-    module_addresses
-        Address-only module stack after root elision.
-    module_call_stack
-        Decoded module-call stack in outer-to-inner order.
-
-    Returns
-    -------
-    tuple[tuple[str, int], ...]
-        Module calls aligned with ``module_addresses``.
-    """
-
-    call_by_address = dict(module_call_stack)
-    return tuple((address, call_by_address.get(address, 1)) for address in module_addresses)
-
-
-def _jax_module_frame(address: str, call_index: int) -> ModuleFrame:
-    """Return an event-layer module frame for one JAX module address.
-
-    Parameters
-    ----------
-    address
-        TorchLens module address.
-    call_index
-        One-based module call index.
-
-    Returns
-    -------
-    ModuleFrame
-        Module frame.
-    """
-
-    return ModuleFrame(
-        address=address,
-        address_normalized=address,
-        module_type="pytree_module",
-        call_index=call_index,
-        fx_qualpath=None,
-        entry_argnames=(),
-    )
 
 
 def _reject_transformed_callable(model: Callable[..., Any]) -> None:
@@ -3261,7 +3173,7 @@ def _reject_transformed_callable(model: Callable[..., Any]) -> None:
     cls_module = type(model).__module__
     if cls_name in {"PjitFunction", "PmapFunction"} or cls_module.startswith("jaxlib"):
         raise BackendUnsupportedError(
-            "JAX backend preview does not accept a transformed callable as the root model "
+            "The JAX backend does not accept a transformed callable as the root model "
             "(for example jax.jit). Pass the raw function to tl.trace(..., backend='jax') "
             "and let TorchLens derive its own closed jaxpr."
         )
@@ -3277,7 +3189,7 @@ def _reject_transformed_callable(model: Callable[..., Any]) -> None:
     ):
         transform_name = wrapped_qualname.split(".", maxsplit=1)[0]
         raise BackendUnsupportedError(
-            "JAX backend preview does not accept a transformed callable as the root model "
+            "The JAX backend does not accept a transformed callable as the root model "
             f"(detected jax.{transform_name}). Pass the raw function to "
             "tl.trace(..., backend='jax'); nested transform support is a follow-up."
         )
@@ -3305,7 +3217,7 @@ def _reject_tracer_inputs(args: Sequence[Any]) -> None:
         return
     if any(isinstance(leaf, tracer_type) for leaf in leaves):
         raise BackendUnsupportedError(
-            "JAX backend preview cannot run tl.trace from inside jax.jit, jax.vmap, "
+            "The JAX backend cannot run tl.trace from inside jax.jit, jax.vmap, "
             "or jax.grad. Call tl.trace(..., backend='jax') outside the transform on "
             "concrete params/input leaves."
         )
@@ -3358,39 +3270,6 @@ def _assert_same_treedef(left: Any, right: Any, *, label: str) -> None:
 
     if jax.tree.structure(left) != jax.tree.structure(right):
         raise ValueError(f"{label} must have the same pytree structure as positional arg 0.")
-
-
-def _reject_closed_over_host_state(fn: Callable[..., Any]) -> None:
-    """Reject obvious closed-over host scalar or array state for derived grads.
-
-    Parameters
-    ----------
-    fn
-        Callable being differentiated.
-
-    Returns
-    -------
-    None
-        Returns when no referenced host scalar/array globals are found.
-    """
-
-    import jax
-    import numpy as np
-
-    closure = inspect.getclosurevars(fn)
-    candidates = {**closure.nonlocals, **closure.globals}
-    for name, value in candidates.items():
-        module = inspect.getmodule(value)
-        module_name = "" if module is None else module.__name__
-        if module_name.startswith(("jax", "jaxlib", "numpy")):
-            continue
-        if inspect.ismodule(value) or inspect.isfunction(value) or inspect.isclass(value):
-            continue
-        if isinstance(value, (int, float, complex, bool, str, np.ndarray, jax.Array)):
-            raise ValueError(
-                "JAX derived gradients reject closed-over host-state values. "
-                f"Pass {name!r} as an explicit params/input/static argument."
-            )
 
 
 def _differentiated_leaf_paths(

@@ -38,8 +38,13 @@ from dataclasses import dataclass
 from typing import Any
 
 from .._capture.flops import DISPATCH_COUNTING_CONVENTION
+from .._data_classes._backward_providers import register_backward_provider
 from .._utils import _torch_compat
 from ..backends.torch._backward_dispatch import shared_backward_partners
+
+# Engine tier: every eager import is L2 or below, and the torch backward driver
+# imports it at load to register the backward providers.
+__tl_layer__ = "L2"
 
 #: Closed key set of the persisted per-pass record (SCHEMA-REQUESTS row 15).
 EXECUTED_FLOPS_RECORD_KEYS: frozenset[str] = frozenset(
@@ -579,3 +584,9 @@ def executed_flops_record_problem(record: Any) -> tuple[str, str] | None:
         if problem is not None:
             return problem
     return _record_coherence_problem(record)
+
+
+# BackwardPass reads these through the leaf registry (no import back).
+register_backward_provider("attribute_census", attribute_census)
+register_backward_provider("executed_flops_record", executed_flops_record)
+register_backward_provider("attribution_from_record", attribution_from_record)

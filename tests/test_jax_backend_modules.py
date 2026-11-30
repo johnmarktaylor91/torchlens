@@ -10,7 +10,11 @@ import numpy as np
 import pytest
 
 import torchlens as tl
-from torchlens.errors import BackendUnsupportedError
+from torchlens.errors import (
+    BackendUnsupportedError,
+    CaptureGapWarning,
+    RunCapabilityUnavailableError,
+)
 from torchlens.validation._invariants import check_metadata_invariants
 
 jax = pytest.importorskip("jax")
@@ -125,7 +129,7 @@ class JitInsideEquinox(eqx.Module):
         self.core = eqx.nn.Linear(3, 2, key=jax.random.PRNGKey(13))
 
     def __call__(self, x: Any) -> Any:
-        """Return output through an unsupported inner ``jax.jit``."""
+        """Return output through an inner ``jax.jit``."""
 
         def inner(y: Any) -> Any:
             """Return the core layer output for ``y``."""
@@ -146,7 +150,7 @@ class ScanInsideEquinox(eqx.Module):
         self.scale = jnp.asarray(2.0, dtype=jnp.float32)
 
     def __call__(self, x: Any) -> Any:
-        """Return output through an unsupported inner ``lax.scan``."""
+        """Return output through an inner ``lax.scan``."""
 
         def body(carry: Any, item: Any) -> tuple[Any, Any]:
             """Return one scan step."""
@@ -169,7 +173,7 @@ class CondInsideEquinox(eqx.Module):
         self.scale = jnp.asarray(2.0, dtype=jnp.float32)
 
     def __call__(self, x: Any) -> Any:
-        """Return output through an unsupported inner ``lax.cond``."""
+        """Return output through an inner ``lax.cond``."""
 
         return jax.lax.cond(
             jnp.sum(x) > 0,
@@ -190,7 +194,7 @@ class WhileInsideEquinox(eqx.Module):
         self.bias = jnp.asarray(1.0, dtype=jnp.float32)
 
     def __call__(self, x: Any) -> Any:
-        """Return output through an unsupported inner ``lax.while_loop``."""
+        """Return output through an inner ``lax.while_loop``."""
 
         def cond_fn(state: tuple[Any, Any]) -> Any:
             """Return whether iteration should continue."""
@@ -299,7 +303,7 @@ class JitInsideNnx(nnx.Module):
         self.core = nnx.Linear(3, 2, rngs=nnx.Rngs(23))
 
     def __call__(self, x: Any) -> Any:
-        """Return output through an unsupported inner ``jax.jit``."""
+        """Return output through an inner ``jax.jit``."""
 
         def inner(y: Any) -> Any:
             """Return the core layer output for ``y``."""
@@ -543,31 +547,53 @@ def test_jax_nnx_explicit_function_root_keeps_raw_callable_behavior() -> None:
     assert all(op.out is not None for op in constants)
 
 
-@pytest.mark.parametrize(
-    ("model", "primitive_name"),
-    (
-        (JitInsideEquinox(), "jit"),
-        (CondInsideEquinox(), "cond"),
-        (ScanInsideEquinox(), "scan"),
-        (WhileInsideEquinox(), "while"),
-    ),
-)
-def test_jax_equinox_pytree_module_strict_rejects_inner_transforms(
-    model: Any,
-    primitive_name: str,
-) -> None:
-    """B2a strict mode should reject transforms/control flow inside modules."""
+def test_jax_equinox_pytree_module_attributes_inner_jit() -> None:
+    """Ops inside a ``jax.jit`` call in an Equinox module belong to the called child module.
 
-    match = f"pytree_module strict mode.*{primitive_name!r}.*attributed module 'self'"
-    with pytest.raises(ValueError, match=match):
-        tl.trace(model, jnp.ones(3, dtype=jnp.float32), backend="jax")
+    The child's weights, closed over by the jit body, are recorded constants; its return
+    is an inner-trace value, so the call is disclosed as unrecorded.
+    """
+
+    with pytest.warns(CaptureGapWarning, match=r"'core:1' returned arrays of an inner trace"):
+        trace = tl.trace(JitInsideEquinox(), jnp.ones(3, dtype=jnp.float32), backend="jax")
+
+    labels = trace[tl.in_module("core")].labels
+    assert labels
+    assert all("core:1" in trace[label].modules for label in labels)
+    assert check_metadata_invariants(trace) is True
+    assert trace.validate_forward_pass([]) is True
 
 
-def test_jax_nnx_pytree_module_strict_rejects_inner_jit() -> None:
-    """Strict NNX attribution should reject transform-hidden child boundaries."""
+@pytest.mark.parametrize("model", (CondInsideEquinox(), ScanInsideEquinox(), WhileInsideEquinox()))
+def test_jax_equinox_pytree_module_captures_inner_control_flow(model: Any) -> None:
+    """Cond, scan and while bodies inside an attributed root module are captured and validate."""
 
-    with pytest.raises(ValueError, match="pytree_module strict mode.*'jit'.*'self'"):
-        tl.trace(JitInsideNnx(), jnp.ones(3, dtype=jnp.float32), backend="jax")
+    trace = tl.trace(model, jnp.ones(3, dtype=jnp.float32), backend="jax")
+
+    primitives = [
+        op for op in trace._layer_list if op.annotations.get("jax_capture_kind") == "primitive"
+    ]
+    assert primitives
+    assert check_metadata_invariants(trace) is True
+    assert trace.validate_forward_pass([]) is True
+    np.testing.assert_allclose(
+        np.asarray(trace.ops[trace.output_layers[0]].out),
+        np.asarray(model(jnp.ones(3, dtype=jnp.float32))),
+        rtol=1e-6,
+    )
+
+
+def test_jax_nnx_pytree_module_attributes_inner_jit() -> None:
+    """Ops inside a ``jax.jit`` call in an NNX module belong to the called child module."""
+
+    with pytest.warns(CaptureGapWarning, match=r"'core:1' returned arrays of an inner trace"):
+        trace = tl.trace(JitInsideNnx(), jnp.ones(3, dtype=jnp.float32), backend="jax")
+
+    labels = trace[tl.in_module("core")].labels
+    assert labels
+    assert all("core:1" in trace[label].modules for label in labels)
+    assert check_metadata_invariants(trace) is True
+    assert trace.validate_forward_pass([]) is True
 
 
 def test_jax_nnx_pytree_module_rejects_state_rebinding() -> None:
@@ -699,20 +725,21 @@ def _assert_pytree_validate_surface(trace: Any, tmp_path: Path) -> None:
 
 
 def _assert_pytree_grad_surface(trace: Any, tmp_path: Path) -> None:
-    """Assert current pytree-module gradient surface contract."""
+    """Assert a pytree-module trace with no backward pass exposes empty grad records."""
 
     del tmp_path
     assert trace.autograd.has_backward_pass is False
-    with pytest.raises(ValueError, match="derived_grads"):
-        _ = trace[0].autograd.grads
+    assert len(trace.autograd.backward_passes) == 0
+    assert len(trace[0].autograd.grads) == 0
 
 
 def _assert_pytree_backward_surface(trace: Any, tmp_path: Path) -> None:
-    """Assert backward capture rejects with derived-gradient guidance."""
+    """Assert JAX backward refuses an array loss without recording a pass."""
 
     del tmp_path
-    with pytest.raises(BackendUnsupportedError, match="backward capture.*derived_grads"):
+    with pytest.raises(RunCapabilityUnavailableError, match="loss must be a callable"):
         trace.backward(trace[trace.output_layers[0]].out)
+    assert trace.autograd.has_backward_pass is False
 
 
 @pytest.mark.parametrize(
@@ -761,3 +788,52 @@ def test_jax_nnx_pytree_public_surface_matrix(
     """Assert executable public surfaces on a real Flax NNX pytree trace."""
 
     surface_assertion(_nnx_surface_trace(), tmp_path)
+
+
+class _EquinoxListBlock(eqx.Module):
+    """One linear child, held by its owner in a list field."""
+
+    fc: eqx.nn.Linear
+
+    def __call__(self, x: Any) -> Any:
+        """Return ``relu(fc(x))``."""
+
+        return jax.nn.relu(self.fc(x))
+
+
+class _EquinoxListOwner(eqx.Module):
+    """Equinox module whose blocks live in a list field, the way ModuleList holds them."""
+
+    blocks: list
+
+    def __call__(self, x: Any) -> Any:
+        """Run every block in order."""
+
+        for block in self.blocks:
+            x = block(x)
+        return x
+
+
+def test_jax_equinox_modules_in_a_list_field_are_discovered() -> None:
+    """Modules in a list field get ``field.index`` addresses under a ``field`` container.
+
+    The container mirrors torch's ModuleList and NNX's ``nnx.List``: it is named after the
+    field and typed ``list``, so the dotted address tree has every parent it names.
+    """
+
+    keys = jax.random.split(jax.random.PRNGKey(3), 2)
+    model = _EquinoxListOwner([_EquinoxListBlock(eqx.nn.Linear(3, 3, key=key)) for key in keys])
+    trace = tl.trace(model, jnp.ones(3, dtype=jnp.float32), backend="jax")
+
+    addresses = {module.address for module in trace.modules}
+    assert {"blocks", "blocks.0", "blocks.0.fc", "blocks.1", "blocks.1.fc"} <= addresses
+    assert trace.modules["self"].address_children == ["blocks"]
+    assert trace.modules["blocks"].class_name == "list"
+    assert trace.modules["blocks"].address_children == ["blocks.0", "blocks.1"]
+    assert trace.modules["blocks.1"].address_parent == "blocks"
+    assert {param.module_address for param in trace.modules["blocks.1.fc"].params} == {
+        "blocks.1.fc"
+    }
+    assert trace.modules["blocks.1"].num_calls == 1
+    check_metadata_invariants(trace)
+    assert trace.validate_forward_pass([]) is True

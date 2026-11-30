@@ -15,7 +15,11 @@ from torchlens._io.payload_codec import get_payload_codec
 from torchlens._io.tensor_policy import FailReason, Ok
 from torchlens._utils._record_group_table import record_member
 from torchlens.backends.jax import capabilities
-from torchlens.errors import BackendRuntimeCompatibilityError, BackendUnsupportedError
+from torchlens.errors import (
+    BackendRuntimeCompatibilityError,
+    BackendUnsupportedError,
+    RunCapabilityUnavailableError,
+)
 
 jax = pytest.importorskip("jax")
 jnp = pytest.importorskip("jax.numpy")
@@ -488,7 +492,7 @@ def test_jax_old_style_prng_key_tlspec_round_trips_as_uint32_array(tmp_path: Pat
     # the input's entries are found through its lazy ref's payload file. The
     # internal ``_raw`` capture sentinel is stripped from every preview layer
     # label before it reaches a public surface; the real final label is bare.
-    input_ref = record_member(tl.load(path, lazy=True).ops["input_1_1:1"], "out_ref")
+    input_ref = record_member(tl.load(path, lazy=True).ops["input_1:1"], "out_ref")
     input_entries = [
         entry for entry in manifest["body_index"] if entry["filename"] == input_ref.relative_path
     ]
@@ -904,8 +908,8 @@ def test_jax_accepts_custom_vjp_forward_region() -> None:
     assert trace.validate_forward_pass([]).state == "unverified"
 
 
-def test_jax_rejects_nested_jit_closure_constants() -> None:
-    """Nested JIT calls with closed constants should fail the recursive purity gate."""
+def test_jax_hoists_top_level_jit_closure_constants() -> None:
+    """A top-level nested JIT's closed constant becomes a recorded top-level constant."""
 
     hidden = jnp.ones((2,), dtype=jnp.float32)
 
@@ -920,6 +924,32 @@ def test_jax_rejects_nested_jit_closure_constants() -> None:
 
         del params
         return uses_hidden(x)
+
+    trace = tl.trace(cast(Any, model), ({}, jnp.ones((2,), dtype=jnp.float32)), backend="jax")
+
+    constants = [op for op in trace._layer_list if op.func_name == "constant"]
+    assert len(constants) == 1
+    adds = [op for op in trace._layer_list if op.func_name == "add"]
+    assert adds and constants[0].layer_label in adds[0].parents
+    assert trace.validate_forward_pass([]) is True
+
+
+def test_jax_rejects_jit_closure_constants_inside_loop_body() -> None:
+    """A nested JIT with closed constants inside a scan body still fails the purity gate."""
+
+    hidden = jnp.ones((2,), dtype=jnp.float32)
+
+    @jax.jit
+    def uses_hidden(x: Any) -> Any:
+        """Return output using a hidden closed constant."""
+
+        return x + hidden
+
+    def model(params: dict[str, Any], x: Any) -> Any:
+        """Return output through a JIT closure called in a scan body."""
+
+        del params
+        return lax.scan(lambda carry, _item: (uses_hidden(carry), None), x, None, length=2)[0]
 
     with pytest.raises(BackendUnsupportedError, match="nested call primitive"):
         tl.trace(cast(Any, model), ({}, jnp.ones((2,), dtype=jnp.float32)), backend="jax")
@@ -1054,15 +1084,9 @@ def test_jax_rejects_callback_effects() -> None:
     ("kwargs", "pattern"),
     (
         ({"save": ["tanh"]}, "full-save only"),
-        ({"lookback": 1}, "full-save only"),
-        # Gated options refuse through the central capability gate, whose
-        # canonical message names the owning flag and the refused option.
-        (
-            {"intervene": tl.when(tl.func("tanh"), tl.zero_ablate())},
-            "can_intervene=False.*intervene",
-        ),
-        ({"stop_after": tl.func("tanh")}, "can_intervene=False.*stop_after"),
-        ({"save_grads": True}, "backward_capture=False.*save_grads"),
+        # backward_capture is True, but the JAX capture path does not consume
+        # save_grads, so the gate refuses it as an undispatched option.
+        ({"save_grads": True}, r"rejects option 'save_grads' and never\s+dispatches"),
     ),
 )
 def test_jax_rejects_save_shaping_kwargs(kwargs: dict[str, Any], pattern: str) -> None:
@@ -1070,6 +1094,14 @@ def test_jax_rejects_save_shaping_kwargs(kwargs: dict[str, Any], pattern: str) -
 
     with pytest.raises(BackendUnsupportedError, match=pattern):
         _trace(**kwargs)
+
+
+def test_jax_lookback_runs_post_capture() -> None:
+    """``lookback`` alone no longer refuses: the window applies on the finished trace."""
+
+    assert [op.label for op in _trace(lookback=1).saved_ops] == [
+        op.label for op in _trace().saved_ops
+    ]
 
 
 @pytest.mark.parametrize(
@@ -1084,17 +1116,6 @@ def test_jax_rejects_declared_future_public_options(
 
     with pytest.raises(BackendUnsupportedError, match=pattern):
         _trace(**kwargs)
-
-
-def test_jax_record_backend_jax_rejected() -> None:
-    """Sparse ``tl.record`` should stay torch-only for backend v1."""
-
-    with pytest.raises(BackendUnsupportedError, match="torch-only.*tl\\.trace"):
-        tl.record(
-            cast(Any, _model),
-            (_params(), jnp.ones((2, 3), dtype=jnp.float32)),
-            backend="jax",
-        )
 
 
 def test_jax_module_predicate_selects_function_root() -> None:
@@ -1139,10 +1160,9 @@ def test_jax_public_surface_matrix(tmp_path: Path) -> None:
     assert trace.provenance.param_source == "pytree-derived"
     assert set(trace.params.keys()) == {"w", "b"}
     assert trace.autograd.has_backward_pass is False
-    # The public pass count is len(trace.autograd.backward_passes); a backend without
-    # backward capture refuses that read typed rather than reporting zero passes.
-    with pytest.raises(ValueError, match="do not capture true backward graphs"):
-        _ = trace.autograd.backward_passes
+    # JAX declares backward capture, so before any trace.backward() the public pass
+    # count, len(trace.autograd.backward_passes), is zero rather than a refusal.
+    assert len(trace.autograd.backward_passes) == 0
     assert trace.autograd.num_backward_edges is None
 
     outpath = tmp_path / "jax_graph"
@@ -1176,12 +1196,10 @@ def test_jax_public_surface_matrix(tmp_path: Path) -> None:
     assert loaded_status.payload_load_status == "loaded_device_best_effort"
     with pytest.raises(TypeError, match="not a boolean"):
         bool(loaded_status)
-    with pytest.raises(BackendUnsupportedError, match="backward capture.*derived_grads"):
+    with pytest.raises(RunCapabilityUnavailableError, match="loss must be a callable"):
         trace.backward(cast(Any, trace[trace.output_layers[0]].out))
-    with pytest.raises(ValueError, match="derived_grads"):
-        _ = trace.autograd.backward_passes
-    with pytest.raises(ValueError, match="derived_grads"):
-        _ = trace[0].autograd.grads
+    assert len(trace.autograd.backward_passes) == 0
+    assert len(trace[0].autograd.grads) == 0
 
 
 def test_jax_capability_flags_match_preview_contract() -> None:
@@ -1189,20 +1207,20 @@ def test_jax_capability_flags_match_preview_contract() -> None:
 
     spec = tl.backends.spec("jax")
 
-    assert spec.capabilities.backward_capture is False
+    assert spec.capabilities.backward_capture is True
     assert spec.capabilities.has_validation_replay is True
-    assert spec.capabilities.fastlog is False
-    assert spec.capabilities.can_intervene is False
+    assert spec.capabilities.fastlog is True
+    assert spec.capabilities.can_intervene is True
     assert spec.capabilities.payload_materialization is True
     assert spec.capabilities.input_container_structure == "paths_only"
     assert spec.capabilities.output_container_structure == "paths_only"
     assert spec.capabilities.module_identity_modes == ("function_root", "pytree_module")
     assert spec.serialization_policy.payload_policy == "array_payloads"
     assert spec.serialization_policy.body_format == "safetensors"
-    assert capabilities.supports_backward_capture is False
+    assert capabilities.supports_backward_capture is True
     assert capabilities.supports_validation_replay is True
-    assert capabilities.supports_fastlog is False
-    assert capabilities.supports_intervention is False
+    assert capabilities.supports_fastlog is True
+    assert capabilities.supports_intervention is True
     assert capabilities.supports_payload_materialization is True
     assert capabilities.input_container_structure == "paths_only"
     assert capabilities.output_container_structure == "paths_only"
@@ -1252,15 +1270,13 @@ def test_jax_builtin_output_pytree_container_reconstructs() -> None:
     np.testing.assert_allclose(np.asarray(rebuilt["b"][1]), np.asarray(x + 3))
 
 
-def test_jax_end_to_end_bare_interventions_flip_refuses_typed() -> None:
-    """Review probe, live: interventions=True flipped in place on the registered JAX
-    spec must refuse typed at trace() — never return a trace with the
-    intervention silently ignored.
+def test_jax_end_to_end_interventions_flip_applies_the_edit() -> None:
+    """Live: the registered JAX spec declares can_intervene=True, and trace()
+    applies the edit -- never returns a trace with the intervention silently
+    ignored.
     """
 
     import jax.numpy as jnp
-
-    from torchlens.errors import BackendCapabilityConformanceError
 
     def model(x: Any) -> Any:
         """Return a tanh-projected input.
@@ -1278,15 +1294,12 @@ def test_jax_end_to_end_bare_interventions_flip_refuses_typed() -> None:
 
         return jnp.tanh(x @ jnp.ones((4, 3)))
 
-    spec = tl.backends.spec("jax")
-    object.__setattr__(spec.capabilities, "can_intervene", True)
-    try:
-        with pytest.raises(BackendCapabilityConformanceError):
-            tl.trace(
-                cast(Any, model),
-                jnp.ones((1, 4)),
-                backend="jax",
-                intervene=tl.when(tl.func("tanh"), tl.zero_ablate()),
-            )
-    finally:
-        object.__setattr__(spec.capabilities, "can_intervene", False)
+    assert tl.backends.spec("jax").capabilities.can_intervene is True
+    trace = tl.trace(
+        cast(Any, model),
+        jnp.ones((1, 4)),
+        backend="jax",
+        intervene=tl.when(tl.func("tanh"), tl.zero_ablate()),
+    )
+    np.testing.assert_allclose(np.asarray(trace[trace.output_layers[0]].out), 0.0)
+    assert trace.validate_forward_pass([])

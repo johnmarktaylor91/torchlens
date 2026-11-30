@@ -5910,6 +5910,126 @@ recorded: 2026-11-06T20:28:11+00:00
 ---
 generator: scripts/regen_ledgers.py (producer static half)
 flag: none (deterministic ledger step)
+reason: J8: tl.debug compare/first_divergence pair ops by graph structure (debug/_compare_pairing.py reads op fields)
+env: py3.10-torch2.13.0
+torch: 2.13.0+cpu
+source: 3570dd548603a8434698a8b9a5a92627af34eae5
+recorded: 2026-11-09T00:44:54+00:00
+---
+generator: scripts/regen_ledgers.py (producer static half)
+flag: none (deterministic ledger step)
+reason: slice 1 integration: compare core, J8 pairing, recorded module outputs
+env: py3.10-torch2.13.0
+torch: 2.13.0+cpu
+source: 211d33885ed7f8d36486cd52eb5cbbd3bcd16480
+recorded: 2026-11-09T03:41:06+00:00
+---
+generator: scripts/regen_ledgers.py (producer static half)
+flag: none (deterministic ledger step)
+reason: ledger-owner regen at c2766fd85: static-scan moved
+env: py3.11-torch2.15.0
+torch: 2.15.0+cpu
+source: c2766fd850fa61da17c524ff642e798650cc1562
+recorded: 2026-11-09T00:55:01Z
+---
+generator: scripts/regen_ledgers.py (producer static half)
+flag: none (deterministic ledger step)
+reason: ledger-owner regen at d8e468020: static-scan moved
+env: py3.11-torch2.15.0
+torch: 2.15.0+cpu
+source: d8e468020eb7aff1190fbb497e047c4756bba325
+recorded: 2026-11-09T03:25:18+00:00
+---
+generator: scripts/regen_ledgers.py (producer static half)
+flag: none (deterministic ledger step)
+reason: ledger-owner regen at 0256cf82f: static-scan moved
+env: py3.10-torch2.13.0
+torch: 2.13.0+cpu
+source: 0256cf82f20e171dbc0a0d4bc6ccfe902a0dcbd9
+recorded: 2026-11-09T01:37:07+00:00
+---
+generator: scripts/regen_ledgers.py (producer static half)
+flag: none (deterministic ledger step)
+reason: j7: preview op labels follow torch numbering (backends/_finalize_labels.py)
+env: py3.10-torch2.13.0
+torch: 2.13.0+cpu
+source: 187856f558b5b1e04b786f44512152318dfa083a
+recorded: 2026-11-09T05:33:56+00:00
+---
+generator: scripts/regen_ledgers.py (producer static half)
+flag: none (deterministic ledger step)
+reason: j7: top-level preview ops carry no module owner (backends/_root_frames.py)
+env: py3.10-torch2.13.0
+torch: 2.13.0+cpu
+source: 3edf3d700cc99edad3b4167193ffcdae082944b7
+recorded: 2026-11-09T14:34:12+00:00
+---
+generator: scripts/regen_ledgers.py (producer static half)
+flag: none (deterministic ledger step)
+reason: ledger-owner regen at 2d8458a7b: static-scan moved
+env: py3.11-torch2.15.0
+torch: 2.15.0+cpu
+source: 2d8458a7bc9b0b35b899eb0f37e3a0b6b4840138
+recorded: 2026-11-12T23:30:57+00:00
+---
+generator: scripts/regen_ledgers.py (producer static half)
+flag: none (deterministic ledger step)
+reason: ledger-owner regen at 1bf8e409c: static-scan moved
+env: py3.11-torch2.15.0
+torch: 2.15.0+cpu
+source: 1bf8e409cf7673667afcdf1369770b9c40d55d92
+recorded: 2026-11-13T00:05:12+00:00
+---
+generator: scripts/regen_ledgers.py (producer static half)
+flag: none (deterministic ledger step)
+reason: ledger-owner regen at ce0623ed8: static-scan moved
+env: py3.11-torch2.15.0
+torch: 2.15.0+cpu
+source: ce0623ed81dd8f5c7b6f5ebac3a4acba3b10e64a
+recorded: 2026-11-12T23:50:45+00:00
+---
+generator: scripts/regen_ledgers.py (producer static half)
+flag: none (deterministic ledger step)
+reason: pp-mlx: MLX source lines and value-dependent conditions
+env: py3.10-torch2.13.0
+torch: 2.13.0+cpu
+source: fa582c697dafecb64cb298bfb8fc7846d5c0a2de
+recorded: 2026-11-13T00:14:11+00:00
+---
+generator: scripts/regen_ledgers.py (producer static half)
+flag: none (deterministic ledger step)
+reason: ledger-owner regen at 6890affac: static-scan, mutators moved
+env: py3.11-torch2.15.0
+torch: 2.15.0
+source: 6890affaca36744179b528d3a94ee5e3b0d6e79e
+recorded: 2026-11-13T01:32:50Z
+---
+generator: scripts/regen_ledgers.py (producer static half)
+flag: none (deterministic ledger step)
+reason: ledger-owner regen at 7e55aa3da: static-scan moved
+env: py3.11-torch2.15.0
+torch: 2.15.0+cpu
+source: 7e55aa3dab52cb39590c4af35a57e23971ce48ed
+recorded: 2026-11-13T00:05:31Z
+---
+generator: scripts/regen_ledgers.py (producer static half)
+flag: none (deterministic ledger step)
+reason: pp-post-fix: hidden replay payloads, F8 multi-parent axis
+env: py3.10-torch2.13.0
+torch: 2.13.0+cpu
+source: 02baa86b8506e2a47df2ad5db71af3fb3d236438
+recorded: 2026-11-13T01:32:56Z
+---
+generator: scripts/regen_ledgers.py (producer static half)
+flag: none (deterministic ledger step)
+reason: pp-post-fix: hidden replay payloads, F8 multi-parent axis
+env: py3.10-torch2.13.0
+torch: 2.13.0+cpu
+source: d16082d4b10d94e98a3a026dc9cc19478ade4716
+recorded: 2026-11-13T02:05:21Z
+---
+generator: scripts/regen_ledgers.py (producer static half)
+flag: none (deterministic ledger step)
 reason: callsite_v2 stateless-module grouping: summary topology, reuse note and child-address modules
 env: py3.10-torch2.13.0
 torch: 2.13.0+cpu
@@ -5926,8 +6046,200 @@ recorded: 2026-11-10T00:43:14+00:00
 ---
 generator: scripts/regen_ledgers.py (producer static half)
 flag: none (deterministic ledger step)
+reason: pp-b-bwd-core: neutral backward builder, reverse engine, native backward surface
+env: py3.10-torch2.13.0
+torch: 2.13.0+cpu
+source: 716559fd46decd49b11ebffeec217ecfe4dcd3e9
+recorded: 2026-11-13T00:34:46Z
+---
+generator: scripts/regen_ledgers.py (producer static half)
+flag: none (deterministic ledger step)
+reason: pp-b-adapter-jax: private JAX replay adapter
+env: py3.11-torch2.15.0
+torch: 2.15.0+cpu
+source: df741df16eeae993174a69c1b0b9fe7e8e4980c0
+recorded: 2026-11-13T01:45:14Z
+---
+generator: scripts/regen_ledgers.py (producer static half)
+flag: none (deterministic ledger step)
+reason: ledger-owner regen at 16ed8e910: static-scan moved
+env: py3.11-torch2.15.0
+torch: 2.15.0+cpu
+source: 16ed8e91016d9ed6bc6405f3c4933170976ec171
+recorded: 2026-11-13T02:31:41Z
+---
+generator: scripts/regen_ledgers.py (producer static half)
+flag: none (deterministic ledger step)
+reason: ledger-owner regen at 34a585539: static-scan moved
+env: py3.10-torch2.13.0
+torch: 2.13.0+cpu
+source: 34a585539d01a185c926fcaaa60ca56f8ead359f
+recorded: 2026-11-13T00:58:40Z
+---
+generator: scripts/regen_ledgers.py (producer static half)
+flag: none (deterministic ledger step)
+reason: pp-merge-b: wave B batch 1 merges
+env: py3.10-torch2.13.0
+torch: 2.13.0+cpu
+source: 6884f09e31818ff70f363df23436ef7d89ce389c
+recorded: 2026-11-13T06:44:51Z
+---
+generator: scripts/regen_ledgers.py (producer static half)
+flag: none (deterministic ledger step)
+reason: ledger-owner regen at 34a585539: static-scan moved
+env: py3.10-torch2.13.0
+torch: 2.13.0+cpu
+source: 34a585539d01a185c926fcaaa60ca56f8ead359f
+recorded: 2026-11-13T00:58:40Z
+---
+generator: scripts/regen_ledgers.py (producer static half)
+flag: none (deterministic ledger step)
+reason: ledger-owner regen at 2d8458a7b: static-scan moved
+env: py3.11-torch2.15.0
+torch: 2.15.0+cpu
+source: 2d8458a7bc9b0b35b899eb0f37e3a0b6b4840138
+recorded: 2026-11-12T23:30:57+00:00
+---
+generator: scripts/regen_ledgers.py (producer static half)
+flag: none (deterministic ledger step)
+reason: ledger-owner regen at 1bf8e409c: static-scan moved
+env: py3.11-torch2.15.0
+torch: 2.15.0+cpu
+source: 1bf8e409cf7673667afcdf1369770b9c40d55d92
+recorded: 2026-11-13T00:05:12+00:00
+---
+generator: scripts/regen_ledgers.py (producer static half)
+flag: none (deterministic ledger step)
+reason: ledger-owner regen at ce0623ed8: static-scan moved
+env: py3.11-torch2.15.0
+torch: 2.15.0+cpu
+source: ce0623ed81dd8f5c7b6f5ebac3a4acba3b10e64a
+recorded: 2026-11-12T23:50:45+00:00
+---
+generator: scripts/regen_ledgers.py (producer static half)
+flag: none (deterministic ledger step)
+reason: pp-mlx: MLX source lines and value-dependent conditions
+env: py3.10-torch2.13.0
+torch: 2.13.0+cpu
+source: fa582c697dafecb64cb298bfb8fc7846d5c0a2de
+recorded: 2026-11-13T00:14:11+00:00
+---
+generator: scripts/regen_ledgers.py (producer static half)
+flag: none (deterministic ledger step)
+reason: ledger-owner regen at 6890affac: static-scan, mutators moved
+env: py3.11-torch2.15.0
+torch: 2.15.0
+source: 6890affaca36744179b528d3a94ee5e3b0d6e79e
+recorded: 2026-11-13T01:32:50Z
+---
+generator: scripts/regen_ledgers.py (producer static half)
+flag: none (deterministic ledger step)
+reason: ledger-owner regen at 7e55aa3da: static-scan moved
+env: py3.11-torch2.15.0
+torch: 2.15.0+cpu
+source: 7e55aa3dab52cb39590c4af35a57e23971ce48ed
+recorded: 2026-11-13T00:05:31Z
+---
+generator: scripts/regen_ledgers.py (producer static half)
+flag: none (deterministic ledger step)
+reason: pp-post-fix: hidden replay payloads, F8 multi-parent axis
+env: py3.10-torch2.13.0
+torch: 2.13.0+cpu
+source: 02baa86b8506e2a47df2ad5db71af3fb3d236438
+recorded: 2026-11-13T01:32:56Z
+---
+generator: scripts/regen_ledgers.py (producer static half)
+flag: none (deterministic ledger step)
+reason: pp-post-fix: hidden replay payloads, F8 multi-parent axis
+env: py3.10-torch2.13.0
+torch: 2.13.0+cpu
+source: d16082d4b10d94e98a3a026dc9cc19478ade4716
+recorded: 2026-11-13T02:05:21Z
+---
+generator: scripts/regen_ledgers.py (producer static half)
+flag: none (deterministic ledger step)
+reason: callsite_v2 stateless-module grouping: summary topology, reuse note and child-address modules
+env: py3.10-torch2.13.0
+torch: 2.13.0+cpu
+source: 48fd01e1898cf7537a305d6338c628bf4b266c59
+recorded: 2026-11-08T23:38:07Z
+---
+generator: scripts/regen_ledgers.py (producer static half)
+flag: none (deterministic ledger step)
+reason: ledger-owner regen at c9c0d5381: static-scan moved
+env: py3.10-torch2.13.0
+torch: 2.13.0+cpu
+source: c9c0d53813804811b661c1af51b2f1f1c2a00366
+recorded: 2026-11-10T00:43:14+00:00
+---
+generator: scripts/regen_ledgers.py (producer static half)
+flag: none (deterministic ledger step)
+reason: ledger-owner regen at 34a585539: static-scan moved
+env: py3.10-torch2.13.0
+torch: 2.13.0+cpu
+source: 34a585539d01a185c926fcaaa60ca56f8ead359f
+recorded: 2026-11-13T00:58:40Z
+---
+generator: scripts/regen_ledgers.py (producer static half)
+flag: none (deterministic ledger step)
+reason: ledger-owner regen at acf1a241b: static-scan moved
+env: py3.10-torch2.13.0
+torch: 2.13.0+cpu
+source: acf1a241b1204c1c4516ce33cf059c130873f9fe
+recorded: 2026-11-13T06:54:31Z
+---
+generator: scripts/regen_ledgers.py (producer static half)
+flag: none (deterministic ledger step)
+reason: ledger-owner regen at c1753677b: static-scan moved
+env: py3.10-torch2.13.0
+torch: 2.13.0+cpu
+source: c1753677b3b8bb2f0dc3f4f0b6bf9a251361fe03
+recorded: 2026-11-13T07:13:02Z
+---
+generator: scripts/regen_ledgers.py (producer static half)
+flag: none (deterministic ledger step)
+reason: ledger-owner regen at e523c0fad: static-scan moved
+env: py3.11-torch2.15.0
+torch: 2.15.0
+source: e523c0fad2077b7d9cc6a0b2f61dfb22523e0d59
+recorded: 2026-11-13T06:39:22Z
+---
+generator: scripts/regen_ledgers.py (producer static half)
+flag: none (deterministic ledger step)
+reason: tinygrad capture: deferred retention for static save= selectors
+env: py3.11-torch2.15.0
+torch: 2.15.0
+source: 9e393ec03be12252081cac9864226534bf8781cb
+recorded: 2026-11-13T06:41:47Z
+---
+generator: scripts/regen_ledgers.py (producer static half)
+flag: none (deterministic ledger step)
+reason: pp-merge-b: wave B batch 2 merges
+env: py3.10-torch2.13.0
+torch: 2.13.0+cpu
+source: 39bbac09201b928f78914a9c9f40c8dbb65f752d
+recorded: 2026-11-14T00:18:31Z
+---
+generator: scripts/regen_ledgers.py (producer static half)
+flag: none (deterministic ledger step)
+reason: pp-merge-b: wave B batch 2 merges
+env: py3.10-torch2.13.0
+torch: 2.13.0+cpu
+source: 2df4758bbb0f1ce2c14bf488f7bebfabd9ac95e8
+recorded: 2026-11-14T01:23:41Z
+---
+generator: scripts/regen_ledgers.py (producer static half)
+flag: none (deterministic ledger step)
 reason: new private module _collapsed_call_currency (rolled collapsed-box call currency) and the merged-edge count removal
 env: py3.10-torch2.13.0
 torch: 2.13.0+cpu
 source: b759821ac3c0c9ed0f2dc3d9fc5275275925a660
 recorded: 2026-11-29T15:41:12Z
+---
+generator: scripts/regen_ledgers.py (producer static half)
+flag: none (deterministic ledger step)
+reason: ledger-owner regen at 0148c3d25: static-scan moved
+env: py3.10-torch2.13.0
+torch: 2.13.0+cpu
+source: 0148c3d25df17fa7de6e9cd07f142a1f288e08f0
+recorded: 2026-11-29T22:48:29Z

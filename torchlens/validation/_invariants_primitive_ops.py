@@ -253,9 +253,7 @@ def _check_profile_rows(trace: Trace, profile: Any) -> list[Any]:
 def _check_unresolved_ownership(trace: Trace, rows: list[Any]) -> None:
     """A completed trace may not retain unresolved primitive ownership."""
 
-    if getattr(trace, "_tracing_finished", False) and any(
-        row.owner_status == "unresolved" for row in rows
-    ):
+    if trace._tracing_finished and any(row.owner_status == "unresolved" for row in rows):
         _primitive_failure("completed trace retains unresolved primitive ownership")
 
 

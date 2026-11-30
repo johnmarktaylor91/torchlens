@@ -5,6 +5,69 @@
 
 <!-- version list -->
 
+### Added
+
+- **Backend validation**: JAX traces with a static `save=` selector keep unselected equation
+  values on disk for forward replay. TensorFlow replays `ZerosLike` and `OnesLike` and skips
+  parent-value perturbation for these two constant fills. Tinygrad backward node replay accepts
+  fused float32 rounding differences of up to five ulps at the largest gradient magnitude in
+  the comparison.
+
+- **backends**: Paddle, TensorFlow, JAX and tinygrad record what each module call returned, so
+  `Module.out`, `output_ops` and `output_paths` work there, live and after loading. A returned value
+  that no recorded op produced (a tinygrad tensor nothing read, a JAX return under `jax.vmap`) is
+  left out at capture time and disclosed with a `CaptureGapWarning`, code
+  `module_return_unrecorded`.
+- **debug**: `tl.debug.compare` and `tl.debug.first_divergence` take `align=` (`"auto"`,
+  `"label"`, `"structure"`) and `module_map=`. Across backends (or with `align="structure"`) they
+  pair module calls by address and call order and compare recorded module outputs: each row says
+  how its pair was made (`alignment`) apart from what the values showed (`outcome`), a call with no
+  partner is a coverage gap, and the default tolerance comes from the narrower dtype (relative RMS
+  error; float32 `1e-4`, float16 `5e-2`, bfloat16 `0.75`; `atol` 0 except on an all-zero
+  reference output). Module frames name the pairing mode and backends in `df.attrs["align"]` and
+  `df.attrs["backends"]`. Returned values pair by return position. PyTorch, MLX, Paddle,
+  TensorFlow and JAX (Equinox and Flax NNX) are admitted, tinygrad is not; a
+  module that returns its input unchanged compares through the returned value. `rtol=` and
+  `atol=` now default to `None`, which on one backend means `1e-5` and `1e-8` as before.
+
+### Changed
+
+- **backends**: the preview backends (MLX, Paddle, TensorFlow, JAX, tinygrad) number op labels
+  the way PyTorch does. Input ops are `input_1`, `input_2` with no step number (MLX and Paddle
+  called them `input.arg_0`), and the step count starts at 1 on the first op after the inputs, so
+  an op whose graph matches a PyTorch trace gets the same label (`linear_1_1:1`, not
+  `linear_1_2:1`). Short labels drop the step (`linear_1:1`) and `step_index` counts ops as on
+  PyTorch. This renumbers the labels in preview traces and in preview artifacts saved from now
+  on. Preview artifacts saved before this change still load and keep the labels they were saved
+  with (loading does not renumber), so a label read from an old artifact can be one step higher
+  than the same op's label in a new capture.
+- **backends**: preview ops computed directly in the root module now carry no module owner, as on
+  PyTorch: `op.module` is `None` and `op.modules` no longer starts with `"self:1"` (an op inside a
+  submodule reads `("lin:1",)`, not `("self:1", "lin:1")`). The root module still lists every
+  op. A capture refuses an op recorded outside the root call, and validation
+  still fails an op with no module claim unless the root call alone lists it. Preview artifacts
+  saved before this change still load and keep their saved `"self:1"` frames.
+
+### Fixed
+
+- **jax**: Equinox modules held in a list or tuple field (including `eqx.nn.Sequential`'s
+  layers) are now recorded. They get `field.index` addresses under a `field` container, the way
+  torch's `ModuleList` and Flax NNX's `nnx.List` hold them, so their calls, outputs and
+  parameters belong to them instead of to the enclosing module.
+- **debug**: `tl.debug.compare` and `tl.debug.first_divergence` no longer join two traces from
+  different backends by op label. Their labels and op order do not correspond, so the label join
+  reported the first op as a divergence even for a correct port. They now pair module calls
+  across backends (above); `align="label"` on such a pair, or a backend whose module recording
+  is not admitted, refuses with `tl.errors.BackendUnsupportedError` (code `backend_unsupported`)
+  before reading any value.
+- **debug**: on one backend, `tl.debug.compare` and `tl.debug.first_divergence` pair
+  operations by graph structure when the two graph fingerprints differ. Before, one inserted
+  operation (`x * 1.0`) shifted every later label, so `first_divergence` named the first
+  operation as only in one run and `compare` compared almost nothing. Now the inserted
+  operation is an `only-b` row and every other operation is compared; operations with the same
+  structure but a different count in each run stay unpaired and say `ambiguous`. Traces with
+  equal fingerprints pair by label, row for row as before, and `align="label"` always does.
+
 ## v3.0.3 (2026-11-08)
 
 ### Changed

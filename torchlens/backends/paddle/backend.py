@@ -1,4 +1,4 @@
-"""Technical-preview Paddle implementation of the capture backend Protocol."""
+"""Paddle implementation of the capture backend Protocol."""
 
 from __future__ import annotations
 
@@ -18,10 +18,12 @@ from ..._data_classes.derived_grad import (
     DerivedGradAccessor,
     IntermediateDerivedGradAccessor,
     IntermediateDerivedGradRecord,
+    set_intermediate_derived_grads,
 )
 from ..._data_classes.param import Param, ParamAccessor
 from ..._data_classes.trace import Trace
 from ..._deprecations import MISSING, MissingType
+from ..._io.streaming import BundleStreamWriter
 from ..._ir.capture_events import CaptureEvents
 from ..._ir.events import (
     ArgTemplateRef,
@@ -39,11 +41,17 @@ from ..._output_slot import returned, stopped
 from ..._postprocess._materialize import materialize_from_events
 from ..._postprocess._selective_save import (
     apply_static_label_save_policy,
+    needs_post_save_predicate,
     pop_static_label_save_predicate,
 )
+from ..._postprocess.finalization import _finalize_streamed_bundle
 from ..._quantities import Duration
 from ..._trace_core.relation_views import freeze_trace_relation_views
-from ..._validation_status import ValidationReplaySource, ValidationStatus
+from ..._validation_status import (
+    ValidationReplaySource,
+    ValidationStatus,
+    count_importer_region_annotations,
+)
 from ...backends.registry import BackendName, BackendUnsupportedError, get_backend_spec
 from ...options import CaptureOptions, merge_capture_options
 from ...recording._halt import StopSignal
@@ -51,7 +59,7 @@ from .._entry_refusals import refuse_if_bad_max_intermediate_grads
 from .._finalize import (
     attach_function_root_module,
     attach_module_owned_op_params,
-    attach_object_module_logs,
+    attach_object_module_logs_with_returns,
     finalize_single_pass_trace,
     mark_output_label,
     mirror_param_derived_grads,
@@ -74,10 +82,12 @@ from .._options import (
 from .._protocols.paddle import (
     PADDLE_REFUSAL_IDENTITY_MODE,
     PADDLE_REFUSAL_INTERMEDIATE_GRADS,
-    PADDLE_REFUSAL_OPTION,
     PADDLE_REFUSAL_RUNTIME_MODE,
     PADDLE_REFUSAL_SEED,
 )
+from .._root_frames import strip_root_frames
+from .._validation_shared import replay_payload
+from . import _retention, _stream_capture
 from ._capture_helpers import (
     _alias_to_primary,
     _append_intervention_events,
@@ -85,14 +95,12 @@ from ._capture_helpers import (
     _paddle_facet_snapshot,
     paddle_layer_type,
 )
+from ._capture_scopes import PaddleCaptureHooks
+from ._edit_replay import run_derived_grad_forward as _replay_forward
+from ._grad_sites import paddle_grad_site_records
+from ._op_call import PaddleOpCall
 from ._param_writes import PARAMETER_WRITE_MARKER, ParameterWriteGuard
-from .constants_rule import (
-    PADDLE_CONSTANT_OP,
-    constant_labels,
-    find_closure_tensors,
-    is_constant_capture,
-    is_literal_producer_capture,
-)
+from .constants_rule import constant_labels, is_constant_capture, is_literal_producer_capture
 from .derived_grads import (
     _is_float_dtype_text,
     _is_float_paddle_tensor,
@@ -111,6 +119,8 @@ from .model_prep import (
     prepare_model_once,
     prepare_model_session,
 )
+from .source_frames import paddle_code_context
+from .source_leaves import PaddleSourceLeaves, record_source_leaves
 from .tensor_store import PaddleTensorLabelStore
 from .validation_decisions import (
     OUTCOME_EXEMPTED,
@@ -130,12 +140,12 @@ from .validation_decisions import (
     public_label,
     with_failure_message,
 )
-from .wrappers import is_alias_allowed_op, paddle_tap_observer, unwrap_paddle, wrap_paddle
+from .wrappers import is_alias_allowed_op, unwrap_paddle, wrap_paddle
 
 
 @dataclass(frozen=True)
 class GradOptions:
-    """Paddle derived-gradient preview options.
+    """Paddle derived-gradient options.
 
     Parameters
     ----------
@@ -285,10 +295,10 @@ class PaddleOpCapture:
 
 
 class PaddleBackend:
-    """Paddle eager op-wrapping backend preview."""
+    """Paddle eager op-wrapping backend."""
 
     name = "paddle"
-    supports_backward_capture = False
+    supports_backward_capture = True
 
     def __init__(self) -> None:
         """Import Paddle lazily and require dygraph mode for backend use."""
@@ -299,9 +309,9 @@ class PaddleBackend:
         self.tensor_store = PaddleTensorLabelStore()
         self._param_address_by_id: dict[int, str] = {}
         self._param_write_guard = ParameterWriteGuard()
-        # Tensors proven to exist before the forward (constants rule): held
-        # strongly for the capture so their ids cannot be reused.
-        self._closure_tensors: dict[int, Any] = {}
+        # Registered buffers and proven closure constants (``source_leaves``):
+        # held strongly for the capture so their ids cannot be reused.
+        self._source_leaves = PaddleSourceLeaves()
 
     def capture_trace(
         self,
@@ -389,18 +399,6 @@ class PaddleBackend:
         module_identity_mode = _resolve_optional_capture_field(
             capture, "module_identity_mode", module_identity_mode
         )
-        # keep_orphans/output_device/detach_saved_activations/save_arg_values/
-        # save_code_context/save_rng_states/recurrence_detection/verbose/
-        # compute_input_output_distances/backward_ready/save_raw_input/batch_render/
-        # save_transformed_output/save_visualizations are CaptureOptions-native fields: the
-        # ``capture_options.<field>`` reads above already resolved each one to
-        # its concrete (non-MISSING) default via ``merge_capture_options``,
-        # with the same backend-local defaults this block used to re-apply.
-        # Re-running ``_default_if_missing`` on an already-concrete value was
-        # a no-op at runtime, but it widened mypy's view of the variable back
-        # to its MISSING-including parameter type (``_default_if_missing``
-        # returns ``Any``, which does not narrow); resolving once at the
-        # merge boundary is the fix, not a second pass here.
         activation_transform = _default_if_missing(activation_transform, None)
         save_raw_activations = _default_if_missing(save_raw_activations, True)
         save_grads = _default_if_missing(save_grads, None)
@@ -417,24 +415,15 @@ class PaddleBackend:
         intervene = _default_if_missing(extra_kwargs.pop("intervene", None), None)
         halt = pop_stop_directive(extra_kwargs)
         facet_recipes = _default_if_missing(extra_kwargs.pop("facets", None), None)
-        if grad_options is not None and (intervene is not None or halt is not None):
-            raise BackendUnsupportedError(
-                "paddle backend preview cannot combine grad_options with trace(intervene=...) "
-                "or trace(stop_after=...): derived-gradient replay re-executes the forward "
-                "without interventions, so the matched intermediates would misrepresent the "
-                "intervened capture. Capture derived gradients in a separate plain trace.",
-                code=PADDLE_REFUSAL_OPTION,
-                option="grad_options",
-            )
         intervention_runtime = (
             PaddleInterventionRuntime(self, intervene=intervene, halt=halt)
             if intervene is not None or halt is not None
             else None
         )
-        _reject_extra_kwargs(extra_kwargs)
+        capture_mode = _reject_extra_kwargs(extra_kwargs, capture, save_predicate, grad_options)
         if random_seed is not None:
             raise BackendUnsupportedError(
-                "paddle backend preview does not support random_seed; use paddle.seed(...) "
+                "the paddle backend does not support random_seed; use paddle.seed(...) "
                 "outside tl.trace or pass explicit RNG state through the model/input surface.",
                 code=PADDLE_REFUSAL_SEED,
             )
@@ -507,6 +496,7 @@ class PaddleBackend:
         trace._paddle_alias_annotations = []
         trace._paddle_capture_gap_markers = []
         trace._paddle_intervention_runtime = intervention_runtime
+        _stream_capture.start_capture_mode(trace, capture_mode, BundleStreamWriter)
         if facet_recipes is not None:
             trace.facet_functions = _paddle_facet_snapshot(facet_recipes)
         trace._provenance_backend_version = str(getattr(self.paddle, "__version__", ""))
@@ -529,11 +519,8 @@ class PaddleBackend:
             else {}
         )
         self._param_write_guard = ParameterWriteGuard.capture(model, self._param_address_by_id)
-        self._closure_tensors = find_closure_tensors(
-            model,
-            self.paddle.Tensor,
-            getattr(getattr(self.paddle, "nn", None), "Layer", None),
-            exclude_ids=self._param_address_by_id,
+        self._source_leaves = PaddleSourceLeaves.capture(
+            model, self.paddle, self._param_address_by_id, PaddleOpCapture
         )
         # R07: the try owns the wrap call itself -- a raise anywhere between
         # wrapper install and the forward (source labeling) used to strand the
@@ -541,8 +528,12 @@ class PaddleBackend:
         # not been entered yet. ``unwrap_paddle`` on a partially-installed (or
         # empty) registry is safe, and the hook cleanup follows a completed
         # ``prepare_model_session``.
+        hooks = PaddleCaptureHooks(
+            self.tensor_store, trace, backward_ready=bool(backward_ready) or bool(save_grads)
+        )
         try:
             wrap_paddle(self)
+            hooks.open()
             self._label_source_tensors(trace, args, kwargs)
             trace._provenance_start_time = time.time()
             halt_signal: StopSignal | None = None
@@ -558,6 +549,7 @@ class PaddleBackend:
                 f"{PARAMETER_WRITE_MARKER}: {address}"
                 for address in self._param_write_guard.written_addresses(trace)
             )
+            trace._paddle_capture_gap_markers.extend(self._source_leaves.written_markers(trace))
             if halt_signal is not None:
                 trace.is_stopped = True
                 trace.stop_reason = trace._graph_stop_frontier = halt_signal.reason
@@ -568,12 +560,16 @@ class PaddleBackend:
                 trace.transformed_output = (
                     output_transform(output) if callable(output_transform) else None
                 )
+            hooks.see_output(output)
             self._mark_outputs(trace, output)
             materialize_from_events(trace, trace.capture_events)
             delattr(trace, "capture_events")
             _attach_paddle_param_logs(trace, module_tree if use_object_module else None)
             self._finish_trace(trace, module_tree if use_object_module else None)
-            apply_static_label_save_policy(trace, save_predicate, backend_name="paddle")
+            hooks.retain(trace)
+            _retention.apply_save(trace, save_predicate, apply_static_label_save_policy)
+            if intervention_runtime is not None:
+                intervention_runtime.arm_gradient_sites(trace)
             if grad_options is not None:
                 self._attach_derived_grads(
                     trace=trace,
@@ -590,9 +586,11 @@ class PaddleBackend:
                 delattr(trace, "_paddle_intervention_runtime")
             freeze_trace_relation_views(trace)
         finally:
+            hooks.close()
+            _stream_capture.end_capture_mode(trace)
             self._param_address_by_id = {}
             self._param_write_guard = ParameterWriteGuard()
-            self._closure_tensors = {}
+            self._source_leaves = PaddleSourceLeaves()
             # Independently-owned resources: a raising hook cleanup must not
             # leave the process-global Paddle wrappers installed.
             try:
@@ -601,10 +599,10 @@ class PaddleBackend:
                 )
             finally:
                 unwrap_paddle()
-        # Settlement is the LAST act, after ALL teardown (the path-20 stamp
-        # contract): a teardown raise escapes productless -- the object
-        # derives UNATTESTED, never carrying a COMPLETE/HALTED stamp.
+        # Settlement is the LAST act, after ALL teardown (path-20 stamp contract): a teardown
+        # raise escapes productless (UNATTESTED, never a COMPLETE/HALTED stamp).
         stamp_backend_finalized(trace)
+        _stream_capture.settle(trace, _finalize_streamed_bundle)
         return trace
 
     def validate_entry(self, *args: Any, **kwargs: Any) -> bool:
@@ -700,11 +698,7 @@ class PaddleBackend:
             # could clobber a concurrent capture's _active_trace and republish
             # a stale trace on restore); concurrent capture refuses typed.
             with _state.publish_active_trace(trace), _state.pause_logging():
-                if observer is not None:
-                    with paddle_tap_observer(observer):
-                        replay_output = model(*args, **dict(kwargs))
-                else:
-                    replay_output = model(*args, **dict(kwargs))
+                replay_output = _replay_forward(self, trace, observer, model, (args, kwargs))
                 loss = (
                     grad_options.loss_fn(replay_output) if grad_options.loss_fn else replay_output
                 )
@@ -737,6 +731,10 @@ class PaddleBackend:
                     )
                 else:
                     leaf_grads = ()
+                edited = paddle_grad_site_records(
+                    self, trace, replay_output, grad_options, ((*leaves, *param_leaves), leaf_grads)
+                )
+                intermediate_accessor = intermediate_accessor if edited is None else edited
             records = _records_for_paddle_leaf_grads(
                 leaves=(*leaves, *param_leaves),
                 grads=leaf_grads,
@@ -759,8 +757,6 @@ class PaddleBackend:
                 module_tree.forward_args_by_call.update(previous_forward_args)
         trace._autograd_derived_grads = DerivedGradAccessor(records)
         if grad_options.intermediate_grads:
-            from ..._data_classes.derived_grad import set_intermediate_derived_grads
-
             set_intermediate_derived_grads(trace, intermediate_accessor)
         mirror_param_derived_grads(trace, records)
 
@@ -865,29 +861,27 @@ class PaddleBackend:
         *_args
             Ignored compatibility arguments.
         **kwargs
-            Compatibility keyword arguments. ``validate_metadata`` controls
-            whether backend-neutral invariant checks run.
+            ``validate_metadata`` runs the backend-neutral invariant checks.
 
         Returns
         -------
         bool or ValidationStatus
-            True for a verified live pass, False for a verified live failure,
-            or an explicit unavailable status for loaded payload-stripped traces.
+            True or False for a verified live pass or failure, else the
+            unavailable or unverified status of a loaded trace.
         """
 
         status = trace.validation_replay_status
-        if not status.is_available or _paddle_loaded_replay_unavailable(trace):
+        if not status.is_available:  # a loaded trace's replay recipe status is kept as is
+            return status
+        payload_load_status = getattr(trace, "payload_load_status", None)
+        if _paddle_loaded_replay_unavailable(trace):
             status_result = ValidationStatus.unavailable_loaded_runtime_stripped(
-                backend=self.name,
-                payload_load_status=getattr(trace, "payload_load_status", None),
+                backend=self.name, payload_load_status=payload_load_status
             )
             setattr(trace, "_validation_replay_status", status_result)
             return status_result
         source = _validation_source(trace)
-        payload_load_status = getattr(trace, "payload_load_status", None)
         try:
-            from ..._validation_status import count_importer_region_annotations
-
             outcome = self._paddle_replay_outcome(
                 trace, validate_metadata=bool(kwargs.get("validate_metadata", True))
             )
@@ -1058,7 +1052,7 @@ class PaddleBackend:
         )
 
         label = public_label(getattr(capture, "label_raw", None), ops_by_label)
-        expected_output = op.out
+        expected_output = replay_payload(op)
         intervention = getattr(capture, "intervention", None)
         if intervention is not None:
             failed, expected_output = _intervened_replay_target(
@@ -1095,10 +1089,7 @@ class PaddleBackend:
         self,
         trace: Trace,
         op_name: str,
-        func: object,
-        args: tuple[Any, ...],
-        kwargs: dict[str, Any],
-        output: object,
+        call: PaddleOpCall,
         *,
         module_stack: tuple[ModuleFrame, ...] | None = None,
     ) -> object:
@@ -1107,11 +1098,12 @@ class PaddleBackend:
         Returns
         -------
         object
-            Output object the wrapper must return to the caller: the original
-            output, or a rebuilt container carrying live-intervention
+            Output object the wrapper must return to the caller: the call's
+            original output, or a rebuilt container carrying live-intervention
             replacement tensors.
         """
 
+        func, args, kwargs, output = call
         outputs = tuple(self._iter_tensors_with_paths(output))
         if not outputs:
             return output
@@ -1119,7 +1111,7 @@ class PaddleBackend:
         if events is None:
             events = CaptureEvents()
             trace.capture_events = events
-        self._record_closure_constants(trace, events, args, kwargs)
+        record_source_leaves(self, trace, events, args, kwargs)
         reserved = events.reserve_label_block(paddle_layer_type(op_name), len(outputs))
         func_call_id = events.func_call_id_counter + 1
         events.func_call_id_counter = func_call_id
@@ -1247,84 +1239,6 @@ class PaddleBackend:
                     )
                     raise StopSignal(site.label_raw, frontier_output=final_output)
         return final_output
-
-    def _record_closure_constants(
-        self,
-        trace: Trace,
-        events: CaptureEvents,
-        args: tuple[Any, ...],
-        kwargs: dict[str, Any],
-    ) -> None:
-        """Record each proven closure constant among an op's inputs (SPEC 2 rule 1).
-
-        A tensor leaf qualifies only when it has no label, is not a registered
-        parameter of the captured tree, and was found before the forward by
-        the reachability walk. It becomes a parentless ``constant`` source op
-        with a saved payload, labelled like any op, so the consuming op lists
-        it as a parent. Every other unlabeled leaf stays a capture gap.
-        """
-
-        if not self._closure_tensors:
-            return
-        leaves = (
-            *self._iter_tensors_with_paths(args, root=("args",)),
-            *self._iter_tensors_with_paths(kwargs, root=("kwargs",)),
-        )
-        for _path, tensor in leaves:
-            if self._closure_tensors.get(id(tensor)) is not tensor:
-                continue
-            if self.tensor_store.get_label(tensor) is not None:
-                continue
-            if id(tensor) in self._param_address_by_id:
-                continue
-            self._emit_constant(trace, events, tensor)
-
-    def _emit_constant(self, trace: Trace, events: CaptureEvents, tensor: object) -> None:
-        """Append one closure-constant op event and its validation record."""
-
-        site = events.reserve_label_block(PADDLE_CONSTANT_OP, 1)[0]
-        func_call_id = events.func_call_id_counter + 1
-        events.func_call_id_counter = func_call_id
-        event = self._build_event(
-            session=trace,
-            kind="op",
-            reserved=site,
-            func_event_input=FunctionEventInput(
-                func=None,
-                func_name=PADDLE_CONSTANT_OP,
-                func_qualname=None,
-                args=(),
-                kwargs={},
-                raw_output=tensor,
-                arg_copies=None,
-                kwarg_copies=None,
-                module_stack=tuple(getattr(trace, "_paddle_module_stack", ())),
-                is_bottom_level_func=True,
-                func_call_id=func_call_id,
-                expected_output_count=1,
-            ),
-            output=tensor,
-            parents=(),
-            parent_arg_positions={"args": {}, "kwargs": {}},
-            edge_uses=(),
-            policy=self._capture_policy(trace),
-            is_input=False,
-            container_path=(),
-        )
-        trace._paddle_op_captures.append(
-            PaddleOpCapture(
-                func=None,
-                op_name=PADDLE_CONSTANT_OP,
-                label_raw=site.label_raw,
-                args_template=(),
-                kwargs_template={},
-                tensor_inputs=(),
-                output_leaf_paths=((),),
-                producer_labels=frozenset(),
-            )
-        )
-        events.extend((event,))
-        self.tensor_store.set_label(tensor, site.label_raw)
 
     def build_record_context(
         self,
@@ -1480,14 +1394,8 @@ class PaddleBackend:
     def _capture_policy(self, session: object) -> CapturePolicy:
         """Return the Paddle capture policy for one event."""
 
-        return CapturePolicy(
-            # Paddle preview is full-save only: entry policy refuses
-            # save_raw_activations=False, so payload saving is unconditional
-            # here (a dynamic read would be dead code implying a capability
-            # the entry gate denies).
-            save_payload=True,
-            save_grad=False,
-        )
+        # Entry policy refuses save_raw_activations=False; only structure-only drops payloads.
+        return CapturePolicy(save_payload=_stream_capture.saves_payloads(session), save_grad=False)
 
     def _build_source_event(
         self,
@@ -1551,9 +1459,7 @@ class PaddleBackend:
     ) -> OpEvent:
         """Build one topology-complete Paddle operation event."""
 
-        tensor_ref = self.tensor_ref(
-            session, output, output if policy.save_payload else None, policy
-        )
+        tensor_ref = _retention.saved_ref(self, session, reserved, func_event_input, output)
         input_ancestors = frozenset(
             edge.parent_label_raw for edge in parents if edge.parent_label_raw.startswith("input.")
         )
@@ -1577,7 +1483,7 @@ class PaddleBackend:
                 func_name=func_event_input.func_name,
                 func_qualname=func_event_input.func_qualname,
                 func_call_id=func_event_input.func_call_id,
-                code_context=(),
+                code_context=paddle_code_context(session, kind),
                 func_duration=None,
                 flops_forward=None,
                 flops_backward=None,
@@ -1837,7 +1743,7 @@ class PaddleBackend:
     def _attach_object_module_logs(self, trace: Trace, tree: PaddleModuleTree) -> None:
         """Build public module logs for a Paddle object-module trace."""
 
-        attach_object_module_logs(
+        attach_object_module_logs_with_returns(
             trace,
             tree,
             normalize_module_calls=normalize_op_module_calls,
@@ -1920,13 +1826,13 @@ class PaddleBackend:
         in_dynamic_mode = getattr(paddle, "in_dynamic_mode", None)
         if callable(in_dynamic_mode) and not in_dynamic_mode():
             raise BackendUnsupportedError(
-                "Paddle backend preview requires Paddle dygraph mode.",
+                "The Paddle backend requires Paddle dygraph mode.",
                 code=PADDLE_REFUSAL_RUNTIME_MODE,
             )
         in_pir_mode = getattr(paddle, "in_pir_mode", None)
         if callable(in_pir_mode) and in_pir_mode():
             raise BackendUnsupportedError(
-                "Paddle backend preview does not support PIR mode.",
+                "The Paddle backend does not support PIR mode.",
                 code=PADDLE_REFUSAL_RUNTIME_MODE,
             )
 
@@ -2102,12 +2008,11 @@ def _device_ref_from_paddle_place(place: object) -> DeviceRef | None:
 def _constant_capture_decision(label: str | None, op: Any) -> dict[str, Any]:
     """The decision for a closure-constant capture: an exempted leaf with a saved payload.
 
-    SPEC 2 rule 3 / FORKS F-L: a closure constant has no function and nothing
-    upstream to replay from; it is a leaf whose saved payload feeds its
-    consumers' replays. A missing payload still fails.
+    SPEC 2 rule 3 / FORKS F-L: a closure constant has no function and nothing upstream to
+    replay from; its saved (or replay-visible) payload feeds its consumers. None still fails.
     """
 
-    if not bool(getattr(op, "has_saved_activation", False)) or op.out is None:
+    if replay_payload(op) is None:
         return validation_decision(
             label, OUTCOME_FAILED, REASON_PARENT_PAYLOAD_MISSING, "constant has no payload"
         )
@@ -2365,14 +2270,20 @@ def _replace_paddle_tensors_at_paths(
     return output
 
 
-def _reject_extra_kwargs(extra_kwargs: dict[str, Any]) -> None:
-    """Reject explicit unsupported public kwargs that reach Paddle capture."""
+def _reject_extra_kwargs(
+    extra_kwargs: dict[str, Any], capture: Any, save_predicate: object, grad_options: object
+) -> _stream_capture.PaddleCaptureMode:
+    """Take the admitted payload modes (retention: static save= selectors), reject the rest."""
 
+    static = save_predicate is not None and not needs_post_save_predicate(save_predicate)
+    retained = save_predicate if static and grad_options is None else None
+    mode = _stream_capture.pop_capture_mode(capture, extra_kwargs, retained, save_predicate)
     reject_extra_trace_kwargs(
         extra_kwargs,
         PADDLE_EXTRA_KWARG_POLICY,
         spec=get_backend_spec("paddle"),
     )
+    return mode
 
 
 class _PaddleIntermediateTapObserver:
@@ -2534,7 +2445,7 @@ def _paddle_trace_intermediate_signatures(
             parent_labels=tuple(
                 final_to_raw.get(str(parent), str(parent)) for parent in getattr(op, "parents", ())
             ),
-            module_stack=tuple(str(module) for module in getattr(op, "modules", ())),
+            module_stack=strip_root_frames(getattr(op, "modules", ())),
         )
         groups[signature].append(op)
     return groups
@@ -2627,18 +2538,17 @@ def _paddle_replay_module_stack(value: object) -> tuple[str, ...]:
     Returns
     -------
     tuple[str, ...]
-        Module-call labels in ``address:call_index`` form.
+        Module-call labels in ``address:call_index`` form, without the root call's
+        frame (dropped from finalized op fields too).
     """
 
     labels: list[str] = []
     for item in value if isinstance(value, Sequence) else ():
         address = getattr(item, "address", None)
         call_index = getattr(item, "call_index", None)
-        if address is not None and call_index is not None:
-            labels.append(f"{address}:{int(call_index)}")
-        else:
-            labels.append(str(item))
-    return tuple(labels)
+        known = address is not None and call_index is not None
+        labels.append(f"{address}:{int(call_index or 0)}" if known else str(item))
+    return strip_root_frames(labels)
 
 
 def _is_scalar_paddle_tensor(value: Any) -> bool:

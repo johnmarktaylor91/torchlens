@@ -1,4 +1,4 @@
-"""TensorFlow backend preview with eager op-callback capture."""
+"""TensorFlow backend with eager op-callback capture."""
 
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ from ..._data_classes.param import ParamAccessor
 from ..._data_classes.trace import Trace
 from ..._deprecations import MISSING, MissingType
 from ..._ir.capture_events import CaptureEvents
-from ..._output_slot import returned
+from ..._output_slot import returned, stopped
 from ..._postprocess._materialize import materialize_from_events
 from ..._postprocess._selective_save import (
     _STATIC_SELECTOR_KINDS,
@@ -32,7 +32,7 @@ from .._facet_recipes import attach_facet_recipes, pop_facet_recipes
 from .._finalize import (
     attach_function_root_module,
     attach_module_owned_op_params,
-    attach_object_module_logs,
+    attach_object_module_logs_with_returns,
     finalize_single_pass_trace,
     mark_output_label,
     normalize_op_module_calls,
@@ -49,7 +49,11 @@ from .._options import (
     resolve_optional_capture_field,
 )
 from ..registry import BackendUnsupportedError, get_backend_spec
+from ._capture_hooks import after_forward, forward_hooks
+from ._grad_sites import arm_tf_grad_sites
+from ._halt import refuse_static_halt
 from .funcgraph import capture_static_funcgraph
+from .interventions import finish_halt, run_wired_session, wire_eager_session
 from .modules import TFModuleTree, discover_tf_module_tree, tf_param_logs
 from .op_callback_capture import TFEagerCaptureSession, warm_up_tf_callable
 
@@ -84,10 +88,10 @@ class TFCallPlan:
 
 
 class TFBackend:
-    """TensorFlow eager op-callback backend preview."""
+    """TensorFlow eager op-callback backend."""
 
     name = "tf"
-    supports_backward_capture = False
+    supports_backward_capture = True
 
     def capture_trace(
         self,
@@ -217,18 +221,12 @@ class TFBackend:
         grad_options = default_if_missing(grad_options, None)
         intervene = default_if_missing(intervene, None)
         save_predicate = _pop_tf_save_predicate({"save": save})
-        facet_recipes = _reject_unimplemented_intervention_options(extra_kwargs)
+        halt = pop_stop_directive(extra_kwargs)
+        facet_recipes = pop_facet_recipes(extra_kwargs)
         _reject_extra_kwargs(extra_kwargs)
-        if intervene is not None and grad_options is not None:
-            raise BackendUnsupportedError(
-                "tf backend does not combine intervene= with grad_options=; the "
-                "derived-gradient replay reruns the un-intervened forward and would "
-                "always refuse on output divergence. Capture the two surfaces in "
-                "separate traces."
-            )
         if random_seed is not None:
             raise BackendUnsupportedError(
-                "tf backend preview does not support random_seed; use tf.random.set_seed(...) "
+                "the tf backend does not support random_seed; use tf.random.set_seed(...) "
                 "outside tl.trace or pass explicit RNG state through the model/input surface."
             )
         _reject_unsupported_options(
@@ -249,6 +247,34 @@ class TFBackend:
         )
         plan = self.normalize_call(model=model, input_args=input_args, input_kwargs=input_kwargs)
         tf = self._import_tensorflow()
+        new_trace = partial(
+            self._new_trace,
+            model=model,
+            output_device=output_device,
+            activation_transform=activation_transform,
+            save_raw_activations=save_raw_activations,
+            detach_saved_activations=detach_saved_activations,
+            save_grads=save_grads,
+            seed=random_seed,
+            num_context_lines=num_context_lines,
+            save_args=save_arg_values,
+            save_source_context=save_code_context,
+            save_rng=save_rng_states,
+            recurrence_detection=recurrence_detection,
+            compute_input_output_distances=compute_input_output_distances,
+            verbose=verbose,
+            backward_ready=backward_ready,
+            name=name,
+            transform=transform,
+            raw_input=raw_input,
+            save_raw_input=save_raw_input,
+            batch_render=batch_render,
+            output_transform=output_transform,
+            save_transformed_output=save_transformed_output,
+            layer_visualizers=layer_visualizers,
+            save_visualizations=save_visualizations,
+            tf=tf,
+        )
         if plan.mode == "graph_only":
             if grad_options is not None:
                 raise BackendUnsupportedError(
@@ -263,33 +289,8 @@ class TFBackend:
                     "wrap layer cannot substitute into. Trace an eager-executable "
                     "callable instead."
                 )
-            trace = self._new_trace(
-                model=model,
-                output_device=output_device,
-                activation_transform=activation_transform,
-                save_raw_activations=save_raw_activations,
-                detach_saved_activations=detach_saved_activations,
-                save_grads=save_grads,
-                seed=random_seed,
-                num_context_lines=num_context_lines,
-                save_args=save_arg_values,
-                save_source_context=save_code_context,
-                save_rng=save_rng_states,
-                recurrence_detection=recurrence_detection,
-                compute_input_output_distances=compute_input_output_distances,
-                verbose=verbose,
-                backward_ready=backward_ready,
-                name=name,
-                transform=transform,
-                raw_input=raw_input,
-                save_raw_input=save_raw_input,
-                batch_render=batch_render,
-                output_transform=output_transform,
-                save_transformed_output=save_transformed_output,
-                layer_visualizers=layer_visualizers,
-                save_visualizations=save_visualizations,
-                tf=tf,
-            )
+            refuse_static_halt(halt, plan.reason)
+            trace = new_trace()
             trace.capture_events = CaptureEvents()
             trace._provenance_start_time = time.time()
             static_result = capture_static_funcgraph(
@@ -333,33 +334,7 @@ class TFBackend:
         module_tree = discover_tf_module_tree(model, tf)
         if not use_object_module:
             module_tree = None
-        trace = self._new_trace(
-            model=model,
-            output_device=output_device,
-            activation_transform=activation_transform,
-            save_raw_activations=save_raw_activations,
-            detach_saved_activations=detach_saved_activations,
-            save_grads=save_grads,
-            seed=random_seed,
-            num_context_lines=num_context_lines,
-            save_args=save_arg_values,
-            save_source_context=save_code_context,
-            save_rng=save_rng_states,
-            recurrence_detection=recurrence_detection,
-            compute_input_output_distances=compute_input_output_distances,
-            verbose=verbose,
-            backward_ready=backward_ready,
-            name=name,
-            transform=transform,
-            raw_input=raw_input,
-            save_raw_input=save_raw_input,
-            batch_render=batch_render,
-            output_transform=output_transform,
-            save_transformed_output=save_transformed_output,
-            layer_visualizers=layer_visualizers,
-            save_visualizations=save_visualizations,
-            tf=tf,
-        )
+        trace = new_trace()
         session = TFEagerCaptureSession(
             tf=tf,
             callable_obj=plan.callable_obj,
@@ -369,27 +344,8 @@ class TFBackend:
             save_payloads=True,
             save_predicate=save_predicate,
         )
-        intervention_plan = None
-        if intervene is not None:
-            from .interventions import (
-                apply_tf_module_intervention,
-                audit_tf_site_reachability,
-                normalize_tf_interventions,
-                tf_intervention_wrap,
-            )
-
-            intervention_plan = normalize_tf_interventions(intervene, tf)
-            if intervention_plan.module_sites and module_tree is None:
-                raise BackendUnsupportedError(
-                    "tf module-boundary interventions (tl.module/tl.in_module "
-                    "conditions) require object-module attribution; this capture "
-                    "entry discovered no Keras/tf.Module tree."
-                )
-            # The session calls the hook as (frame, module_type, output,
-            # module_stack): the substitution's own trailing parameters.
-            session.module_exit_hook = partial(
-                apply_tf_module_intervention, intervention_plan, session, tf, trace
-            )
+        session.retain_live_tensors = bool(backward_ready)  # S1: release once edges are recorded
+        wiring = wire_eager_session(trace, session, intervene, halt)
         trace.capture_events = CaptureEvents()
         trace._provenance_start_time = time.time()
         # Admission-locked publication: a raw save/restore swap here silently
@@ -397,13 +353,9 @@ class TFBackend:
         # path reads the global raw) and could republish a finished trace on
         # restore, wedging later admissions. Concurrent capture now refuses
         # typed, matching the torch-vs-torch contract.
-        with _state.publish_active_trace(trace):
-            if intervention_plan is not None:
-                with tf_intervention_wrap(tf, intervention_plan, session):
-                    result = session.run()
-                audit_tf_site_reachability(intervention_plan, session)
-            else:
-                result = session.run()
+        hooks = {"save_rng": save_rng_states, "backward_ready": backward_ready}
+        with _state.publish_active_trace(trace), forward_hooks(session, **hooks) as hook_state:
+            result = run_wired_session(tf, session, wiring)
         if save_predicate is not None and session.save_predicate_match_count == 0:
             # TF gates retention per-op (the shared post-finalization resolver
             # never runs here), so the zero-match disclosure fires from the
@@ -412,10 +364,12 @@ class TFBackend:
             warn_zero_match_save_predicate("tf")
         trace._cost_forward_duration = Duration(time.time() - trace._provenance_start_time)
 
-        trace._output_slot = returned(result.output)
+        signal = result.stop_signal
+        trace._output_slot = stopped(signal.reason) if signal else returned(result.output)
         trace.transformed_output = (
             output_transform(result.output) if callable(output_transform) else None
         )
+        finish_halt(trace, wiring, signal)
         trace.capture_events = result.events
         trace._tf_unresolved_producers = result.unresolved_producers
         trace._tf_init_op_labels = result.init_op_labels
@@ -423,6 +377,7 @@ class TFBackend:
         _mark_outputs(trace, result.output, session.producer_by_ref)
         _reject_collapsed_graph_capture(result.op_type_counts)
         materialize_from_events(trace, trace.capture_events)
+        after_forward(trace, session, hook_state, backward_ready=backward_ready)
         delattr(trace, "capture_events")
         self._attach_param_logs(trace, module_tree)
         self._finish_trace(
@@ -445,7 +400,13 @@ class TFBackend:
                 captured_output=result.output,
                 grad_options=grad_options,
                 module_tree=module_tree,
+                intervene=intervene,
+                halt=halt,
             )
+        else:
+            arm_tf_grad_sites(
+                trace, tf
+            )  # a later trace.backward applies capture-time tl.grad sites
         attach_facet_recipes(trace, facet_recipes, backend_name="tf")
         freeze_trace_relation_views(trace)
         stamp_backend_finalized(trace)
@@ -926,37 +887,6 @@ class TFBackend:
         return bool(generic_function_type is not None and isinstance(value, generic_function_type))
 
 
-def _reject_unimplemented_intervention_options(kwargs: dict[str, Any]) -> Any:
-    """Refuse ``stop_after=`` and pop the facet recipes the tf preview attaches.
-
-    The ``can_intervene`` flag admits ``intervene=`` and ``stop_after=`` through the
-    shared option gate, so the unimplemented ``stop_after=`` refuses typed here in the
-    capture path instead of in the policy tables (where a True flag would classify it
-    as a self-contradictory registration). ``facets=`` is backend-neutral (the
-    ``facet_recipes`` record): its value is popped here and snapshotted onto the
-    finished trace.
-
-    Parameters
-    ----------
-    kwargs
-        Extra public kwargs forwarded to the TensorFlow backend.
-
-    Returns
-    -------
-    Any
-        The facet recipes to attach, or ``None`` when none were requested.
-    """
-
-    halt_value = pop_stop_directive(kwargs)
-    if halt_value is not None:
-        raise BackendUnsupportedError(
-            "tf backend interventions support intervene= only; trace(stop_after=...) needs "
-            "partial-forward finalization semantics the tf preview does not "
-            "implement. Use the PyTorch backend for stop_after."
-        )
-    return pop_facet_recipes(kwargs)
-
-
 def _reject_extra_kwargs(kwargs: dict[str, Any]) -> None:
     """Reject unsupported extra public trace kwargs.
 
@@ -1229,7 +1159,7 @@ def _attach_object_module_logs(trace: Trace, tree: TFModuleTree) -> None:
         Populates module hierarchy logs.
     """
 
-    attach_object_module_logs(
+    attach_object_module_logs_with_returns(
         trace,
         tree,
         normalize_module_calls=normalize_op_module_calls,

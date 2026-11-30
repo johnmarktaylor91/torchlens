@@ -4,28 +4,43 @@ from __future__ import annotations
 
 import json
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass, replace
-from typing import Any, Literal, TypeAlias, cast
+from dataclasses import dataclass, field, replace
+from typing import Any, Literal, NoReturn, TypeAlias, cast
 
 from ..._ir.events import JaxEquationKind
 from .. import _entry_refusals as _refusals
 from ..registry import BackendUnsupportedError
-from ._source_path_components import _normalize_jax_source_path_component
-from .modules import decode_module_call_scope, decode_module_scope
-
-SAFE_JIT_NAMES = frozenset(
-    {
-        "_bernoulli",
-        "_normal",
-        "_normal_real",
-        "_one_hot",
-        "_randint",
-        "_uniform",
-        "_where",
-        "clip",
-        "relu",
-    }
+from ._interp_hooks import (
+    HookedCaptures,
+    InterpreterHalt,
+    InterpreterHooks,
+    binds_as_primitive,
+    dead_after,
 )
+from ._jaxpr_inlining import (
+    EFFECT_PRIMITIVES,
+    JIT_CALL_PARAM_NAMES,
+    PURE_JIT_CALL_PRIMITIVES,
+    _can_inline_call,
+    _closed_jaxpr_is_effect_free_and_const_free,
+    _closed_jaxpr_param,
+    _has_nested_jaxpr,
+    _nested_jaxpr_params,
+)
+from ._jit_consts import hoist_nested_jit_consts
+from ._module_stacks import (
+    CallNumbering,
+    _became_region,
+    _frame_stacks,
+    _inherited,
+    _scoped_inner,
+    _stamp_synthetic_stacks,
+    marked,
+    module_call_stack_from_eqn,
+    module_stack_from_eqn,
+)
+from ._source_path_components import _normalize_jax_source_path_component
+
 REJECTED_NESTED_PRIMITIVES = frozenset(
     {
         "cond",
@@ -34,23 +49,6 @@ REJECTED_NESTED_PRIMITIVES = frozenset(
         "scan",
         "while",
         "while_loop",
-    }
-)
-EFFECT_PRIMITIVES = frozenset({"debug_callback", "io_callback", "pure_callback"})
-PURE_JIT_CALL_PRIMITIVES = frozenset({"jit", "pjit"})
-JIT_CALL_PARAM_NAMES = frozenset(
-    {
-        "compiler_options_kvs",
-        "ctx_mesh",
-        "donated_invars",
-        "in_layouts",
-        "in_shardings",
-        "inline",
-        "jaxpr",
-        "keep_unused",
-        "name",
-        "out_layouts",
-        "out_shardings",
     }
 )
 
@@ -201,6 +199,13 @@ class JaxCaptureResult:
         Stable JAX outvar-string keys mapped to flattened capture indexes.
     inlined_call_primitives
         Names of pure call primitives expanded during interpretation.
+    released_capture_indices
+        Captures the retention policy did not keep.
+    halt_frontier
+        The capture a halt check matched (outputs are then empty), else ``None``.
+    module_call_renumbering
+        Trace-time module calls made outside any loop or jit body whose runtime call
+        index changed (``CallNumbering``), for the module tree and return ledger.
     """
 
     outputs: tuple[Any, ...]
@@ -208,6 +213,9 @@ class JaxCaptureResult:
     captures: tuple[JaxRuntimeCapture, ...]
     outvar_key_to_capture_index: Mapping[str, int]
     inlined_call_primitives: tuple[str, ...]
+    released_capture_indices: frozenset[int] = frozenset()
+    halt_frontier: JaxRuntimeCapture | None = None
+    module_call_renumbering: Mapping[tuple[str, int], int] = field(default_factory=dict)
 
 
 def derive_closed_jaxpr(fn: Any, args: Sequence[Any], static_argnums: Sequence[int] = ()) -> Any:
@@ -225,12 +233,18 @@ def derive_closed_jaxpr(fn: Any, args: Sequence[Any], static_argnums: Sequence[i
     Returns
     -------
     Any
-        ``jax.core.ClosedJaxpr`` on the installed JAX runtime.
+        ``jax.core.ClosedJaxpr`` on the installed JAX runtime. Constants that a
+        top-level ``jax.jit`` call closes over are hoisted to the top level
+        (``_jit_consts``), so they are recorded closure constants.
     """
 
     import jax
+    from jax.extend import core
 
-    return jax.make_jaxpr(fn, static_argnums=tuple(static_argnums))(*args)
+    closed = jax.make_jaxpr(fn, static_argnums=tuple(static_argnums))(*args)
+    return hoist_nested_jit_consts(
+        closed, core, call_primitives=PURE_JIT_CALL_PRIMITIVES, known_params=JIT_CALL_PARAM_NAMES
+    )
 
 
 def flatten_dynamic_args(
@@ -277,9 +291,15 @@ def reject_undeclared_consts(closed_jaxpr: Any) -> None:
     if consts:
         raise BackendUnsupportedError(
             "JAX backend found closed-jaxpr constants. Pass captured values as explicit "
-            "pytree leaves to fn(params, *inputs); hidden closure constants are unsupported "
-            "in this preview."
+            "pytree leaves to fn(params, *inputs); hidden closure constants are "
+            "unsupported here."
         )
+
+
+def _unedited_outputs(captures: Any, eqn: Any, outputs: tuple[Any, ...], stacks: Any) -> Any:
+    """Default equation hook: keep the primitive outputs."""
+
+    return outputs
 
 
 def interpret_closed_jaxpr_with_inlining(
@@ -290,6 +310,8 @@ def interpret_closed_jaxpr_with_inlining(
     jax_max_control_flow_unroll: int = 64,
     tap_values_by_capture_output: Mapping[tuple[int, int], Any] | None = None,
     replacement_values_by_capture_output: Mapping[tuple[int, int], Any] | None = None,
+    equation_hook: Callable[..., tuple[Any, ...]] | None = None,
+    hooks: InterpreterHooks | None = None,
 ) -> JaxCaptureResult:
     """Interpret a closed jaxpr while inlining safe pure call primitives.
 
@@ -313,6 +335,12 @@ def interpret_closed_jaxpr_with_inlining(
     replacement_values_by_capture_output
         Optional mapping from ``(capture_index, output_index)`` to boundary
         replacement values used only by oracle replays.
+    equation_hook
+        Optional ``hook(captures, eqn, outputs, (module_stack, module_call_stack))``
+        called per primitive equation before its outputs are written; returns
+        the outputs to write and capture (capture-time interventions).
+    hooks
+        Optional retention, halt and combiner-binding hooks (``_interp_hooks.py``).
 
     Returns
     -------
@@ -323,28 +351,17 @@ def interpret_closed_jaxpr_with_inlining(
     from jax.extend import core
 
     _assert_no_rejected_effects(closed_jaxpr)
-    captures: list[JaxRuntimeCapture] = []
+    equation_hook = equation_hook or _unedited_outputs
+    captures = HookedCaptures(hooks)
     inlined_calls: list[str] = []
+    numbering = CallNumbering()
     tap_values = {} if tap_values_by_capture_output is None else tap_values_by_capture_output
     replacement_values = (
         {} if replacement_values_by_capture_output is None else replacement_values_by_capture_output
     )
 
     def rewrite_outputs(capture_index: int, outputs: tuple[Any, ...]) -> tuple[Any, ...]:
-        """Apply optional replay-only replacements and zero taps to outputs.
-
-        Parameters
-        ----------
-        capture_index
-            Flattened capture index for the equation outputs.
-        outputs
-            Primitive or synthetic capture outputs.
-
-        Returns
-        -------
-        tuple[Any, ...]
-            Outputs to write into the interpreter environment.
-        """
+        """Apply optional replay-only replacements and zero taps to outputs."""
 
         rewritten = list(outputs)
         for output_index, output in enumerate(rewritten):
@@ -401,122 +418,33 @@ def interpret_closed_jaxpr_with_inlining(
         for var, arg in zip(inner.jaxpr.invars, args, strict=True):
             _write_env(env, var, arg, core)
 
+        dead = dead_after(inner.jaxpr, captures)
         for eqn_index, eqn in enumerate(inner.jaxpr.eqns):
+            for var in dead.get(eqn_index - 1, ()):
+                env.pop(var, None)
             primitive_name = eqn.primitive.name
             eqn_path = (*path, f"{eqn_index}:{primitive_name}")
-            if primitive_name == "scan":
+            if primitive_name in {"scan", "cond", "while", "while_loop"}:
                 _refusals.refuse_if_control_flow_rejected(jax_control_flow, primitive_name)
-                if jax_control_flow == "region":
-                    outputs = _interpret_region(
-                        eqn=eqn,
-                        env=env,
-                        core=core,
-                        path=eqn_path,
-                        inlined_depth=inlined_depth,
-                        captures=captures,
-                        jax_max_control_flow_unroll=jax_max_control_flow_unroll,
-                        unverified_reason="scan_region_requested",
-                        inherited_module_stack=inherited_module_stack,
-                        inherited_module_call_stack=inherited_module_call_stack,
-                        rewrite_outputs=rewrite_outputs,
-                    )
-                else:
-                    checkpoint = len(captures)
-                    try:
-                        outputs = _interpret_scan(
-                            eqn=eqn,
-                            env=env,
-                            core=core,
-                            path=eqn_path,
-                            inlined_depth=inlined_depth,
-                            captures=captures,
-                            interpret_inner=interpret_inner,
-                            jax_max_control_flow_unroll=jax_max_control_flow_unroll,
-                            control_capture_indices=control_capture_indices,
-                            rewrite_outputs=rewrite_outputs,
-                        )
-                    except ValueError as exc:
-                        if not _should_region_fallback(primitive_name, exc):
-                            raise
-                        del captures[checkpoint:]
-                        outputs = _interpret_region(
-                            eqn=eqn,
-                            env=env,
-                            core=core,
-                            path=eqn_path,
-                            inlined_depth=inlined_depth,
-                            captures=captures,
-                            jax_max_control_flow_unroll=jax_max_control_flow_unroll,
-                            unverified_reason="scan_length_exceeds_unroll_cap",
-                            inherited_module_stack=inherited_module_stack,
-                            inherited_module_call_stack=inherited_module_call_stack,
-                            rewrite_outputs=rewrite_outputs,
-                        )
-                for var, value in zip(eqn.outvars, outputs, strict=True):
-                    _write_env(env, var, value, core)
-                continue
-            if primitive_name == "cond":
-                _refusals.refuse_if_control_flow_rejected(jax_control_flow, primitive_name)
-                outputs = _interpret_cond(
-                    eqn=eqn,
-                    env=env,
-                    core=core,
-                    path=eqn_path,
-                    inlined_depth=inlined_depth,
-                    captures=captures,
-                    interpret_inner=interpret_inner,
+                common = {"env": env, "core": core, "path": eqn_path, "captures": captures}
+                common["inlined_depth"] = inlined_depth
+                stacks = _frame_stacks(eqn, inherited_module_stack, inherited_module_call_stack)
+                scoped = _scoped_inner(interpret_inner, stacks, numbering)
+                numbering_state, start = numbering.snapshot(), len(captures)
+                outputs = _interpret_control_flow(
+                    eqn,
+                    jax_control_flow,
+                    loop_kwargs={**common, "interpret_inner": scoped},
+                    region_kwargs={
+                        **common,
+                        "jax_max_control_flow_unroll": jax_max_control_flow_unroll,
+                        **_inherited(numbering.number(stacks)),
+                        "rewrite_outputs": rewrite_outputs,
+                    },
                     control_capture_indices=control_capture_indices,
                 )
-                for var, value in zip(eqn.outvars, outputs, strict=True):
-                    _write_env(env, var, value, core)
-                continue
-            if primitive_name in {"while", "while_loop"}:
-                _refusals.refuse_if_control_flow_rejected(jax_control_flow, primitive_name)
-                if jax_control_flow == "region":
-                    outputs = _interpret_region(
-                        eqn=eqn,
-                        env=env,
-                        core=core,
-                        path=eqn_path,
-                        inlined_depth=inlined_depth,
-                        captures=captures,
-                        jax_max_control_flow_unroll=jax_max_control_flow_unroll,
-                        unverified_reason="while_region_requested",
-                        inherited_module_stack=inherited_module_stack,
-                        inherited_module_call_stack=inherited_module_call_stack,
-                        rewrite_outputs=rewrite_outputs,
-                    )
-                else:
-                    checkpoint = len(captures)
-                    try:
-                        outputs = _interpret_while(
-                            eqn=eqn,
-                            env=env,
-                            core=core,
-                            path=eqn_path,
-                            inlined_depth=inlined_depth,
-                            captures=captures,
-                            interpret_inner=interpret_inner,
-                            jax_max_control_flow_unroll=jax_max_control_flow_unroll,
-                            control_capture_indices=control_capture_indices,
-                        )
-                    except ValueError as exc:
-                        if not _should_region_fallback(primitive_name, exc):
-                            raise
-                        del captures[checkpoint:]
-                        outputs = _interpret_region(
-                            eqn=eqn,
-                            env=env,
-                            core=core,
-                            path=eqn_path,
-                            inlined_depth=inlined_depth,
-                            captures=captures,
-                            jax_max_control_flow_unroll=jax_max_control_flow_unroll,
-                            unverified_reason="while_iteration_count_exceeds_unroll_cap",
-                            inherited_module_stack=inherited_module_stack,
-                            inherited_module_call_stack=inherited_module_call_stack,
-                            rewrite_outputs=rewrite_outputs,
-                        )
+                if _became_region(captures, start, eqn_path):
+                    numbering.restore(numbering_state)
                 for var, value in zip(eqn.outvars, outputs, strict=True):
                     _write_env(env, var, value, core)
                 continue
@@ -531,8 +459,9 @@ def interpret_closed_jaxpr_with_inlining(
                     captures=captures,
                     jax_max_control_flow_unroll=jax_max_control_flow_unroll,
                     unverified_reason="custom_vjp_forward_region",
-                    inherited_module_stack=inherited_module_stack,
-                    inherited_module_call_stack=inherited_module_call_stack,
+                    **_inherited(
+                        numbering.number((inherited_module_stack, inherited_module_call_stack))
+                    ),
                     rewrite_outputs=rewrite_outputs,
                 )
                 for var, value in zip(eqn.outvars, outputs, strict=True):
@@ -563,30 +492,26 @@ def interpret_closed_jaxpr_with_inlining(
                         primitive=primitive_name,
                     )
                 inlined_calls.append(primitive_name)
-                outputs = interpret_inner(
-                    nested,
-                    inputs,
-                    eqn_path,
-                    inlined_depth + 1,
-                    control_capture_indices,
-                    module_stack_from_eqn(eqn) or inherited_module_stack,
-                    module_call_stack_from_eqn(eqn) or inherited_module_call_stack,
+                stacks = _frame_stacks(eqn, inherited_module_stack, inherited_module_call_stack)
+                run = (nested, inputs, eqn_path, inlined_depth + 1, control_capture_indices)
+                # One runtime call per bind: a cached jitted body bound twice is two runs.
+                outputs = marked(
+                    numbering, len(stacks[1]), eqn_path, interpret_inner, (*run, *stacks)
                 )
                 for var, value in zip(eqn.outvars, outputs, strict=True):
                     _write_env(env, var, value, core)
                 continue
-            if _has_nested_jaxpr(eqn, core):
+            if _has_nested_jaxpr(eqn, core) and not binds_as_primitive(primitive_name, hooks):
                 _refusals.refuse_nested_jaxpr(primitive_name)
             result = eqn.primitive.bind(*inputs, **eqn.params)
             outputs = tuple(result if eqn.primitive.multiple_results else (result,))
-            capture_index = len(captures)
-            outputs = rewrite_outputs(capture_index, outputs)
+            stacks = numbering.number(
+                _frame_stacks(eqn, inherited_module_stack, inherited_module_call_stack)
+            )
+            equation_module_stack, equation_module_call_stack = stacks
+            outputs = equation_hook(captures, eqn, rewrite_outputs(len(captures), outputs), stacks)
             for var, value in zip(eqn.outvars, outputs, strict=True):
                 _write_env(env, var, value, core)
-            equation_module_stack = module_stack_from_eqn(eqn) or inherited_module_stack
-            equation_module_call_stack = (
-                module_call_stack_from_eqn(eqn) or inherited_module_call_stack
-            )
             captures.append(
                 JaxEquationCapture(
                     index=len(captures),
@@ -609,18 +534,148 @@ def interpret_closed_jaxpr_with_inlining(
             )
         return tuple(_read_env(env, var, core) for var in inner.jaxpr.outvars)
 
-    outputs = interpret_inner(closed_jaxpr, flat_args, ("root",), 0)
-    ordered_captures = tuple(captures)
-    equations = tuple(
-        capture for capture in ordered_captures if isinstance(capture, JaxEquationCapture)
+    halt_frontier: Any = None
+    try:
+        outputs = interpret_inner(closed_jaxpr, flat_args, ("root",), 0)
+    except InterpreterHalt as halt:
+        outputs, halt_frontier = (), halt.capture
+    return replace(
+        _capture_result(outputs, tuple(captures), inlined_calls, captures, halt_frontier),
+        module_call_renumbering=dict(numbering.renamed),
     )
+
+
+def interpret_pullback_jaxpr(
+    closed_jaxpr: Any,
+    flat_args: Sequence[Any],
+    *,
+    equation_hook: Callable[..., tuple[Any, ...]] | None = None,
+    jax_max_control_flow_unroll: int = 64,
+) -> JaxCaptureResult:
+    """Interpret a backward (pullback) jaxpr with the forward interpreter.
+
+    The same loop, captures and control-flow unrolling as the forward capture, except
+    that primitives whose nested jaxpr is an element combiner (``scatter-add`` and the
+    like, which transposes emit) bind as ordinary primitives.
+
+    Parameters
+    ----------
+    closed_jaxpr
+        Closed pullback jaxpr, for example ``jax.make_jaxpr(pullback)(seed)``.
+    flat_args
+        Its flat inputs.
+    equation_hook
+        Optional per-equation hook, as in :func:`interpret_closed_jaxpr_with_inlining`.
+    jax_max_control_flow_unroll
+        Unroll cap for ``scan``/``while`` in the pullback.
+
+    Returns
+    -------
+    JaxCaptureResult
+        Outputs and one capture per backward equation, in program order. The
+        ``equation_hook`` receives each equation, so a caller can read its
+        ``source_info.name_stack`` (for example ``tlb_`` scopes) as it runs.
+    """
+
+    return interpret_closed_jaxpr_with_inlining(
+        closed_jaxpr,
+        flat_args,
+        jax_max_control_flow_unroll=jax_max_control_flow_unroll,
+        equation_hook=equation_hook,
+        hooks=InterpreterHooks(bind_combiners=True),
+    )
+
+
+def _capture_result(
+    outputs: tuple[Any, ...],
+    ordered: tuple[JaxRuntimeCapture, ...],
+    inlined_calls: Sequence[str],
+    captures: HookedCaptures,
+    halt_frontier: JaxRuntimeCapture | None,
+) -> JaxCaptureResult:
+    """Package one interpreter run."""
+
     return JaxCaptureResult(
         outputs=outputs,
-        equations=equations,
-        captures=ordered_captures,
-        outvar_key_to_capture_index=_outvar_key_to_capture_index(ordered_captures),
+        equations=tuple(c for c in ordered if isinstance(c, JaxEquationCapture)),
+        captures=ordered,
+        outvar_key_to_capture_index=_outvar_key_to_capture_index(ordered),
         inlined_call_primitives=tuple(inlined_calls),
+        released_capture_indices=frozenset(captures.released),
+        halt_frontier=halt_frontier,
     )
+
+
+_REGION_REASONS = {
+    "scan": ("scan_region_requested", "scan_length_exceeds_unroll_cap"),
+    "while": ("while_region_requested", "while_iteration_count_exceeds_unroll_cap"),
+}
+
+
+def _interpret_control_flow(
+    eqn: Any,
+    jax_control_flow: str,
+    *,
+    loop_kwargs: dict[str, Any],
+    region_kwargs: dict[str, Any],
+    control_capture_indices: tuple[int, ...],
+) -> tuple[Any, ...]:
+    """Dispatch one ``scan``/``cond``/``while`` equation by control-flow mode.
+
+    ``cond`` always interprets the taken branch. ``scan`` and ``while`` import a region
+    under ``"region"`` mode, else unroll, falling back to a region (and dropping the
+    partial unroll's captures) when the unroll cap is exceeded.
+    """
+
+    captures = loop_kwargs["captures"]
+    start = len(captures)
+    try:
+        return _dispatch_control_flow(
+            eqn,
+            jax_control_flow,
+            loop_kwargs=loop_kwargs,
+            region_kwargs=region_kwargs,
+            control_capture_indices=control_capture_indices,
+        )
+    finally:
+        stacks = (
+            region_kwargs["inherited_module_stack"],
+            region_kwargs["inherited_module_call_stack"],
+        )
+        _stamp_synthetic_stacks(captures, start, stacks)
+
+
+def _dispatch_control_flow(
+    eqn: Any,
+    jax_control_flow: str,
+    *,
+    loop_kwargs: dict[str, Any],
+    region_kwargs: dict[str, Any],
+    control_capture_indices: tuple[int, ...],
+) -> tuple[Any, ...]:
+    """Run one control-flow equation in the requested mode (see ``_interpret_control_flow``)."""
+
+    name = eqn.primitive.name
+    kwargs = {**loop_kwargs, "control_capture_indices": control_capture_indices}
+    if name == "cond":
+        return _interpret_cond(eqn=eqn, **kwargs)
+    requested, over_cap = _REGION_REASONS["scan" if name == "scan" else "while"]
+    if jax_control_flow == "region":
+        return _interpret_region(eqn=eqn, unverified_reason=requested, **region_kwargs)
+    kwargs["jax_max_control_flow_unroll"] = region_kwargs["jax_max_control_flow_unroll"]
+    captures = loop_kwargs["captures"]
+    checkpoint = len(captures)
+    try:
+        if name == "scan":
+            return _interpret_scan(
+                eqn=eqn, rewrite_outputs=region_kwargs["rewrite_outputs"], **kwargs
+            )
+        return _interpret_while(eqn=eqn, **kwargs)
+    except ValueError as exc:
+        if not _should_region_fallback(name, exc):
+            raise
+        del captures[checkpoint:]
+        return _interpret_region(eqn=eqn, unverified_reason=over_cap, **region_kwargs)
 
 
 def _outvar_key_to_capture_index(
@@ -1464,9 +1519,7 @@ def reject_attributed_module_strict_control_flow(closed_jaxpr: Any) -> None:
             primitive_name = eqn.primitive.name
             if module_stack and eqn.effects:
                 _raise_attributed_strict_error(
-                    primitive_name,
-                    module_stack[-1],
-                    suffix=f"effects={eqn.effects}",
+                    primitive_name, module_stack[-1], effects=eqn.effects
                 )
             if module_stack and _is_strict_rejected_attributed_primitive(eqn):
                 _raise_attributed_strict_error(primitive_name, module_stack[-1])
@@ -1480,92 +1533,13 @@ def reject_attributed_module_strict_control_flow(closed_jaxpr: Any) -> None:
     visit(closed_jaxpr)
 
 
-def module_stack_from_eqn(eqn: Any) -> tuple[str, ...]:
-    """Return the TorchLens module stack encoded on one JAX equation.
-
-    Parameters
-    ----------
-    eqn
-        JAX equation whose source metadata may carry a name stack.
-
-    Returns
-    -------
-    tuple[str, ...]
-        Decoded module addresses in outer-to-inner order.
-    """
-
-    source_info = getattr(eqn, "source_info", None)
-    return module_stack_from_name_stack(getattr(source_info, "name_stack", None))
-
-
-def module_call_stack_from_eqn(eqn: Any) -> tuple[tuple[str, int], ...]:
-    """Return the TorchLens module-call stack encoded on one JAX equation.
-
-    Parameters
-    ----------
-    eqn
-        JAX equation whose source metadata may carry a name stack.
-
-    Returns
-    -------
-    tuple[tuple[str, int], ...]
-        Decoded module calls in outer-to-inner order.
-    """
-
-    source_info = getattr(eqn, "source_info", None)
-    return module_call_stack_from_name_stack(getattr(source_info, "name_stack", None))
-
-
-def module_stack_from_name_stack(name_stack: Any) -> tuple[str, ...]:
-    """Decode TorchLens module markers from a JAX ``NameStack``.
-
-    Parameters
-    ----------
-    name_stack
-        JAX source-info name stack, or ``None``.
-
-    Returns
-    -------
-    tuple[str, ...]
-        Module addresses in outer-to-inner order.
-    """
-
-    stack = getattr(name_stack, "stack", ())
-    decoded: list[str] = []
-    for component in stack:
-        name = getattr(component, "name", str(component))
-        address = decode_module_scope(str(name))
-        if address is not None and (not decoded or decoded[-1] != address):
-            decoded.append(address)
-    return tuple(decoded)
-
-
-def module_call_stack_from_name_stack(name_stack: Any) -> tuple[tuple[str, int], ...]:
-    """Decode TorchLens module-call markers from a JAX ``NameStack``.
-
-    Parameters
-    ----------
-    name_stack
-        JAX source-info name stack, or ``None``.
-
-    Returns
-    -------
-    tuple[tuple[str, int], ...]
-        Module-call pairs in outer-to-inner order.
-    """
-
-    stack = getattr(name_stack, "stack", ())
-    decoded: list[tuple[str, int]] = []
-    for component in stack:
-        name = getattr(component, "name", str(component))
-        call = decode_module_call_scope(str(name))
-        if call is not None and (not decoded or decoded[-1] != call):
-            decoded.append(call)
-    return tuple(decoded)
-
-
 def _is_strict_rejected_attributed_primitive(eqn: Any) -> bool:
-    """Return whether an attributed equation is rejected by B2a strict mode.
+    """Return whether an attributed equation is outside the module-attribution surface.
+
+    ``jit``/``pjit`` calls, ``cond``, ``scan`` and ``while`` inside attributed modules are
+    interpreted with the enclosing module scope threaded into their nested jaxprs.
+    Rematerialization (``jax.checkpoint``), custom-VJP regions and ``shard_map`` stay
+    refused.
 
     Parameters
     ----------
@@ -1575,55 +1549,47 @@ def _is_strict_rejected_attributed_primitive(eqn: Any) -> bool:
     Returns
     -------
     bool
-        True when the primitive is outside the strict attributed-module surface.
+        True when the primitive is outside the attributed-module surface.
     """
 
-    primitive_name = eqn.primitive.name
-    if primitive_name == "jit" and eqn.params.get("name") in SAFE_JIT_NAMES:
-        return False
-    return primitive_name in {
-        "cond",
-        "custom_vjp_call",
-        "jit",
-        "pjit",
-        "remat2",
-        "scan",
-        "shard_map",
-        "while",
-        "while_loop",
-    }
+    return eqn.primitive.name in {"checkpoint", "custom_vjp_call", "remat2", "shard_map"}
 
 
 def _raise_attributed_strict_error(
     primitive_name: str,
     module_address: str,
     *,
-    suffix: str | None = None,
-) -> None:
-    """Raise the B2a strict-mode module-attribution error.
+    effects: Any = None,
+) -> NoReturn:
+    """Raise the typed refusal for a primitive outside the attributed-module surface.
 
     Parameters
     ----------
     primitive_name
-        JAX primitive that crossed the strict surface.
+        JAX primitive outside the attributed-module surface.
     module_address
         Deepest owning TorchLens module address.
-    suffix
-        Optional extra diagnostic text.
+    effects
+        The equation's effects, when effects are the cause.
 
     Raises
     ------
-    ValueError
-        Always raised with actionable module guidance.
+    BackendUnsupportedError
+        Always (a ``ValueError`` subclass): code ``jax_effects_unsupported`` for
+        effects, else ``jax_nested_primitive_unsupported``. A note names the module.
     """
 
-    detail = f" ({suffix})" if suffix else ""
-    raise ValueError(
-        "JAX pytree_module strict mode does not support "
-        f"{primitive_name!r} inside attributed module {module_address!r}{detail}. "
-        "Move the transform/control-flow outside the attributed module, capture the raw "
-        "function_root callable, or wait for widened attribution support."
-    )
+    try:
+        if effects is not None:
+            _refusals.refuse_equation_effects(primitive_name, effects)
+        _refusals.refuse_nested_primitive(primitive_name)
+    except BackendUnsupportedError as exc:
+        exc.add_note(
+            f"JAX pytree_module strict mode does not support {primitive_name!r} inside "
+            f"attributed module {module_address!r}; move it outside the attributed module "
+            "or capture the raw function_root callable."
+        )
+        raise
 
 
 def jax_equivalence_key(capture: JaxEquationCapture) -> str:
@@ -1648,31 +1614,6 @@ def jax_equivalence_key(capture: JaxEquationCapture) -> str:
         "source_path": normalize_jax_source_path(capture.source_path),
     }
     return "jax:" + json.dumps(payload, sort_keys=True, separators=(",", ":"))
-
-
-def _nested_jaxpr_params(eqn: Any, core: Any) -> tuple[Any, ...]:
-    """Return nested closed-jaxpr parameters on an equation.
-
-    Parameters
-    ----------
-    eqn
-        JAX equation to inspect.
-    core
-        Imported JAX core module.
-
-    Returns
-    -------
-    tuple[Any, ...]
-        Nested closed-jaxpr-like parameters.
-    """
-
-    nested: list[Any] = []
-    for value in eqn.params.values():
-        if isinstance(value, core.ClosedJaxpr):
-            nested.append(value)
-        elif isinstance(value, (tuple, list)):
-            nested.extend(item for item in value if isinstance(item, core.ClosedJaxpr))
-    return tuple(nested)
 
 
 def normalize_jax_source_path(source_path: Sequence[str]) -> tuple[str, ...]:
@@ -2170,285 +2111,6 @@ def _write_env(env: dict[Any, Any], var: Any, value: Any, core: Any) -> None:
         is_drop = type(var).__name__ == "DropVar"
     if not is_drop:
         env[var] = value
-
-
-def _closed_jaxpr_param(eqn: Any, core: Any) -> Any | None:
-    """Return a nested closed jaxpr parameter for recognized call primitives.
-
-    Parameters
-    ----------
-    eqn
-        Jaxpr equation.
-    core
-        Imported JAX core module.
-
-    Returns
-    -------
-    Any | None
-        Nested closed jaxpr, if recognized.
-    """
-
-    if eqn.primitive.name in PURE_JIT_CALL_PRIMITIVES:
-        nested = eqn.params.get("jaxpr")
-    elif eqn.primitive.name == "custom_jvp_call":
-        nested = eqn.params.get("call_jaxpr")
-    else:
-        return None
-    if isinstance(nested, core.ClosedJaxpr):
-        return nested
-    return None
-
-
-def _has_nested_jaxpr(eqn: Any, core: Any) -> bool:
-    """Return whether an equation contains any nested jaxpr parameter.
-
-    Parameters
-    ----------
-    eqn
-        Jaxpr equation.
-    core
-        Imported JAX core module.
-
-    Returns
-    -------
-    bool
-        True when any parameter contains a nested jaxpr.
-    """
-
-    def contains(value: Any) -> bool:
-        """Recursively inspect a value for jaxpr-like objects.
-
-        Parameters
-        ----------
-        value
-            Candidate parameter value.
-
-        Returns
-        -------
-        bool
-            True when ``value`` contains a jaxpr-like object.
-        """
-
-        if isinstance(value, core.ClosedJaxpr | core.Jaxpr):
-            return True
-        if hasattr(value, "jaxpr") and isinstance(getattr(value, "jaxpr"), core.Jaxpr):
-            return True
-        if isinstance(value, Mapping):
-            return any(contains(child) for child in value.values())
-        if isinstance(value, tuple | list):
-            return any(contains(child) for child in value)
-        return False
-
-    return any(contains(value) for value in eqn.params.values())
-
-
-def _custom_jvp_call_is_inlinable(eqn: Any, core: Any) -> bool:
-    """Return whether a ``custom_jvp_call`` primal is safe to inline.
-
-    A ``jax.custom_jvp`` wrapper customizes DERIVATIVES only; the equation's
-    ``call_jaxpr`` is the exact forward primal, so interpreting it inline is
-    forward-faithful by construction.  Inlining is accepted when the primal
-    frame is recursively effect-free and closes over no constants -- the same
-    purity bar nested JIT calls must pass.  This covers both library shapes
-    in the wild: a jit/pjit-wrapped primal (``jax.nn.relu``; the former
-    name-allowlist check required the literal primitive name ``"jit"``, which
-    modern JAX spells ``"pjit"``) and a flat primitive primal
-    (``jax.nn.softplus``).  The replay oracle still validates every inlined
-    equation numerically, so a primal whose forward disagreed with the
-    wrapper would fail validation rather than pass silently.
-
-    Parameters
-    ----------
-    eqn
-        Candidate equation.
-    core
-        Imported JAX core module.
-
-    Returns
-    -------
-    bool
-        True when the custom-JVP primal is provably pure and const-free.
-    """
-
-    nested = _closed_jaxpr_param(eqn, core)
-    if eqn.primitive.name != "custom_jvp_call" or nested is None:
-        return False
-    return _closed_jaxpr_is_effect_free_and_const_free(nested, core)
-
-
-def _can_inline_call(eqn: Any, core: Any) -> bool:
-    """Return whether a call equation is safe to inline.
-
-    Parameters
-    ----------
-    eqn
-        Candidate equation.
-    core
-        Imported JAX core module.
-
-    Returns
-    -------
-    bool
-        True when the equation matches the pure inlinable call surface.
-    """
-
-    if eqn.effects:
-        return False
-    nested = _closed_jaxpr_param(eqn, core)
-    if nested is None:
-        return False
-    if eqn.primitive.name in PURE_JIT_CALL_PRIMITIVES:
-        return _nested_jaxpr_is_pure_inlinable(eqn, nested, core)
-    if eqn.primitive.name == "custom_jvp_call":
-        return _custom_jvp_call_is_inlinable(eqn, core)
-    return False
-
-
-def _nested_jaxpr_is_pure_inlinable(eqn: Any, closed_jaxpr: Any, core: Any) -> bool:
-    """Return whether a nested JIT-shaped call is safe to inline.
-
-    Parameters
-    ----------
-    eqn
-        Candidate call equation carrying ``closed_jaxpr``.
-    closed_jaxpr
-        Nested closed jaxpr frame to inspect.
-    core
-        Imported JAX core module.
-
-    Returns
-    -------
-    bool
-        True when the nested call and all nested closed jaxprs have no
-        closure constants, effects, donation, explicit shardings, or unknown
-        call parameters.
-    """
-
-    if not _jit_call_params_are_known(eqn):
-        return False
-    if _has_donated_invars(eqn.params.get("donated_invars", ())):
-        return False
-    if not _jit_shardings_are_unspecified(eqn.params.get("in_shardings", ())):
-        return False
-    if not _jit_shardings_are_unspecified(eqn.params.get("out_shardings", ())):
-        return False
-    return _closed_jaxpr_is_effect_free_and_const_free(closed_jaxpr, core)
-
-
-def _jit_call_params_are_known(eqn: Any) -> bool:
-    """Return whether a JIT-shaped call uses only audited parameters.
-
-    Parameters
-    ----------
-    eqn
-        Candidate call equation.
-
-    Returns
-    -------
-    bool
-        True when all parameter names are part of the audited JIT-call frame.
-    """
-
-    return set(eqn.params) <= JIT_CALL_PARAM_NAMES
-
-
-def _has_donated_invars(donated_invars: Any) -> bool:
-    """Return whether any nested JIT input is donated.
-
-    Parameters
-    ----------
-    donated_invars
-        Donation flags from the JAX call equation.
-
-    Returns
-    -------
-    bool
-        True when any donation flag is truthy.
-    """
-
-    if isinstance(donated_invars, bool):
-        return donated_invars
-    if isinstance(donated_invars, Sequence):
-        return any(bool(flag) for flag in donated_invars)
-    return bool(donated_invars)
-
-
-def _jit_shardings_are_unspecified(shardings: Any) -> bool:
-    """Return whether a JIT sharding parameter is fully unspecified.
-
-    Parameters
-    ----------
-    shardings
-        JAX ``in_shardings`` or ``out_shardings`` parameter value.
-
-    Returns
-    -------
-    bool
-        True when every entry is JAX's unspecified sharding sentinel.
-    """
-
-    if shardings is None:
-        return True
-    if not isinstance(shardings, Sequence) or isinstance(shardings, str):
-        shardings = (shardings,)
-    return all(_is_unspecified_jax_sharding(sharding) for sharding in shardings)
-
-
-def _is_unspecified_jax_sharding(sharding: Any) -> bool:
-    """Return whether a value is JAX's unspecified sharding sentinel.
-
-    Parameters
-    ----------
-    sharding
-        Candidate sharding value.
-
-    Returns
-    -------
-    bool
-        True for the JAX ``UnspecifiedValue`` sentinel.
-    """
-
-    return type(sharding).__name__ == "UnspecifiedValue"
-
-
-def _closed_jaxpr_is_effect_free_and_const_free(closed_jaxpr: Any, core: Any) -> bool:
-    """Return whether a closed jaxpr tree has no constants or effects.
-
-    Parameters
-    ----------
-    closed_jaxpr
-        Closed jaxpr frame to inspect recursively.
-    core
-        Imported JAX core module.
-
-    Returns
-    -------
-    bool
-        True when the closed jaxpr and all nested closed jaxprs are pure and
-        free of closed-over constants.
-    """
-
-    if tuple(getattr(closed_jaxpr, "consts", ())):
-        return False
-    if tuple(getattr(closed_jaxpr, "effects", ())):
-        return False
-    for child_eqn in closed_jaxpr.jaxpr.eqns:
-        if child_eqn.effects:
-            return False
-        if child_eqn.primitive.name in EFFECT_PRIMITIVES:
-            return False
-        child_nested = _closed_jaxpr_param(child_eqn, core)
-        if child_nested is not None:
-            if child_eqn.primitive.name in PURE_JIT_CALL_PRIMITIVES:
-                if not _nested_jaxpr_is_pure_inlinable(child_eqn, child_nested, core):
-                    return False
-            elif not _closed_jaxpr_is_effect_free_and_const_free(child_nested, core):
-                return False
-            continue
-        for child_closed_jaxpr in _nested_jaxpr_params(child_eqn, core):
-            if not _closed_jaxpr_is_effect_free_and_const_free(child_closed_jaxpr, core):
-                return False
-    return True
 
 
 def _assert_no_rejected_effects(closed_jaxpr: Any) -> None:

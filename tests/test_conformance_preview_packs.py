@@ -187,7 +187,6 @@ def _golden_payload() -> dict[str, Any]:
         ],
         "counts": {"denominator": 16, "failed": 1, "not_run": 5, "passed": 9, "unsupported": 1},
         "highest_tier": "C0",
-        "maturity": "",
         "framework_requirement": {},
         "capabilities": {},
         "roster_groups": {"config_built": 2},
@@ -224,39 +223,13 @@ def test_golden_scorecard_canonical_bytes() -> None:
 
 
 #: MLX's red cells on its packet roster, keyed ``(case_id, family)``, with the cause
-#: substring each detail must carry. One cause, not an MLX capture gap: loaded
-#: non-torch traces drop the runtime capture replay needs. The list holding a
+#: substring each detail must carry. None remain: a trace saved at the replay
+#: level validates after load from its saved recipes. The list holding a
 #: Sequential's children has its own module record (``block.layers``, class
 #: ``list``), so ``mod_nested_residual`` passes the module-hierarchy invariant. The
 #: shared preview option policy refuses with the per-cause code, so every
 #: ``c1_refusal_*`` cell passes.
-_MLX_ROSTER_FAMILIES: tuple[str, ...] = (
-    "fn_chain_branch",
-    "fn_multi_output",
-    "fn_loop3",
-    "fn_norm_softmax",
-    "fn_reshape_transpose",
-    "fn_where_clip",
-    "mod_mlp",
-    "mod_shared_twice",
-    "mod_cnn",
-    "mod_nested_residual",
-)
-MLX_KNOWN_RED_CELLS: dict[tuple[str, str], str] = {
-    **{
-        ("c2_validation_after_load", family): "runtime capture data was stripped"
-        for family in _MLX_ROSTER_FAMILIES
-    },
-}
-
-
-def _after_load_reds(families: tuple[str, ...]) -> dict[tuple[str, str], str]:
-    """Loaded non-torch traces drop the runtime capture replay needs (a format gap)."""
-
-    return {
-        ("c2_validation_after_load", family): "runtime capture data was stripped"
-        for family in families
-    }
+MLX_KNOWN_RED_CELLS: dict[tuple[str, str], str] = {}
 
 
 #: A red cell's expected cause substring, or ``(state, cause)`` for a cell that is
@@ -271,9 +244,9 @@ def _known_red_cells(
 ) -> dict[tuple[str, str], _RedCause]:
     """One backend's red cells keyed ``(case_id, family)`` with each cause substring."""
 
+    del families  # every after-load cell passes: loaded traces replay from saved recipes
     return {
         **{(case_id, ""): cause for case_id, cause in refusals.items()},
-        **_after_load_reds(families),
         **extra,
     }
 
@@ -313,10 +286,11 @@ def _assert_named_reds(
     assert "conformant" not in card.to_json().lower()
 
 
-#: tinygrad's red cells on its fifteen rows: the JAX after-load cause on every
-#: row. The three random-init rows capture too: realize-once capture draws a
-#: ``tinygrad.nn`` layer's lazy random weights in the same single realization
-#: as the forward, so they pass every C0 and C1 cell and the pack earns C1.
+#: tinygrad's rows on its fifteen-row roster. No red cell remains: loaded traces
+#: replay from saved recipes, so every after-load cell passes. The three
+#: random-init rows capture too: realize-once capture draws a ``tinygrad.nn``
+#: layer's lazy random weights in the same single realization as the forward,
+#: so they pass every cell and the pack reaches C2.
 _TINYGRAD_PROBE_ROWS: tuple[str, ...] = ("matmul_relu_function", "mlp_module")
 _TINYGRAD_RANDOM_INIT_ROWS: tuple[str, ...] = (
     "nn_linear_random_init",
@@ -349,28 +323,16 @@ def _jax_known_red_cells() -> dict[tuple[str, str], str]:
     return _known_red_cells({}, jax_roster.CONFIG_BUILT_FAMILIES, {})
 
 
-#: TensorFlow's red cells on its packet roster (switch off). The JAX cause plus
-#: the Keras module rows: their parameter reads (``ReadVariableOp``) are effect
-#: regions validation reports ``unverified`` (a ruled honest state, never
-#: exempted), so the ladder stops at C0.
-_TF_KERAS_MODULE_ROWS: tuple[str, ...] = (
-    "mlp_module",
-    "shared_weight_module",
-    "cnn_module",
-    "nested_residual_module",
-)
-
-
 def _tf_known_red_cells() -> dict[tuple[str, str], str]:
-    """TensorFlow's named red cells, built from the roster module's family list."""
+    """TensorFlow's named red cells, built from the roster module's family list.
+
+    None remain: the Keras module rows validate (their parameter reads included),
+    and every TF trace saves, so each after-load cell passes and the pack reaches C2.
+    """
 
     from tests.conformance._rosters import tf as tf_roster
 
-    keras = {
-        ("c1_validation_passes", family): "effect regions unverified"
-        for family in _TF_KERAS_MODULE_ROWS
-    }
-    return _known_red_cells({}, tf_roster.CONFIG_BUILT_FAMILIES, keras)
+    return _known_red_cells({}, tf_roster.CONFIG_BUILT_FAMILIES, {})
 
 
 @pytest.mark.rare
@@ -391,16 +353,16 @@ def test_jax_pack_earns_c1_with_its_named_red_cells(
     from tests.conformance._rosters import ECOSYSTEM_ENV
 
     monkeypatch.delenv(ECOSYSTEM_ENV, raising=False)
-    _assert_named_reds(("jax", str(jax.__version__)), tmp_path, _jax_known_red_cells(), 9, "C1")
+    _assert_named_reds(("jax", str(jax.__version__)), tmp_path, _jax_known_red_cells(), 9, "C2")
 
 
 @pytest.mark.rare
 @pytest.mark.heavy
 @pytest.mark.tf_backend
-def test_tf_pack_earns_c0_with_its_named_red_cells(
+def test_tf_pack_earns_c2_with_its_named_red_cells(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The tf pack on its nine-row packet roster earns C0; every red cell is named.
+    """The tf pack on its nine-row packet roster earns C2; every red cell is named.
 
     A new red or a fixed one both fail here; the fix removes its entry (and
     rewrites the shipped scorecard) in the same change.
@@ -410,7 +372,7 @@ def test_tf_pack_earns_c0_with_its_named_red_cells(
     from tests.conformance._rosters import ECOSYSTEM_ENV
 
     monkeypatch.delenv(ECOSYSTEM_ENV, raising=False)
-    _assert_named_reds(("tf", str(tf.__version__)), tmp_path, _tf_known_red_cells(), 9, "C0")
+    _assert_named_reds(("tf", str(tf.__version__)), tmp_path, _tf_known_red_cells(), 9, "C2")
 
 
 @pytest.mark.rare
@@ -441,8 +403,8 @@ def test_mlx_pack_earns_c1_with_its_named_red_cells(tmp_path: Path) -> None:
         assert red[key].state == "failed", red[key]
         assert cause in red[key].detail, (key, red[key].detail)
     assert card.counts["denominator"] == _preview_denominator("mlx")
-    # Only the after-load reds remain and they sit in C2, so the ladder stops at C1.
-    assert card.highest_tier == "C1"
+    # No red cell remains, so the ladder reaches C2.
+    assert card.highest_tier == "C2"
     # C1 needs the pretrained-family floor; the config-built roster has none.
     with pytest.raises(ConfigurationError) as excinfo:
         claim_string(report)
@@ -454,7 +416,7 @@ def test_mlx_pack_earns_c1_with_its_named_red_cells(tmp_path: Path) -> None:
 @pytest.mark.heavy
 @pytest.mark.backend_tinygrad
 def test_tinygrad_pack_earns_c1_with_its_named_red_cells(tmp_path: Path) -> None:
-    """The tinygrad pack on its fifteen-row roster earns C1; every red cell is named.
+    """The tinygrad pack on its fifteen-row roster reaches C2; every red cell is named.
 
     A new red or a fixed one both fail here; the fix removes its entry (and
     rewrites the shipped scorecard) in the same change.
@@ -464,7 +426,7 @@ def test_tinygrad_pack_earns_c1_with_its_named_red_cells(tmp_path: Path) -> None
 
     pytest.importorskip("tinygrad")
     pack = ("tinygrad", metadata.version("tinygrad"))
-    _assert_named_reds(pack, tmp_path, _tinygrad_known_red_cells(), 15, "C1")
+    _assert_named_reds(pack, tmp_path, _tinygrad_known_red_cells(), 15, "C2")
 
 
 @pytest.mark.rare
@@ -484,4 +446,4 @@ def test_paddle_pack_earns_c1_with_its_named_red_cells(tmp_path: Path) -> None:
 
     families = tuple(spec.family for spec in config_built_specs())
     known = _known_red_cells({}, families, {})
-    _assert_named_reds(("paddle", str(paddle.__version__)), tmp_path, known, 12, "C1")
+    _assert_named_reds(("paddle", str(paddle.__version__)), tmp_path, known, 12, "C2")

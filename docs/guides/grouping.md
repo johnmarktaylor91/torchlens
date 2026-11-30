@@ -184,7 +184,7 @@ single-pass layers. Inputs and outputs are always single-pass layers.
   that creates it: statefulness is read from the model before the forward runs.
 - Python attributes that are not parameters or buffers (a call counter, `Dropout.p`) are
   configuration, not state, as for a plain function.
-- Captures without Python call-site evidence (the JAX and preview backends) use the older
+- Captures without Python call-site evidence (the non-PyTorch backends) use the older
   structural grouper. `trace.options.grouping_policy["detector"]` says which
   ran: `"callsite_v2"` for the call-site rule, `"grouper_v1"` for the structural grouper.
   Traces saved before stateless modules were read as functions say `"callsite_v1"`; there every

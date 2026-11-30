@@ -1,4 +1,4 @@
-"""Paddle parameter-write guard for the preview capture.
+"""Paddle parameter-write guard for Paddle capture.
 
 The coverage oracle credits an unlabeled op input that IS a registered
 parameter of the captured tree as a known pre-forward source. That credit is
@@ -83,6 +83,17 @@ class ParameterWriteGuard:
             if address is not None and id(param) not in snapshots:
                 snapshots[id(param)] = (address, param, _host_copy(param, None))
         return cls(snapshots)
+
+    @classmethod
+    def of_tensors(cls, entries: Mapping[int, tuple[str, Any]]) -> ParameterWriteGuard:
+        """Fingerprint named tensors (registered buffers) before the forward."""
+
+        return cls(
+            {
+                key: (address, tensor, _host_copy(tensor, None))
+                for key, (address, tensor) in entries.items()
+            }
+        )
 
     def was_written(self, param: Any, trace: Any) -> bool:
         """Return whether ``param`` differs from its pre-forward value.

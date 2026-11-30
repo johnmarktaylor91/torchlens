@@ -1,4 +1,4 @@
-"""UOp-snapshot tinygrad backend preview."""
+"""UOp-snapshot tinygrad backend."""
 
 from __future__ import annotations
 
@@ -8,12 +8,17 @@ from collections import defaultdict
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, replace
+from types import MappingProxyType
 from typing import Any, cast
 
 from torchlens.backends.registry import BackendUnsupportedError
 
 from ..._capture.outcome import stamp_backend_finalized
-from ..._data_classes.derived_grad import DerivedGradAccessor, IntermediateDerivedGradAccessor
+from ..._data_classes.derived_grad import (
+    DerivedGradAccessor,
+    IntermediateDerivedGradAccessor,
+    set_intermediate_derived_grads,
+)
 from ..._data_classes.param import Param, ParamAccessor
 from ..._data_classes.trace import Trace
 from ..._deprecations import MISSING, MissingType
@@ -21,7 +26,6 @@ from ..._ir.capture_events import CaptureEvents
 from ..._ir.events import (
     ArgTemplateRef,
     FunctionCallRef,
-    ModuleFrame,
     OpEvent,
     OutputRef,
     ParentEdge,
@@ -33,6 +37,8 @@ from ..._ir.semantics import BackendSemantics, CapturePolicy
 from ..._output_slot import returned
 from ..._postprocess._materialize import materialize_from_events
 from ..._postprocess._selective_save import (
+    _is_static_label_selector,
+    apply_save_keep_set,
     apply_static_label_save_policy,
     pop_static_label_save_predicate,
 )
@@ -45,12 +51,13 @@ from ..._validation_status import (
     count_importer_region_annotations,
 )
 from ...backends.registry import get_backend_spec
+from ...intervention._zero_fire import settle_capture_zero_fire
 from ...options import CaptureOptions, merge_capture_options
 from ...recording._types import CaptureSpec
 from .._facet_recipes import attach_facet_recipes, pop_facet_recipes
 from .._finalize import (
     attach_function_root_module,
-    attach_object_module_logs,
+    attach_object_module_logs_with_returns,
     finalize_single_pass_trace,
     join_module_address as _join_module_address,
     mirror_param_derived_grads,
@@ -68,11 +75,18 @@ from .._options import (
     TINYGRAD_PREVIEW_TRACE_OPTION_POLICY,
     default_if_missing as _default_if_missing,
     is_missing as _is_missing,
+    pop_stop_directive,
     reject_extra_trace_kwargs,
     reject_unsupported_trace_options,
     resolve_optional_capture_field as _resolve_optional_capture_field,
 )
-from .._validation_shared import float_replay_tolerances_for_dtype_name, scalar_replay_close
+from .._validation_shared import (
+    float_replay_tolerances_for_dtype_name,
+    replay_payload,
+    scalar_replay_close,
+)
+from . import _captures as hooks, _uop_graph
+from ._capture_state import begin_capture, event_module_frames, mark_edit, realize_with_state
 from ._captures import TinygradIntermediateCandidate, TinygradUOpCapture
 from ._derived_grads import (
     _differentiated_input_leaves,
@@ -82,10 +96,21 @@ from ._derived_grads import (
     _restore_tinygrad_grads,
     _snapshot_tinygrad_grads,
     _tree_leaves_with_paths,
+    call_input_leaves,
 )
+from ._edits import TinygradEditSession, capture_with_edits
 from ._execution_guard import _reject_mid_capture_execution
+from ._module_tree import (
+    _ACTIVE_TINYGRAD_MODULE_STACK,
+    TinygradModuleFrame,
+    TinygradModuleTree,
+    note_return,
+    record_returns,
+)
+from ._observer import _observe_tensor_ops
 from ._raw_labels import _final_to_raw_labels
-from ._realize_once import RealizedCapture, live_tensor_uops, realize_capture, recorded_values
+from ._realize_once import RealizedCapture, live_tensor_uops, recorded_values
+from ._retention import replay_captures, sparse_status_counts
 from ._rules import (
     CONSTANT_KIND_ANNOTATION,
     CONSTANT_UNREALIZABLE_CODE,
@@ -95,14 +120,13 @@ from ._rules import (
     constant_kind_for_uop,
     refuse_constant_unrealizable,
 )
-from ._uop_graph import _data_flow_uops, _op_func_name, _unique_uops, _uop_name
-
-_ACTIVE_TINYGRAD_MODULE_STACK: list[TinygradModuleFrame] = []
+from ._source_lines import SourceLineRecorder
+from ._uop_graph import _data_flow_uops, _op_func_name, _unique_uops, _uop_name, _uop_signature
 
 
 @dataclass(frozen=True)
 class GradOptions:
-    """tinygrad derived-gradient preview options.
+    """tinygrad derived-gradient options.
 
     Parameters
     ----------
@@ -147,59 +171,6 @@ class GradOptions:
         normalized = None if input_grad_argnums is None else tuple(input_grad_argnums)
         object.__setattr__(self, "input_grad_argnums", normalized)
         object.__setattr__(self, "intermediate_grads", bool(intermediate_grads))
-
-
-@dataclass(frozen=True)
-class TinygradModuleFrame:
-    """One observed tinygrad object-module stack frame.
-
-    Parameters
-    ----------
-    address
-        Primary TorchLens module address.
-    call_index
-        One-based call index for the primary address.
-    module_type
-        Runtime class name for the module object.
-    """
-
-    address: str
-    call_index: int
-    module_type: str
-
-
-@dataclass(frozen=True)
-class TinygradModuleTree:
-    """Discovered tinygrad object-module tree.
-
-    Parameters
-    ----------
-    root
-        Root callable object.
-    metadata
-        TorchLens module metadata keyed by primary address.
-    address_by_id
-        Primary module address keyed by object identity.
-    modules_by_class
-        Module instance addresses grouped by class for scoped ``__call__`` patching.
-    param_owner_by_address
-        Owning module address keyed by parameter address.
-    param_address_by_uop_id
-        Parameter address keyed by exact tensor UOp object identity.
-    call_counts
-        Per-primary-address call counts recorded during capture.
-    forward_args_by_call
-        Forward args keyed by ``(primary_address, call_index)``.
-    """
-
-    root: Any
-    metadata: dict[str, dict[str, Any]]
-    address_by_id: dict[int, str]
-    modules_by_class: dict[type[Any], dict[int, str]]
-    param_owner_by_address: dict[str, str]
-    param_address_by_uop_id: dict[int, str]
-    call_counts: dict[str, int]
-    forward_args_by_call: dict[tuple[str, int], tuple[tuple[Any, ...], dict[str, Any]]]
 
 
 def _uop_annotations(
@@ -248,10 +219,21 @@ def _stamp_param_logs(trace: Trace, module_tree: TinygradModuleTree | None) -> N
         trace._provenance_param_source = "none"
 
 
+_EDIT_RUN_EXCLUDED = frozenset({"self", "kwargs", "intervene", "halt"})
+"""``capture_trace`` locals that are not arguments of the runs an edited capture makes."""
+
+
 class TinygradBackend:
     """tinygrad adapter that captures forward graphs from pre-realization UOps."""
 
     name = "tinygrad"
+    # Per-capture state, set by ``_begin_capture`` and by ``_edits`` around an edited run.
+    _call_kwargs: Mapping[str, Any] = MappingProxyType({})
+    _source_lines: SourceLineRecorder | None = None
+    _edit_session: TinygradEditSession | None = None
+    _capture_session: hooks.TinygradCaptureSession | None = None
+    _save_policy = (_is_static_label_selector, apply_save_keep_set)  # retention test, filter
+    _warn_zero_fire = staticmethod(settle_capture_zero_fire)
 
     def capture_trace(
         self,
@@ -300,7 +282,7 @@ class TinygradBackend:
         input_args
             Positional arguments for ``model``.
         input_kwargs
-            Keyword arguments. Unsupported in this preview.
+            Keyword arguments for ``model``; their tensor leaves are inputs.
         save
             ``"all"``, omitted, or a static ``tl.trace(save=)`` selector of ops to keep.
         keep_orphans
@@ -308,7 +290,7 @@ class TinygradBackend:
         output_device
             Must be ``"same"``.
         activation_transform
-            Unsupported for tinygrad in this preview.
+            Unsupported for tinygrad.
         save_raw_activations
             Must be true.
         detach_saved_activations
@@ -322,7 +304,7 @@ class TinygradBackend:
         save_arg_values
             Must be false.
         save_code_context
-            Must be false.
+            Whether each op's source text is snapshotted at capture.
         save_rng_states
             Must be false.
         recurrence_detection
@@ -330,11 +312,11 @@ class TinygradBackend:
         verbose
             Stored on the returned trace.
         backward_ready
-            Unsupported for tinygrad in this preview.
+            Unsupported for tinygrad.
         name
             Trace label.
         transform
-            Unsupported for tinygrad in this preview.
+            Unsupported for tinygrad.
         raw_input
             Original user input.
         save_raw_input
@@ -346,9 +328,9 @@ class TinygradBackend:
         save_transformed_output
             Transformed-output save policy.
         layer_visualizers
-            Unsupported for tinygrad in this preview.
+            Unsupported for tinygrad.
         save_visualizations
-            Unsupported for tinygrad in this preview.
+            Unsupported for tinygrad.
         lookback
             Predicate lookback window. Only the default ``0`` is supported.
         lookback_payload_policy
@@ -370,6 +352,11 @@ class TinygradBackend:
             Captured tinygrad trace.
         """
 
+        intervene = _default_if_missing(kwargs.pop("intervene", None), None)
+        halt = pop_stop_directive(kwargs)
+        if intervene is not None or halt is not None:
+            call = {k: v for k, v in dict(locals()).items() if k not in _EDIT_RUN_EXCLUDED}
+            return cast(Trace, capture_with_edits(self, {**call, **kwargs}, intervene, halt))
         save_predicate = pop_static_label_save_predicate({"save": save}, backend_name="tinygrad")
         facet_recipes = pop_facet_recipes(kwargs)
         self._reject_extra_kwargs(kwargs)
@@ -393,8 +380,6 @@ class TinygradBackend:
             save_visualizations=save_visualizations,
             module_identity_mode=module_identity_mode,
         )
-        layers_to_save = capture_options._layers_to_save
-        keep_orphans = capture_options.keep_orphans
         output_device = capture_options.output_device
         detach_saved_activations = capture_options.detach_saved_activations
         save_arg_values = capture_options.save_args
@@ -419,8 +404,8 @@ class TinygradBackend:
             capture, "layer_visualizers", layer_visualizers
         )
         random_seed = _resolve_optional_capture_field(capture, "seed", random_seed)
-        layers_to_save = _default_if_missing(layers_to_save, "all")
-        keep_orphans = _default_if_missing(keep_orphans, False)
+        layers_to_save = _default_if_missing(capture_options._layers_to_save, "all")
+        keep_orphans = _default_if_missing(capture_options.keep_orphans, False)
         output_device = _default_if_missing(output_device, "same")
         save_raw_activations = _default_if_missing(save_raw_activations, True)
         detach_saved_activations = _default_if_missing(detach_saved_activations, False)
@@ -448,11 +433,11 @@ class TinygradBackend:
         grad_options = None if _is_missing(grad_options) else grad_options
         if random_seed is not None:
             raise BackendUnsupportedError(
-                "tinygrad backend preview does not support random_seed; pass explicit RNG "
+                "The tinygrad backend does not support random_seed; pass explicit RNG "
                 "state through the model/input surface instead.",
                 code="explicit_seed_unsupported",
             )
-        args = self._normalize_input_args(input_args)
+        args = begin_capture(self, input_args, input_kwargs, num_context_lines, save_code_context)
         module_tree = discover_tinygrad_module_tree(model)
         use_object_module = _resolve_tinygrad_module_identity_mode(
             cast(str | None, module_identity_mode), module_tree
@@ -477,6 +462,7 @@ class TinygradBackend:
         )
         self._assert_runtime_supported()
         self._assert_tinygrad_inputs(args)
+        hooks.arm_backward(self._capture_session, backward_ready, grad_options, save_predicate)
         trace = self._new_trace(
             model=model,
             keep_orphans=cast(bool, keep_orphans),
@@ -491,21 +477,19 @@ class TinygradBackend:
             output_transform=output_transform,
             save_transformed_output=cast(str | bool, save_transformed_output),
         )
-        trace.capture_events = CaptureEvents()
-        trace._provenance_start_time = time.time()
         preexisting_uops = live_tensor_uops()  # model state, not forward values
         output, observed_ops, observed_module_stacks, _pinned_uops = self._run_observed_forward(
             model, args, module_tree if use_object_module else None
         )
         if not (outputs := tuple(self._tensor_leaves(output))):
             raise BackendUnsupportedError(
-                "tinygrad backend preview requires at least one tinygrad Tensor output.",
+                "The tinygrad backend requires at least one tinygrad Tensor output.",
                 code="tensor_output_required",
             )
         trace._cost_forward_duration = Duration(time.time() - trace._provenance_start_time)
 
         trace._output_slot = returned(output)
-        realized = realize_capture(args, outputs, preexisting_uops, self.is_tensor)
+        realized = realize_with_state(self, args, outputs, preexisting_uops)
         trace.transformed_output = output_transform(output) if callable(output_transform) else None
         uop_labels = self._emit_input_sources(trace, realized)
         tree = module_tree if use_object_module else None
@@ -514,11 +498,8 @@ class TinygradBackend:
         )
         self._mark_output_events(trace, outputs, uop_labels, captures, realized.output_uops)
         _stamp_param_logs(trace, module_tree if use_object_module else None)
-        materialize_from_events(trace, trace.capture_events)
-        delattr(trace, "capture_events")
-        trace._num_layers_with_params = 0
-        self._finish_trace(trace, module_tree if use_object_module else None)
         trace.tinygrad_uop_captures = captures
+        self._finish_trace(trace, module_tree if use_object_module else None)
         trace.tinygrad_payload_policy = REALIZE_ONCE_PAYLOAD_POLICY
         apply_static_label_save_policy(trace, save_predicate, backend_name="tinygrad")
         if grad_options is not None:
@@ -574,15 +555,18 @@ class TinygradBackend:
             if module_tree is not None
             else _null_context()
         )
-        with (
-            module_call_context,
-            _observe_tensor_ops(observed_ops, observed_module_stacks, pinned_uops=pinned_uops),
-            _reject_mid_capture_execution(),
-        ):
-            output = model(*args)
+        observer = _observe_tensor_ops(
+            observed_ops, observed_module_stacks, pinned_uops=pinned_uops
+        )
+        observer.source_lines, observer.edits = self._source_lines, self._edit_session
+        with hooks.capture_scopes(session := self._capture_session), module_call_context, observer:
+            with _reject_mid_capture_execution():
+                output = model(*args, **self._call_kwargs)
+            if session is not None:
+                session.raw_output = output
         if self._input_identities(args) != input_identities:
             raise BackendUnsupportedError(
-                "tinygrad backend preview cannot capture Tensor.assign(), Tensor.replace(), "
+                "The tinygrad backend cannot capture Tensor.assign(), Tensor.replace(), "
                 "or setitem input mutation inside the traced callable yet; return a pure lazy "
                 "tinygrad expression instead.",
                 code="input_mutation_unsupported",
@@ -634,11 +618,9 @@ class TinygradBackend:
                 num_replayed=0,
             )
             status_result = self._validation_status_from_counts(trace, verdict=verdict)
-        setattr(
-            trace,
-            "_validation_replay_status",
-            status_result,
-        )
+        setattr(trace, "_validation_replay_status", status_result)
+        if kwargs.get("verbose") and not verdict.passed:
+            print(f"tinygrad validation failed: {verdict.message()}")
         return status_result if status_result.state == "unverified" else verdict.passed
 
     def _validation_status_from_counts(
@@ -668,6 +650,8 @@ class TinygradBackend:
         source: ValidationReplaySource = (
             "loaded" if getattr(trace, "_loaded_from_bundle", False) else "live"
         )
+        if (sparse := sparse_status_counts(trace, verdict, source)) is not None:
+            return ValidationStatus.from_replay_counts(**sparse)
         payload_load_status = getattr(trace, "payload_load_status", None)
         passed = verdict.passed
         replayed_node_count = len(getattr(trace, "tinygrad_uop_captures", ())) if passed else 0
@@ -747,7 +731,7 @@ class TinygradBackend:
     ) -> Trace:
         """Construct an empty trace shell via the shared preview constructor."""
 
-        return new_preview_function_trace(
+        trace = new_preview_function_trace(
             backend_name=self.name,
             model=model,
             keep_orphans=keep_orphans,
@@ -763,6 +747,9 @@ class TinygradBackend:
             param_source="none",
             compute_input_output_distances=compute_input_output_distances,
         )
+        trace.capture_events = CaptureEvents()
+        trace._provenance_start_time = time.time()
+        return trace
 
     def _emit_input_sources(self, trace: Trace, capture: RealizedCapture) -> dict[int, str]:
         """Emit source events for positional tinygrad tensor inputs.
@@ -780,7 +767,7 @@ class TinygradBackend:
             Mapping from UOp object id to raw source label.
         """
 
-        uop_labels: dict[int, str] = {}
+        uop_labels = hooks.fresh_label_map(self._capture_session)
         for path, value, uop in capture.input_leaves:
             event = self._append_event(
                 trace=trace,
@@ -829,10 +816,13 @@ class TinygradBackend:
             Captures used by live validation.
         """
 
-        return tuple(
+        captures = tuple(
             self._emit_uop(trace, (uop, tensor, model_uop, owned), uop_labels, observed)
             for uop, tensor, model_uop, owned in recorded_values(capture)
         )
+        record_returns(observed[2], uop_labels)
+        self._source_lines = None  # the recorder's work ends with the last event
+        return captures
 
     def _emit_uop(
         self,
@@ -884,9 +874,11 @@ class TinygradBackend:
             params=param_refs,
             container_path=(),
             annotations=_uop_annotations(uop, op_name, tensor, names, constant_kind),
+            code_context=self._source_lines.context_for(model_uop) if self._source_lines else (),
         )
         uop_labels[id(uop)] = uop_labels[id(model_uop)] = event.label_raw
-        return _uop_capture(event.label_raw, uop, op_name, parents, payload)
+        capture = _uop_capture(event.label_raw, uop, op_name, parents, payload)
+        return mark_edit(self, trace, event, model_uop, capture)
 
     def _append_event(
         self,
@@ -902,6 +894,7 @@ class TinygradBackend:
         params: tuple[ParamRef, ...],
         container_path: tuple[object, ...],
         annotations: Mapping[str, object],
+        code_context: tuple[Any, ...] = (),
     ) -> OpEvent:
         """Append one tinygrad event to the trace event stream.
 
@@ -929,6 +922,8 @@ class TinygradBackend:
             Output container path.
         annotations
             Extra annotations.
+        code_context
+            User source lines of the op, outermost first (``_source_lines``).
 
         Returns
         -------
@@ -944,18 +939,7 @@ class TinygradBackend:
             save_grad=False,
         )
         tensor_ref = self._tensor_ref(output, reserved.label_raw)
-        event_module_stack = tuple(
-            ModuleFrame(
-                address=frame.address,
-                address_normalized=frame.address,
-                module_type=frame.module_type,
-                call_index=frame.call_index,
-                fx_qualpath=None,
-                entry_argnames=(),
-            )
-            for frame in module_stack
-        )
-        event_modules = tuple((frame.address, frame.call_index) for frame in module_stack)
+        event_module_stack, event_modules = event_module_frames(module_stack)
         input_ancestors = frozenset(
             edge.parent_label_raw for edge in parents if edge.parent_label_raw.startswith("input.")
         )
@@ -976,7 +960,7 @@ class TinygradBackend:
                 func_name=func_name,
                 func_qualname=func_name,
                 func_call_id=func_call_id,
-                code_context=(),
+                code_context=code_context,
                 func_duration=None,
                 flops_forward=None,
                 flops_backward=None,
@@ -1232,6 +1216,9 @@ class TinygradBackend:
             Trace accessors are populated.
         """
 
+        materialize_from_events(trace, trace.capture_events)
+        delattr(trace, "capture_events")
+        trace._num_layers_with_params = 0
         # The tinygrad validation sidecar (trace.tinygrad_uop_captures) speaks
         # RAW label space and the replay resolver is raw-keyed; op-side labels
         # are resolved back to raw space at comparison time, so no relabel
@@ -1248,6 +1235,7 @@ class TinygradBackend:
             finish_before_module_logs=False,
             recurrence_detection=bool(trace._options_recurrence_detection),
         )
+        hooks.retain_hook_state(trace, self._capture_session, module_tree)
 
     def _attach_object_module_logs(self, trace: Trace, tree: TinygradModuleTree) -> None:
         """Build public module logs for a tinygrad object-module trace.
@@ -1265,7 +1253,7 @@ class TinygradBackend:
             ``trace.modules`` is populated by the shared module-log builder.
         """
 
-        attach_object_module_logs(
+        attach_object_module_logs_with_returns(
             trace,
             tree,
             normalize_module_calls=normalize_op_module_calls,
@@ -1319,8 +1307,6 @@ class TinygradBackend:
         snapshots = _snapshot_tinygrad_grads(self, leaves)
         try:
             if grad_options.intermediate_grads:
-                from ..._data_classes.derived_grad import set_intermediate_derived_grads
-
                 set_intermediate_derived_grads(
                     trace,
                     (
@@ -1336,7 +1322,7 @@ class TinygradBackend:
                 )
                 _restore_tinygrad_grads(snapshots)
                 snapshots = _snapshot_tinygrad_grads(self, leaves)
-            derived_output = model(*args)
+            derived_output = model(*args, **self._call_kwargs)
             loss = grad_options.loss_fn(derived_output) if grad_options.loss_fn else derived_output
             if not self.is_tensor(loss) or not _is_scalar_tinygrad_value(loss):
                 raise ValueError(
@@ -1401,7 +1387,7 @@ class TinygradBackend:
         observed_ops: dict[int, list[str]] = {}
         observed_tensors: dict[int, list[Any]] = {}
         with _observe_tensor_ops(observed_ops, observed_tensors=observed_tensors):
-            derived_output = model(*args)
+            derived_output = model(*args, **self._call_kwargs)
         outputs = tuple(self._tensor_leaves(derived_output))
         loss = grad_options.loss_fn(derived_output) if grad_options.loss_fn else derived_output
         if not self.is_tensor(loss) or not _is_scalar_tinygrad_value(loss):
@@ -1466,13 +1452,7 @@ class TinygradBackend:
             )
         ops_by_raw_label = {getattr(op, "_label_raw", ""): op for op in trace._layer_list}
         hidden_outputs_by_label = dict(getattr(trace, "_selective_save_hidden_payloads", {}))
-        for index, capture in enumerate(captures):
-            failure = self._uop_capture_failure(
-                index, capture, ops_by_raw_label, hidden_outputs_by_label
-            )
-            if failure is not None:
-                return failure
-        return ReplayVerdict.ok(len(captures))
+        return replay_captures(self, captures, ops_by_raw_label, hidden_outputs_by_label)
 
     def _uop_capture_failure(
         self,
@@ -1502,6 +1482,9 @@ class TinygradBackend:
             )
         except (KeyError, ValueError) as error:
             return ReplayVerdict.fail(label, "replay_mismatch", str(error), index)
+        raw_output = saved_output
+        if capture.edit is not None:  # the payload is the edit applied to the replayed op
+            raw_output, replayed = replayed, self._realized_copy(capture.edit(replayed))
         if not _payloads_close(replayed, saved_output):
             return ReplayVerdict.fail(
                 label,
@@ -1515,7 +1498,7 @@ class TinygradBackend:
             op=op,
             ops_by_raw_label=ops_by_raw_label,
             hidden_outputs_by_label=hidden_outputs_by_label,
-            saved_output=saved_output,
+            saved_output=raw_output,
         ):
             return ReplayVerdict.fail(
                 label,
@@ -1598,7 +1581,7 @@ class TinygradBackend:
         return self._realized_copy(self._tensor_from_uop(replay_uop))
 
     def _input_identities(self, args: Sequence[Any]) -> tuple[str, ...]:
-        """Return tinygrad identities for positional tensor inputs.
+        """Return tinygrad identities for the call's tensor inputs.
 
         Parameters
         ----------
@@ -1613,7 +1596,7 @@ class TinygradBackend:
 
         return tuple(
             _identity(leaf)
-            for _path, leaf in _tree_leaves_with_paths(tuple(args))
+            for _path, leaf in call_input_leaves(args, self._call_kwargs)
             if self.is_tensor(leaf)
         )
 
@@ -1723,7 +1706,7 @@ class TinygradBackend:
         version = getattr(tinygrad, "__version__", None)
         if version not in {"0.13.0", None}:
             raise BackendUnsupportedError(
-                f"tinygrad backend preview is pinned to tinygrad==0.13.0; found {version!r}.",
+                f"The tinygrad backend is pinned to tinygrad==0.13.0; found {version!r}.",
                 code="runtime_version_unsupported",
             )
 
@@ -1741,24 +1724,20 @@ class TinygradBackend:
             Returns when at least one tinygrad tensor leaf is present.
         """
 
-        if not any(self.is_tensor(leaf) for _path, leaf in _tree_leaves_with_paths(tuple(args))):
+        leaves = call_input_leaves(args, self._call_kwargs)
+        if not any(self.is_tensor(leaf) for _path, leaf in leaves):
             raise BackendUnsupportedError(
-                "tinygrad backend preview requires positional tinygrad Tensor inputs.",
+                "The tinygrad backend requires tinygrad Tensor inputs.",
                 code="tinygrad_input_required",
             )
 
     def _reject_unsupported_options(self, **options: Any) -> None:
-        """Reject public trace options outside the tinygrad preview surface.
+        """Reject public trace options outside the tinygrad backend surface.
 
         Parameters
         ----------
         **options
             Normalized public trace options.
-
-        Returns
-        -------
-        None
-            Returns when all options are supported.
         """
 
         reject_unsupported_trace_options(
@@ -1774,11 +1753,6 @@ class TinygradBackend:
         ----------
         kwargs
             Extra keyword arguments.
-
-        Returns
-        -------
-        None
-            Returns when no extras are present.
         """
 
         reject_extra_trace_kwargs(
@@ -1895,7 +1869,7 @@ def scoped_tinygrad_module_calls(
                     )
                 )
                 try:
-                    return __original(self, *args, **kwargs)
+                    return note_return(tree, address, call_index, __original(self, *args, **kwargs))
                 finally:
                     _ACTIVE_TINYGRAD_MODULE_STACK.pop()
 
@@ -2490,117 +2464,6 @@ def _resolve_tinygrad_module_identity_mode(
     return module_tree is not None
 
 
-class _observe_tensor_ops:
-    """Context manager observing tinygrad Tensor API UOp results."""
-
-    def __init__(
-        self,
-        observed_ops: dict[int, list[str]],
-        observed_module_stacks: dict[int, tuple[TinygradModuleFrame, ...]] | None = None,
-        observed_tensors: dict[int, list[Any]] | None = None,
-        pinned_uops: list[Any] | None = None,
-    ) -> None:
-        """Initialize the observation context.
-
-        Parameters
-        ----------
-        observed_ops
-            Mutable mapping receiving Tensor API names by returned UOp id.
-        observed_module_stacks
-            Optional mutable mapping receiving first-observed module stacks by
-            returned UOp id.
-        observed_tensors
-            Optional mutable mapping receiving live result tensors by returned
-            UOp id.
-        pinned_uops
-            Optional list receiving every returned UOp. The mappings above are
-            keyed by ``id()``; a UOp tinygrad drops mid-forward frees its id
-            for a later UOp, which would then inherit the dropped one's names.
-            Holding the returned UOps for the capture keeps every key unique.
-        """
-
-        self.observed_ops = observed_ops
-        self.observed_module_stacks = observed_module_stacks
-        self.observed_tensors = observed_tensors
-        self.pinned_uops = pinned_uops
-        self.original: Any = None
-
-    def __enter__(self) -> _observe_tensor_ops:
-        """Install the Tensor._apply_uop observer.
-
-        Returns
-        -------
-        _observe_tensor_ops
-            This context manager.
-        """
-
-        from tinygrad import Tensor
-
-        self.original = Tensor._apply_uop
-
-        def wrapped(tensor: Any, fxn: Callable[..., Any], *args: Any, **kwargs: Any) -> Any:
-            """Observe one Tensor API operation returning a UOp-backed Tensor."""
-
-            result = self.original(tensor, fxn, *args, **kwargs)
-            name = getattr(fxn, "__name__", _uop_name(result.uop).lower())
-            if self.pinned_uops is not None:
-                self.pinned_uops.append(result.uop)
-            self.observed_ops.setdefault(id(result.uop), []).append(str(name))
-            if self.observed_module_stacks is not None:
-                self.observed_module_stacks.setdefault(
-                    id(result.uop), tuple(_ACTIVE_TINYGRAD_MODULE_STACK)
-                )
-            if self.observed_tensors is not None:
-                self.observed_tensors.setdefault(id(result.uop), []).append(result)
-            return result
-
-        # tinygrad deliberately exposes this as a method; preview capture replaces it temporarily.
-        setattr(Tensor, "_apply_uop", wrapped)
-        return self
-
-    def __exit__(self, exc_type: object, exc: object, tb: object) -> None:
-        """Restore the original Tensor._apply_uop implementation.
-
-        Parameters
-        ----------
-        exc_type
-            Exception type, if any.
-        exc
-            Exception value, if any.
-        tb
-            Traceback, if any.
-
-        Returns
-        -------
-        None
-            The monkeypatch is removed.
-        """
-
-        from tinygrad import Tensor
-
-        # Restore the deliberately replaced tinygrad method after preview capture.
-        setattr(Tensor, "_apply_uop", self.original)
-
-
-def _uop_signature(uop: Any) -> str:
-    """Return a structural UOp signature string.
-
-    Parameters
-    ----------
-    uop
-        tinygrad UOp.
-
-    Returns
-    -------
-    str
-        Recursive operation/dtype/arg signature.
-    """
-
-    src = getattr(uop, "src", ()) or ()
-    children = ",".join(_uop_signature(child) for child in src)
-    return f"{_uop_name(uop)}:{getattr(uop, 'dtype', None)}:{getattr(uop, 'arg', None)}[{children}]"
-
-
 def _tinygrad_signature_key(
     *,
     uop_signature: str,
@@ -2616,9 +2479,7 @@ def _tinygrad_signature_key(
     uop_signature
         Recursive structural UOp signature.
     ordinal
-        Legacy topological ordinal retained in the internal call signature for
-        compatibility. tinygrad 0.13's graph normalization introduces
-        unobserved UOps, so this value is intentionally excluded from matching.
+        Unused: tinygrad 0.13's graph normalization adds unobserved UOps.
     parent_signatures
         Direct parent structural signatures.
     shape
@@ -2657,15 +2518,16 @@ def _tinygrad_trace_op_signatures(
     """
 
     uop_by_label = {capture.label_raw: capture.uop for capture in captures}
+    memo = _uop_graph.capture_source_memo(captures)
     grouped: dict[tuple[Any, ...], list[Any]] = defaultdict(list)
     for ordinal, op in enumerate(ops):
         uop = uop_by_label.get(op._label_raw)
         if uop is None:
             continue
         key = _tinygrad_signature_key(
-            uop_signature=_uop_signature(uop),
+            uop_signature=_uop_signature(uop, memo),
             ordinal=ordinal,
-            parent_signatures=tuple(_uop_signature(src) for src in getattr(uop, "src", ())),
+            parent_signatures=tuple(_uop_signature(src, memo) for src in getattr(uop, "src", ())),
             shape=tuple(getattr(op, "shape", ()) or ()),
             dtype=str(getattr(op, "dtype", "")),
         )
@@ -2702,22 +2564,23 @@ def _tinygrad_live_intermediate_candidates(
     """
 
     grouped: dict[tuple[Any, ...], list[TinygradIntermediateCandidate]] = defaultdict(list)
-    source_ids = frozenset(
-        id(cast(Any, leaf).uop)
+    memo = _uop_graph.source_memo(
+        cast(Any, leaf).uop
         for _path, leaf in _tree_leaves_with_paths(tuple(args))
         if backend.is_tensor(leaf)
     )
-    for ordinal, uop in enumerate(_data_flow_uops(_unique_uops(outputs), outputs, source_ids)):
+    for ordinal, uop in enumerate(_data_flow_uops(_unique_uops(outputs), outputs, memo)):
         tensors = observed_tensors.get(id(uop), ())
+        parents = tuple(_uop_signature(src, memo) for src in getattr(uop, "src", ()))
         for tensor in tensors:
             if not backend.is_tensor(tensor):
                 continue
             shape = tuple(getattr(tensor, "shape", ()) or ())
             dtype = str(getattr(tensor, "dtype", ""))
             key = _tinygrad_signature_key(
-                uop_signature=_uop_signature(uop),
+                uop_signature=_uop_signature(uop, memo),
                 ordinal=ordinal,
-                parent_signatures=tuple(_uop_signature(src) for src in getattr(uop, "src", ())),
+                parent_signatures=parents,
                 shape=shape,
                 dtype=dtype,
             )
@@ -2792,18 +2655,8 @@ def _saved_single_output(
         Saved tinygrad tensor payload.
     """
 
-    if not getattr(op, "has_saved_activation", False):
-        label_raw = getattr(op, "_label_raw", None)
-        if (
-            isinstance(label_raw, str)
-            and hidden_outputs_by_label
-            and label_raw in hidden_outputs_by_label
-        ):
-            return hidden_outputs_by_label[label_raw]
+    if (output := replay_payload(op, hidden_outputs_by_label or {})) is None:
         raise ValueError("tinygrad validation requires every replay payload to be saved.")
-    output = op.out
-    if output is None:
-        raise ValueError("tinygrad validation found a missing saved payload.")
     return output
 
 

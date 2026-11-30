@@ -1096,6 +1096,50 @@ _BUILTIN_EXCEPTION_ROOTS = frozenset(
 # current: a stale entry (class deleted or later registered) fails the gate
 # just like a missing one.
 _TAXONOMY_INTERNAL_ALLOWLIST: dict[str, str] = {
+    # Preview-backend stop signals: each recorder raises its own private signal to
+    # unwind the forward at a stop decision and catches it in the same module.
+    "torchlens.backends.jax._record._StopRecording": (
+        "private stop signal raised in the JAX equation hook and caught by the JAX "
+        "recorder's own run loop, never escapes"
+    ),
+    "torchlens.backends.mlx._record._StopRecording": (
+        "private stop signal raised in an MLX wrapper and caught by the MLX recorder's "
+        "own run loop, never escapes"
+    ),
+    "torchlens.backends.paddle._record._StopRecording": (
+        "private stop signal raised in a Paddle wrapper and caught by the Paddle "
+        "recorder's own run loop, never escapes"
+    ),
+    "torchlens.backends.tf._record._StopRecording": (
+        "private stop signal raised in the TF op callback and caught by the TF "
+        "recorder's own run loop, never escapes"
+    ),
+    "torchlens.backends.jax._interp_hooks.InterpreterHalt": (
+        "private halt signal that unwinds the JAX interpreter at the halt frontier; "
+        "caught in backends/jax/jaxpr.py, which returns the frontier capture"
+    ),
+    "torchlens.backends.paddle._edit_replay._ReplayHalt": (
+        "private BaseException that stops a replayed Paddle forward at the captured "
+        "halt call; caught in the same module, which returns its frontier output"
+    ),
+    "torchlens.receptive_field._unit_vjp.ReplayRefusal": (
+        "private signal that a probed op cannot be replayed or differentiated; the "
+        "gradient provider converts it to ReceptiveFieldUnavailableError, never escapes"
+    ),
+    # Paddle native backward: one private signal inside the grad-node walk; the
+    # recorder catches it and raises its coded RunCapabilityUnavailableError.
+    "torchlens.backends._backward_native._paddle_nodes.Unavailable": (
+        "private signal from the Paddle grad-node walk and slot alignment; "
+        "record_backward catches it and raises the coded run_capability_unavailable "
+        "refusal, never escapes"
+    ),
+    # Replay layer (wave B backend parity): one private signal for refused recipes,
+    # replay plans and adapter lookups; callers translate it into their own coded error.
+    "torchlens.backends._replay_adapters._contract.ReplayRefusal": (
+        "private signal from the replay layer (recipe decode, replay plan, adapter "
+        "lookup); callers at load, fork and the reverse engine catch it and raise "
+        "their own contracted error, never escapes"
+    ),
     # Metadata unpickler pre-scan control flow: private signals between the dry run and
     # the load path, never raised to a caller (the load path catches both and either runs
     # the pure-Python machine or refuses with the boundary's UnpicklingError).
@@ -1240,6 +1284,10 @@ _TAXONOMY_INTERNAL_ALLOWLIST: dict[str, str] = {
     "torchlens.recording._halt.StopSignal": (
         "internal control-flow stop signal (BaseException); converted to recording status"
     ),
+    "torchlens.backends.tf._halt.CallbackAbort": (
+        "internal carrier (BaseException) that moves an observer's typed error out of a TF op "
+        "callback past Keras exception rewriting; the capture entry re-raises the original error"
+    ),
     "torchlens._extract_fast._StopForward": (
         "internal control-flow stop signal (BaseException) a stop_after hook raises to end "
         "the plain forward of tl.pluck's hooked fast path; caught by _hooked_forward, never escapes"
@@ -1326,8 +1374,8 @@ _TAXONOMY_INTERNAL_ALLOWLIST: dict[str, str] = {
         "capture-entry _tl attribute-collision guard; plain AttributeError outside the "
         "taxonomy — flagged for future taxonomy adoption"
     ),
-    "torchlens.backends.tf.interventions.TFInterventionSiteUnreachableError": (
-        "TF preview refusal catchable via its registered parent BackendUnsupportedError"
+    "torchlens.backends.tf._intervention_plan.TFInterventionSiteUnreachableError": (
+        "TF refusal catchable via its registered parent BackendUnsupportedError"
     ),
     # -- Post-tour sprint (2026-08-19). All five ARE user-facing refusals from
     # newly shipped features, so registering them on torchlens.errors is the

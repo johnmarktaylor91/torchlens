@@ -8,9 +8,7 @@ from collections import defaultdict
 from collections.abc import Callable
 from typing import Any, Literal, TypeAlias, cast
 
-from .._capture._nonfinite_prefix import strip_raw_label_suffix
 from .._data_classes._compaction import compact_op_metadata
-from .._data_classes._site_key import SiteKeyMinter
 from .._data_classes._trace_state_io import fill_unset_declared_fields
 from .._data_classes.layer import Layer
 from .._data_classes.module import ModuleAccessor
@@ -22,11 +20,14 @@ from .._postprocess._recurrence import compute_preview_recurrence_assignments, r
 from .._postprocess.finalization import _build_module_logs, _build_root_module_log
 from .._postprocess.loop_grouping_adapter import RecurrenceAssignment
 from .._quantities import Bytes
-from .._utils._record_group_table import record_member
 from .._utils.hashing import compute_graph_shape_hash, populate_normalized_layer_addresses
 from ._constants import ConstantLedger, apply_constants_rule
 from ._finalize_distances import compute_preview_input_output_distances
+from ._finalize_labels import apply_final_label, torch_rule_final_labels
+from ._finalize_site_keys import _mint_preview_site_keys
 from ._finalize_totals import _count_trace_ops, _update_param_totals_from_layers
+from ._module_returns import ModuleReturnLedger, attach_output_paths, flag_returned_ops
+from ._root_frames import refuse_rootless_stack, strip_op_root_frames
 from .registry import BackendName
 
 OpHook: TypeAlias = Callable[[Any, Trace, set[str]], None]
@@ -118,8 +119,7 @@ def finalize_single_pass_trace(
     recurrence_detection:
         Whether to run the neutral recurrence grouper over the raw graph and
         apply its assignments (multi-pass layers, pass-qualified op labels,
-        relabeled edges). ``False`` preserves the historical ungrouped
-        single-pass layout.
+        relabeled edges). ``False`` keeps every op single-pass.
     relabel_sidecar_labels:
         Backend hook receiving the COMPLETE ``{raw_label: final_op_label}``
         mapping after per-op final labels are assigned. Backends holding
@@ -129,11 +129,10 @@ def finalize_single_pass_trace(
         differs from its final label now, not only multi-pass group members),
         not only when ``recurrence_detection`` is on.
     constants:
-        The capture's :class:`~torchlens.backends._constants.ConstantLedger`
-        when the backend keeps one. The shared constants rule audits the raw
-        graph against it first (closure constants are parentless source ops
-        with payload evidence, literal producers stay parentless); the rule
-        runs with or without a ledger.
+        The capture's :class:`~torchlens.backends._constants.ConstantLedger`, if any.
+        The shared constants rule audits the raw graph against it first (closure
+        constants are parentless source ops with payload evidence, literal
+        producers stay parentless), with or without a ledger.
 
     Returns
     -------
@@ -153,8 +152,10 @@ def finalize_single_pass_trace(
     seen_param_barcodes: set[str] = set()
     layers_with_params_seen: set[str] = set()
     param_usage_membership: dict[int, tuple[set[str], set[str], set[str]]] = {}
+    finals = torch_rule_final_labels(trace._raw_graph_ws.raw_layer_dict, assignments)
     for raw_index, (label, op_log) in enumerate(trace._raw_graph_ws.raw_layer_dict.items()):
         assignment = assignments.get(label) if assignments is not None else None
+        apply_final_label(op_log, finals[label])
         _finalize_single_op(trace, op_log, label, raw_index, assignment)
         if enrich_op is not None:
             enrich_op(op_log)
@@ -321,12 +322,9 @@ def attach_object_module_logs(
     op_top_level:
         Predicate for top-level modules observed in finalized op call stacks.
     training_mode:
-        Resolver for backend-specific module training metadata.
-
-    Returns
-    -------
-    None
-        ``trace.modules`` and transient module build-data are populated.
+        Resolver for backend-specific module training metadata. Module logs are
+        built from raw op stacks (root frame included), then the root frame
+        leaves the public op fields, as on torch.
     """
 
     trace._module_capture_ws.module_build_data = _init_module_hierarchy_data()
@@ -361,6 +359,37 @@ def attach_object_module_logs(
         op_top_level=op_top_level,
     )
     _build_module_logs(trace)
+    strip_op_root_frames(trace._layer_list)
+
+
+def attach_object_module_logs_with_returns(
+    trace: Trace,
+    tree: Any,
+    *,
+    returns: ModuleReturnLedger | None = None,
+    **shared_options: Any,
+) -> None:
+    """Build object-module logs with module outputs taken from recorded module returns.
+
+    The contract a backend follows is in :mod:`torchlens.backends._module_returns`.
+
+    Parameters
+    ----------
+    trace:
+        Trace whose ops are finalized and whose module logs are not yet built.
+    tree:
+        Backend module tree, passed through to :func:`attach_object_module_logs`.
+    returns:
+        The capture's ledger; ``None`` reads ``tree.module_returns`` (absent means no
+        recorded returns).
+    **shared_options:
+        Keyword options of :func:`attach_object_module_logs`.
+    """
+
+    ledger = returns if returns is not None else getattr(tree, "module_returns", None)
+    flag_returned_ops(trace, ledger)
+    attach_object_module_logs(trace, tree, **shared_options)
+    attach_output_paths(trace, ledger)
 
 
 def populate_object_module_build_data(
@@ -394,7 +423,7 @@ def populate_object_module_build_data(
     seen_pass_children: dict[str, set[str]] = defaultdict(set)
     seen_addresses = set(mbd["addresses"])
     for op_log in trace._layer_list:
-        normalized_calls = normalize_module_calls(op_log.modules)
+        normalized_calls = refuse_rootless_stack(op_log, normalize_module_calls(op_log.modules))
         op_log.modules = [f"{address}:{call_index}" for address, call_index in normalized_calls]
         op_log.module = op_log.modules[-1] if op_log.modules else None
         parent_call_label: str | None = None
@@ -437,37 +466,6 @@ def populate_object_module_build_data(
             parent_call_label = call_label
 
 
-def _mint_preview_site_keys(trace: Trace) -> None:
-    """Mint the policy-independent ``site_key_v1`` on every retained preview op.
-
-    Runs before recurrence assignments are computed (site keys are structural
-    facts from raw records, identical whether grouping runs or not -- P4), so
-    the preview node builder copies the minted key into its
-    ``RecurrenceNode`` and the ungrouped path carries keys all the same.
-    Orphan ops consume no ordinals and keep ``site_key=None``.
-
-    Parameters
-    ----------
-    trace:
-        Trace whose ``_raw_graph_ws.raw_layer_dict`` holds materialized
-        preview ops in execution order.
-    """
-
-    minter = SiteKeyMinter()
-    for op_log in trace._raw_graph_ws.raw_layer_dict.values():
-        if record_member(op_log, "is_orphan", False):
-            continue
-        op_log._graph_site_key = minter.mint(
-            getattr(op_log, "modules", None) or (),
-            str(getattr(op_log, "type", "") or ""),
-            (
-                getattr(op_log, "multi_output_index", None)
-                if getattr(op_log, "in_multi_output", False)
-                else None
-            ),
-        )
-
-
 def _finalize_single_op(
     trace: Trace,
     op_log: Any,
@@ -475,7 +473,7 @@ def _finalize_single_op(
     raw_index: int,
     assignment: RecurrenceAssignment | None = None,
 ) -> None:
-    """Attach final labels and lookup keys to one op log.
+    """Attach lookup keys to one op log whose final labels are already applied.
 
     Parameters
     ----------
@@ -489,10 +487,8 @@ def _finalize_single_op(
         Zero-based raw op index.
     assignment:
         Recurrence assignment for this op when grouping ran. ``None`` (and any
-        singleton assignment) reproduces the historical single-pass layout:
-        the raw label, with its internal ``_raw`` capture sentinel stripped
-        (``strip_raw_label_suffix``), becomes the layer label; the RAW label
-        (``_raw`` suffix intact) stays the main lookup key. Multi-pass
+        singleton assignment) is the single-pass layout; the RAW label
+        (``_raw`` suffix intact) stays a lookup key. Multi-pass
         members become pass-qualified: ``label`` is ``layer_label:pass_index``,
         and the main key is the pass label. The bare shared layer label is
         ALWAYS registered in ``layer_dict_all_keys`` too (torch parity:
@@ -511,18 +507,11 @@ def _finalize_single_op(
         ``op_log`` and trace lookup dictionaries are mutated in place.
     """
 
-    layer_label = strip_raw_label_suffix(
-        assignment.layer_label if assignment is not None else label
-    )
     pass_index = assignment.pass_index if assignment is not None else 1
     num_passes = assignment.num_passes if assignment is not None else 1
-    pass_label = f"{layer_label}:{pass_index}"
+    pass_label, layer_label = op_log.label, op_log.layer_label
     op_log._label_raw = label
-    op_log._layer_label_raw = layer_label
-    op_log.label = pass_label
-    op_log.short_label = pass_label
-    op_log.layer_label = layer_label
-    op_log.short_layer_label = layer_label
+    op_log._layer_label_raw = assignment.layer_label if assignment is not None else label
     op_log.lookup_keys = [label, pass_label]
     op_log.pass_number = pass_index
     op_log.num_passes = num_passes

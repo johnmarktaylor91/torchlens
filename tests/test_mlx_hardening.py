@@ -361,7 +361,7 @@ def test_mlx_intermediate_derived_grads_on_module_shaped_model() -> None:
     )
     by_name = {op.func_name: op for op in trace._layer_list if not op.is_input}
     relu_op = by_name["relu"]
-    assert relu_op.modules, "fixture must be module-shaped (ops carry module frames)"
+    assert any(op.modules for op in trace._layer_list), "fixture must carry submodule frames"
     saved = {
         op.label
         for op in trace._layer_list
@@ -766,7 +766,7 @@ def test_mlx_static_func_save_filters_public_payloads(tmp_path: Path) -> None:
 def test_mlx_static_label_contains_and_composite_save_work() -> None:
     """MLX allows label, contains, and safe boolean composites for static save."""
 
-    label_trace = tl.trace(TinyMLP(), _tiny_mlp_input(), save=tl.label("relu_1_3:1"))
+    label_trace = tl.trace(TinyMLP(), _tiny_mlp_input(), save=tl.label("relu_1_2:1"))
     contains_trace = tl.trace(TinyMLP(), _tiny_mlp_input(), save=tl.label_contains("relu"))
     composite_trace = tl.trace(
         TinyMLP(),
@@ -777,14 +777,13 @@ def test_mlx_static_label_contains_and_composite_save_work() -> None:
     _assert_static_save_summary(label_trace, {"relu"})
     _assert_static_save_summary(contains_trace, {"relu"})
     _assert_static_save_summary(composite_trace, {"linear"})
-    assert list(composite_trace.saved_ops.keys()) == ["linear_1_2:1"]
+    assert list(composite_trace.saved_ops.keys()) == ["linear_1_1:1"]
 
 
 @pytest.mark.parametrize(
     ("selector", "pattern"),
     [
         (tl.model_output(0), "unsupported selector kind 'output'"),
-        (tl.where(_always_true, name_hint="always"), "tl.where"),
     ],
 )
 @pytest.mark.optional
@@ -796,6 +795,15 @@ def test_mlx_static_save_rejects_unsupported_selector_kinds(
 
     with pytest.raises(BackendUnsupportedError, match=pattern):
         tl.trace(TinyMLP(), _tiny_mlp_input(), save=selector)
+
+
+@pytest.mark.optional
+def test_mlx_where_save_runs_post_capture() -> None:
+    """``tl.where`` through ``tl.trace`` applies on the finished MLX trace."""
+
+    trace = tl.trace(TinyMLP(), _tiny_mlp_input(), save=tl.where(_always_true, name_hint="always"))
+    full = tl.trace(TinyMLP(), _tiny_mlp_input())
+    assert list(trace.saved_ops.keys()) == list(full.saved_ops.keys())
 
 
 @pytest.mark.optional

@@ -22,9 +22,7 @@ import torch
 
 from ... import _state
 from ..._capture import projections
-from ..._capture.peak_memory import (
-    record_backward_peak,
-)
+from ..._capture.peak_memory import record_backward_peak
 from ..._capture.predicates import _evaluate_keep_op
 from ..._capture.projections import sync_recording_grad_records_from_sidecar
 from ..._data_classes._fork_lineage import _is_fork_relative
@@ -52,6 +50,7 @@ from ..._ir.events import (
 from ..._ir.predicate import RetroactiveCaptureDecision
 from ..._quantities import Bytes, Duration
 from ..._state import pause_logging
+from ..._trace_core import record_rows
 from ..._utils._display_bounded import short_dataclass_repr
 from ..._utils._package_frames import is_torchlens_code
 from ..._utils._record_group_table import record_member
@@ -960,15 +959,13 @@ def _bind_backward_epoch(
     keep detached-backed records.
     """
 
-    from torchlens._trace_core.record_rows import BackwardEpoch, adopt_rows
-
     core = trace.__dict__.get("_trace_core")
     if core is None:
         return
 
     epochs = core.backward_epochs
     staged = fold_rows is None or not epochs
-    epoch = BackwardEpoch() if staged else epochs[-1]
+    epoch = record_rows.BackwardEpoch() if staged else epochs[-1]
     if fold_rows is not None and not staged:
         grad_fns, calls, passes = fold_rows
     else:
@@ -978,9 +975,9 @@ def _bind_backward_epoch(
             call_map = getattr(grad_fn_record.calls, "_dict", grad_fn_record.calls)
             calls.extend(call_map.values())
         passes = list((trace._backward_pass_logs or {}).values())
-    adopt_rows(epoch.stores, "grad_fn", grad_fns)
-    adopt_rows(epoch.stores, "grad_fn_call", calls)
-    adopt_rows(epoch.stores, "backward_pass", passes)
+    record_rows.adopt_rows(epoch.stores, "grad_fn", grad_fns)  # module lookup: patchable seam
+    record_rows.adopt_rows(epoch.stores, "grad_fn_call", calls)
+    record_rows.adopt_rows(epoch.stores, "backward_pass", passes)
     epoch.revision = revision
     epoch.watermark = watermark
     if staged:

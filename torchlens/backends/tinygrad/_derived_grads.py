@@ -1,4 +1,4 @@
-"""Derived-gradient helpers for the tinygrad preview backend.
+"""Derived-gradient helpers for the tinygrad backend.
 
 Bracketed backward on tinygrad leaves: normalize the differentiated input
 argnums, walk the positional inputs to their tensor leaves, snapshot any
@@ -52,6 +52,18 @@ def _tree_leaves_with_paths(value: object, prefix: str = "") -> list[tuple[str, 
             )
         ]
     return [(prefix, value)]
+
+
+def call_input_leaves(
+    args: Sequence[Any], kwargs: Mapping[str, Any] | None
+) -> list[tuple[str, Any]]:
+    """Leaves of a call's positional, then keyword, arguments with dotted paths.
+
+    A positional leaf's path starts with its argument index, a keyword leaf's
+    with its keyword name.
+    """
+
+    return _tree_leaves_with_paths(tuple(args)) + _tree_leaves_with_paths(dict(kwargs or {}))
 
 
 def _normalize_tinygrad_input_grad_argnums(

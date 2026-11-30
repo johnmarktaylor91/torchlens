@@ -103,19 +103,27 @@ EXPECTED_GATED_CAPABILITIES: dict[str, dict[str, bool]] = {
     },
     "mlx": {
         "backward_capture": False,
-        "fastlog": False,
-        # Lifted 2026-08: static-label intervene=/halt= dispatch for real
-        # (tests/test_mlx_interventions.py); value-dependent predicates and
-        # recipes= keep typed refusals inside the dispatch path.
+        # Lifted 2026-11 (pp-b-mlx-cap): tl.record lean events (tests/test_parity_b_mlx_cap_record.py).
+        "fastlog": True,
+        # Lifted 2026-08: live intervene=/halt= dispatch for real
+        # (tests/test_mlx_interventions.py), with static selectors or
+        # value-dependent conditions.
         "can_intervene": True,
         "rng_replay": False,
         "has_streaming": False,
-        "structure_only_capture": False,
+        # Lifted 2026-11 (pp-b-mlx-cap): graph-only capture, value validation refused.
+        "structure_only_capture": True,
     },
     "jax": {
-        "backward_capture": False,
-        "fastlog": False,
-        "can_intervene": False,
+        # Lifted 2026-11 (parity wave B): native backward capture through
+        # torchlens.backends._backward_native.jax (tests/test_parity_b_bwd_jax_records.py).
+        "backward_capture": True,
+        # Lifted 2026-11 (pp-b-jax-cap): tl.record lean events (tests/test_parity_b_jax_cap_record.py).
+        "fastlog": True,
+        # Lifted 2026-11 (pp-b-jax-int): live intervene= edits equation outputs
+        # in the jaxpr interpreter (tests/test_parity_b_jax_int_flip.py);
+        # stop_after= halts the interpreter at the first matching equation.
+        "can_intervene": True,
         "rng_replay": False,
         "has_streaming": False,
         "structure_only_capture": False,
@@ -123,28 +131,36 @@ EXPECTED_GATED_CAPABILITIES: dict[str, dict[str, bool]] = {
     "tinygrad": {
         "backward_capture": False,
         "fastlog": False,
-        "can_intervene": False,
-        "rng_replay": False,
-        "has_streaming": False,
-        "structure_only_capture": False,
-    },
-    "paddle": {
-        "backward_capture": False,
-        "fastlog": False,
-        # Lifted 2026-08: live intervene=/halt= dispatch through the eager
-        # capture wrapper, forward-only (tests/test_paddle_backend_interventions.py);
-        # value-dependent predicates and recipes= keep typed refusals.
         "can_intervene": True,
         "rng_replay": False,
         "has_streaming": False,
         "structure_only_capture": False,
     },
+    "paddle": {
+        # Lifted 2026-11 (parity wave B): native backward capture through
+        # torchlens.backends._backward_native.paddle (tests/test_parity_b_backward_flips.py).
+        "backward_capture": True,
+        # Lifted 2026-11 (pp-b-paddle-cap): tl.record lean events (tests/test_parity_b_paddle_cap_record.py).
+        "fastlog": True,
+        # Lifted 2026-08: live intervene=/halt= dispatch through the eager
+        # capture wrapper, forward-only (tests/test_paddle_backend_interventions.py);
+        # value-dependent predicates and recipes= keep typed refusals.
+        "can_intervene": True,
+        "rng_replay": False,
+        # Lifted 2026-11 (pp-b-paddle-cap): storage= streams payloads during capture.
+        "has_streaming": True,
+        # Lifted 2026-11 (pp-b-paddle-cap): graph-only capture, value validation refused.
+        "structure_only_capture": True,
+    },
     "tf": {
-        "backward_capture": False,
-        "fastlog": False,
-        # Lifted 2026-08: static-label intervene= for eager entries via the
-        # two-level writable wrap layer (tests/backends/test_tf_interventions.py);
-        # halt= and value-dependent predicates keep typed refusals.
+        # Lifted 2026-11 (parity wave B): native backward capture through
+        # torchlens.backends._backward_native.tf (tests/test_parity_b_backward_flips.py).
+        "backward_capture": True,
+        # Lifted 2026-11 (pp-b-tf-cap): tl.record lean eager events (tests/test_parity_b_tf_cap_record.py).
+        "fastlog": True,
+        # Lifted 2026-08: intervene= and halt= for eager entries via the
+        # two-level writable wrap layer (tests/backends/test_tf_interventions.py),
+        # with static selectors or value-dependent conditions.
         "can_intervene": True,
         "rng_replay": False,
         "has_streaming": False,
@@ -221,8 +237,9 @@ def test_extra_kwarg_gates_are_fail_closed_biconditional(name: str) -> None:
 
 @pytest.mark.parametrize("name", _PREVIEW_NAMES)
 def test_option_policy_gates_are_fail_closed_biconditional(name: str) -> None:
-    """save_grads/backward_ready/save_rng refuse in every flag state:
-    False via the policy message, True via the undispatched-binding refusal."""
+    """save_grads/backward_ready/save_rng refuse in every flag state unless lifted:
+    False via the policy message, True via the undispatched-binding refusal. A
+    lifted option is admitted only with its flag True and bound."""
 
     spec = tl.backends.spec(name)
     policy = _OPTION_POLICIES[name]
@@ -232,9 +249,16 @@ def test_option_policy_gates_are_fail_closed_biconditional(name: str) -> None:
     for option, flag in cases:
         options = dict(_OPTION_POLICY_DEFAULTS)
         options[option] = True
-        assert not getattr(spec.capabilities, flag)
-        with pytest.raises(BackendUnsupportedError):
+        if option not in (policy.rejected_truthy_messages or {}):
+            # Lifted option: the capture path consumes it, which only a True,
+            # bound flag may claim; the backend's own suite covers the dispatch.
+            assert getattr(spec.capabilities, flag)
+            assert require_capability_implementation(spec, flag) is not None
             reject_unsupported_trace_options(options, policy, spec=spec)
+            continue
+        if not getattr(spec.capabilities, flag):
+            with pytest.raises(BackendUnsupportedError):
+                reject_unsupported_trace_options(options, policy, spec=spec)
         bare_flip = _spec_with_flag(name, flag, implementation=False)
         with pytest.raises(BackendCapabilityConformanceError):
             reject_unsupported_trace_options(options, policy, spec=bare_flip)
@@ -274,7 +298,9 @@ def test_record_gate_reads_the_capability_table() -> None:
 
     model = nn.Linear(2, 2)
     inputs = torch.randn(1, 2)
-    for name in _PREVIEW_NAMES:
+    closed = [name for name in _PREVIEW_NAMES if not EXPECTED_GATED_CAPABILITIES[name]["fastlog"]]
+    assert closed
+    for name in closed:
         assert not tl.backends.spec(name).capabilities.fastlog
         with pytest.raises(BackendUnsupportedError, match="torch-only"):
             tl.record(model, inputs, backend=name)
@@ -354,7 +380,7 @@ class _StubTrace:
         self._provenance_backend = backend
 
 
-@pytest.mark.parametrize("name", ("jax", "mlx", "tinygrad", "paddle", "tf"))
+@pytest.mark.parametrize("name", ("mlx", "tinygrad"))
 def test_backward_accessor_guard_redirects_to_derived_grads(name: str) -> None:
     """Derived-grads backends refuse with the derived-gradient redirect."""
 
@@ -368,9 +394,10 @@ def test_backward_accessor_guard_without_derived_surface_has_no_redirect(
     """A backend declaring no derived-gradient surface must not get the redirect.
 
     Every registered preview now declares ``intermediate_derived_grads=True``,
-    so the no-surface branch is exercised through a flag-flipped spec: the
-    guard must keep refusing typed without pointing at an accessor that does
-    not exist.
+    so the no-surface branch is exercised through a flag-flipped spec (TF's,
+    with backward capture and the derived surface both undeclared): the guard
+    must keep refusing typed without pointing at an accessor that does not
+    exist.
     """
 
     from torchlens._data_classes import _backend_capability_guards as guards
@@ -378,7 +405,9 @@ def test_backward_accessor_guard_without_derived_surface_has_no_redirect(
     original = tl.backends.spec("tf")
     flipped = dataclasses.replace(
         original,
-        capabilities=dataclasses.replace(original.capabilities, intermediate_derived_grads=False),
+        capabilities=dataclasses.replace(
+            original.capabilities, backward_capture=False, intermediate_derived_grads=False
+        ),
     )
     monkeypatch.setattr(guards, "get_backend_spec", lambda _name: flipped)
     with pytest.raises(ValueError, match="declares no derived-gradient surface"):
@@ -395,12 +424,14 @@ def test_backward_accessor_guard_torch_passes_unknown_refuses() -> None:
 
 
 def test_backward_accessors_raise_for_all_non_backward_backends() -> None:
-    """paddle/tf join jax/mlx/tinygrad: no silent-empty backward accessors."""
+    """Backends without backward capture refuse the accessors; none is silently empty."""
 
     model = nn.Linear(2, 2)
     trace = tl.trace(model, torch.randn(1, 2))
     try:
         for name in _PREVIEW_NAMES:
+            if tl.backends.spec(name).capabilities.backward_capture:
+                continue
             trace._provenance_backend = name
             with pytest.raises(ValueError):
                 _ = trace.autograd.backward_passes

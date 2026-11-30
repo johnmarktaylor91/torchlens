@@ -22,6 +22,10 @@ from typing import Any
 from .._errors import InvalidArgumentError
 from ..backends.registry import BackendRegistryError, get_backend_spec
 
+# The torch backend's registered name, kept local so this L1 module adds no upward
+# import (the _io modules keep the same private constant).
+_TORCH_BACKEND_NAME = "torch"
+
 
 def registered_backend_named(name: str) -> bool:
     """Return whether ``name`` is the name of a backend registered in this runtime now.
@@ -60,6 +64,39 @@ def backend_materializes_payloads(name: str) -> bool:
     if not registered_backend_named(name):
         return False
     return get_backend_spec(name).capabilities.payload_materialization
+
+
+def live_grad_slot(param_log: Any) -> bool:
+    """Return whether the live parameter behind ``param_log`` carries a framework gradient slot.
+
+    Only the PyTorch backend fills a gradient slot on the live parameter
+    (``nn.Parameter.grad``). Every other backend, including one that records native
+    backward passes, reaches a Param's gradient only as a derived payload
+    (``mirror_param_derived_grads``), so its live arrays and variables are never read
+    for one.
+
+    Parameters
+    ----------
+    param_log:
+        Param record. With no owning trace, or an owning trace that ``cleanup()``
+        husked (its backend fact deleted), the answer is ``True``: the live read then
+        finds no parameter (the source-model reference is gone too) and returns ``None``.
+
+    Returns
+    -------
+    bool
+        Whether the owning trace backend is PyTorch with ``backward_capture``;
+        ``False`` for every other or unregistered backend name.
+    """
+
+    trace = param_log.trace
+    backend = None if trace is None else trace.__dict__.get("_provenance_backend")
+    if backend is None:
+        return True
+    name = str(backend)
+    if name != _TORCH_BACKEND_NAME or not registered_backend_named(name):
+        return False
+    return get_backend_spec(name).capabilities.backward_capture
 
 
 def raise_if_no_backward_capture(trace: Any, *, plural_subject: str) -> None:
@@ -114,7 +151,7 @@ def raise_if_no_backward_capture(trace: Any, *, plural_subject: str) -> None:
         )
     raise InvalidArgumentError(
         f"{backend} traces do not expose {plural_subject} because they do not "
-        f"capture true backward graphs, and the {backend} preview declares no "
+        f"capture true backward graphs, and the {backend} backend declares no "
         "derived-gradient surface",
         code="backend_unsupported",
         remedy="use the PyTorch backend for backward capture",

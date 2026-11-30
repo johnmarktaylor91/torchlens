@@ -8,6 +8,7 @@ from typing import Any
 import torch
 from torch import nn
 
+from ._capability_bindings import capability_bindings
 from ._default_specs_tf import (
     _has_saved_model_signatures,
     _is_keras_object,
@@ -198,7 +199,7 @@ def _tinygrad_can_handle(
     -------
     bool
         ``True`` when tinygrad is installed, ``model`` is callable, and any
-        input leaf is a tinygrad tensor.
+        positional or keyword input leaf is a tinygrad tensor.
     """
 
     if not callable(model):
@@ -209,7 +210,8 @@ def _tinygrad_can_handle(
         from tinygrad import Tensor
     except ImportError:
         return False
-    return any(isinstance(leaf, Tensor) for leaf in _simple_leaves(input_args))
+    leaves = (*_simple_leaves(input_args), *_simple_leaves(input_kwargs))
+    return any(isinstance(leaf, Tensor) for leaf in leaves)
 
 
 def _paddle_can_handle(
@@ -532,107 +534,6 @@ def _torch_capture_trace(*args: Any, **kwargs: Any) -> Any:
     return _trace_torch_model(*args, **kwargs)
 
 
-def _torch_interventions_implementation() -> object:
-    """Resolve the torch live-intervention implementing surface.
-
-    Returns
-    -------
-    object
-        The live hook applier the torch capture hot path invokes for
-        ``trace(intervene=...)`` sites.
-    """
-
-    from .torch._ops_emission import apply_live_hooks_to_outputs
-
-    return apply_live_hooks_to_outputs
-
-
-def _tf_interventions_implementation() -> object:
-    """Resolve the TensorFlow static-label intervention implementing surface.
-
-    Returns
-    -------
-    object
-        The writable-layer normalizer the tf capture path dispatches for
-        ``trace(intervene=...)`` sites.
-    """
-
-    from .tf.interventions import normalize_tf_interventions
-
-    return normalize_tf_interventions
-
-
-def _torch_fastlog_implementation() -> object:
-    """Resolve the torch sparse-recording implementing surface.
-
-    Returns
-    -------
-    object
-        The ``Recorder`` class ``tl.record()`` actually runs.
-    """
-
-    from ..recording._recorder import Recorder
-
-    return Recorder
-
-
-def _torch_structure_only_implementation() -> object:
-    """Resolve the torch structure-only capture implementing surface.
-
-    Returns
-    -------
-    object
-        The escalated escape-belt installer the torch capture path enters
-        for ``trace(structure_only=True)`` sessions.
-    """
-
-    from .torch.structure_only_belt import structure_only_escape_belt
-
-    return structure_only_escape_belt
-
-
-def _torch_streaming_implementation() -> object:
-    """Resolve the torch streaming-save implementing surface.
-
-    Returns
-    -------
-    object
-        The disk storage backend behind ``storage=`` / ``streaming=`` saves.
-    """
-
-    from ..recording._storage_disk import DiskStorageBackend
-
-    return DiskStorageBackend
-
-
-def _torch_backward_capture_implementation() -> object:
-    """Resolve the torch backward-capture implementing surface.
-
-    Returns
-    -------
-    object
-        The torch backward capture module.
-    """
-
-    from .torch import backward
-
-    return backward
-
-
-def _torch_rng_replay_implementation() -> object:
-    """Resolve the torch RNG snapshot/replay implementing surface.
-
-    Returns
-    -------
-    object
-        The RNG snapshot entry on the torch capture adapter.
-    """
-
-    from .torch.backend import TorchBackend
-
-    return TorchBackend.snapshot_rng
-
-
 def _torch_capture_backend() -> CaptureBackend:
     """Return the torch Protocol adapter registered for shared capture orchestration.
 
@@ -667,18 +568,7 @@ def _mlx_capture_trace(*args: Any, **kwargs: Any) -> Any:
 
 
 def _jax_capture_trace(*args: Any, **kwargs: Any) -> Any:
-    """Dispatch to the jaxpr-first JAX backend.
-
-    Parameters
-    ----------
-    *args, **kwargs:
-        Public ``trace`` arguments.
-
-    Returns
-    -------
-    Any
-        Captured trace.
-    """
+    """Dispatch the public ``trace`` arguments to the jaxpr-first JAX backend; returns the trace."""
 
     from .jax import JAXBackend
 
@@ -686,42 +576,15 @@ def _jax_capture_trace(*args: Any, **kwargs: Any) -> Any:
 
 
 def _tinygrad_capture_trace(*args: Any, **kwargs: Any) -> Any:
-    """Dispatch to the UOp-snapshot tinygrad backend.
+    """Dispatch the public ``trace`` arguments to the tinygrad backend; returns the trace."""
 
-    Parameters
-    ----------
-    *args, **kwargs:
-        Public ``trace`` arguments.
-
-    Returns
-    -------
-    Any
-        Captured trace.
-    """
-
-    from .tinygrad import TinygradBackend
+    from .tinygrad.backend import TinygradBackend
 
     return TinygradBackend().capture_trace(*args, **kwargs)
 
 
-def _paddle_interventions_implementation() -> object:
-    """Resolve the Paddle live-intervention implementing surface.
-
-    Returns
-    -------
-    object
-        Runtime class the Paddle capture wrapper dispatches for
-        ``trace(intervene=...)`` / ``trace(halt=...)`` sites. Import-light:
-        the module defers the paddle import to apply time.
-    """
-
-    from .paddle.interventions import PaddleInterventionRuntime
-
-    return PaddleInterventionRuntime
-
-
 def _paddle_capture_trace(*args: Any, **kwargs: Any) -> Any:
-    """Dispatch to the Paddle backend preview.
+    """Dispatch to the Paddle backend.
 
     Parameters
     ----------
@@ -740,7 +603,7 @@ def _paddle_capture_trace(*args: Any, **kwargs: Any) -> Any:
 
 
 def _tf_capture_trace(*args: Any, **kwargs: Any) -> Any:
-    """Dispatch to the TensorFlow backend preview.
+    """Dispatch to the TensorFlow backend.
 
     Parameters
     ----------
@@ -810,7 +673,7 @@ def _tinygrad_validate_entry(*args: Any, **kwargs: Any) -> bool:
         Validation result.
     """
 
-    from .tinygrad import TinygradBackend
+    from .tinygrad.backend import TinygradBackend
 
     return TinygradBackend().validate_entry(*args, **kwargs)
 
@@ -905,7 +768,7 @@ def _tinygrad_validate_trace(*args: Any, **kwargs: Any) -> Any:
         Validation result.
     """
 
-    from .tinygrad import TinygradBackend
+    from .tinygrad.backend import TinygradBackend
 
     return TinygradBackend().validate_trace(*args, **kwargs)
 
@@ -946,21 +809,6 @@ def _mlx_validate_trace(*args: Any, **kwargs: Any) -> Any:
     from .mlx import MLXBackend
 
     return MLXBackend().validate_trace(*args, **kwargs)
-
-
-def _mlx_interventions_implementation() -> object:
-    """Resolve the MLX static-label intervention implementing surface.
-
-    Returns
-    -------
-    object
-        The plan resolver the MLX capture path invokes for
-        ``trace(intervene=...)`` / ``trace(halt=...)`` sites.
-    """
-
-    from .mlx.interventions import resolve_mlx_intervention_plan
-
-    return resolve_mlx_intervention_plan
 
 
 def _paddle_validate_trace(*args: Any, **kwargs: Any) -> Any:
@@ -1075,14 +923,7 @@ def _torch_backend_spec() -> BackendSpec:
             trace_options=TORCH_TRACE_OPTIONS,
         ),
         capture_backend=_torch_capture_backend,
-        capability_implementations={
-            "backward_capture": _torch_backward_capture_implementation,
-            "fastlog": _torch_fastlog_implementation,
-            "can_intervene": _torch_interventions_implementation,
-            "rng_replay": _torch_rng_replay_implementation,
-            "has_streaming": _torch_streaming_implementation,
-            "structure_only_capture": _torch_structure_only_implementation,
-        },
+        capability_implementations=capability_bindings("torch"),
         serialization_policy=SerializationPolicy(
             payload_policy="full",
             body_format="safetensors",
@@ -1090,7 +931,6 @@ def _torch_backend_spec() -> BackendSpec:
             runtime_name="torch",
         ),
         protocol=_torch_protocol,
-        maturity="stable",
         priority=0,
     )
 
@@ -1118,7 +958,7 @@ def register_default_backend_specs() -> None:
             capabilities=BackendCapabilities(
                 backward_capture=False,
                 has_validation_replay=True,
-                fastlog=False,
+                fastlog=True,
                 can_intervene=True,
                 rng_replay=False,
                 payload_materialization=True,
@@ -1127,11 +967,10 @@ def register_default_backend_specs() -> None:
                 input_container_structure="none",
                 output_container_structure="none",
                 module_identity_modes=("function_root", "object_module"),
+                structure_only_capture=True,
                 trace_options=MLX_TRACE_OPTIONS,
             ),
-            capability_implementations={
-                "can_intervene": _mlx_interventions_implementation,
-            },
+            capability_implementations=capability_bindings("mlx"),
             serialization_policy=SerializationPolicy(
                 payload_policy="array_payloads",
                 body_format="safetensors",
@@ -1139,7 +978,6 @@ def register_default_backend_specs() -> None:
                 runtime_name="mlx",
             ),
             protocol=_mlx_protocol,
-            maturity="preview",
             priority=10,
         ),
         replace=True,
@@ -1152,10 +990,10 @@ def register_default_backend_specs() -> None:
             validate_entry=_jax_validate_entry,
             validate_trace=_jax_validate_trace,
             capabilities=BackendCapabilities(
-                backward_capture=False,
+                backward_capture=True,
                 has_validation_replay=True,
-                fastlog=False,
-                can_intervene=False,
+                fastlog=True,
+                can_intervene=True,
                 rng_replay=False,
                 payload_materialization=True,
                 has_streaming=False,
@@ -1167,12 +1005,11 @@ def register_default_backend_specs() -> None:
             ),
             serialization_policy=SerializationPolicy(
                 payload_policy="array_payloads",
-                body_format="safetensors",
                 manifest_schema_versions=(2,),
                 runtime_name="jax",
             ),
+            capability_implementations=capability_bindings("jax"),
             protocol=_jax_protocol,
-            maturity="preview",
             priority=20,
         ),
         replace=True,
@@ -1188,7 +1025,7 @@ def register_default_backend_specs() -> None:
                 backward_capture=False,
                 has_validation_replay=True,
                 fastlog=False,
-                can_intervene=False,
+                can_intervene=True,
                 rng_replay=False,
                 payload_materialization=True,
                 has_streaming=False,
@@ -1198,14 +1035,13 @@ def register_default_backend_specs() -> None:
                 module_identity_modes=("function_root", "object_module"),
                 trace_options=TINYGRAD_TRACE_OPTIONS,
             ),
+            capability_implementations=capability_bindings("tinygrad"),
             serialization_policy=SerializationPolicy(
                 payload_policy="array_payloads",
-                body_format="safetensors",
                 manifest_schema_versions=(2,),
                 runtime_name="tinygrad",
             ),
             protocol=_tinygrad_protocol,
-            maturity="preview",
             priority=30,
         ),
         replace=True,
@@ -1219,22 +1055,21 @@ def register_default_backend_specs() -> None:
             validate_entry=_paddle_validate_entry,
             validate_trace=_paddle_validate_trace,
             capabilities=BackendCapabilities(
-                backward_capture=False,
+                backward_capture=True,
                 has_validation_replay=True,
-                fastlog=False,
+                fastlog=True,
                 can_intervene=True,
                 rng_replay=False,
                 payload_materialization=True,
-                has_streaming=False,
+                has_streaming=True,
                 intermediate_derived_grads=True,
                 input_container_structure="paths_only",
                 output_container_structure="paths_only",
                 module_identity_modes=("function_root", "object_module"),
+                structure_only_capture=True,
                 trace_options=PADDLE_TRACE_OPTIONS,
             ),
-            capability_implementations={
-                "can_intervene": _paddle_interventions_implementation,
-            },
+            capability_implementations=capability_bindings("paddle"),
             serialization_policy=SerializationPolicy(
                 payload_policy="array_payloads",
                 body_format="safetensors",
@@ -1242,7 +1077,6 @@ def register_default_backend_specs() -> None:
                 runtime_name="paddle",
             ),
             protocol=_paddle_protocol,
-            maturity="preview",
             priority=40,
             coercible=False,
         ),
@@ -1257,9 +1091,9 @@ def register_default_backend_specs() -> None:
             validate_entry=_tf_validate_entry,
             validate_trace=_tf_validate_trace,
             capabilities=BackendCapabilities(
-                backward_capture=False,
+                backward_capture=True,
                 has_validation_replay=True,
-                fastlog=False,
+                fastlog=True,
                 can_intervene=True,
                 rng_replay=False,
                 payload_materialization=True,
@@ -1270,9 +1104,7 @@ def register_default_backend_specs() -> None:
                 module_identity_modes=("function_root", "object_module"),
                 trace_options=TF_TRACE_OPTIONS,
             ),
-            capability_implementations={
-                "can_intervene": _tf_interventions_implementation,
-            },
+            capability_implementations=capability_bindings("tf"),
             serialization_policy=SerializationPolicy(
                 payload_policy="array_payloads",
                 body_format="safetensors",
@@ -1280,7 +1112,6 @@ def register_default_backend_specs() -> None:
                 runtime_name="tf",
             ),
             protocol=_tf_protocol,
-            maturity="preview",
             priority=50,
             coercible=False,
         ),
