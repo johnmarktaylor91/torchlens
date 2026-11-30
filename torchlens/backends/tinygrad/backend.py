@@ -82,7 +82,6 @@ from .._options import (
 )
 from .._validation_shared import (
     float_replay_tolerances_for_dtype_name,
-    replay_payload,
     scalar_replay_close,
 )
 from . import _captures as hooks, _uop_graph
@@ -100,7 +99,7 @@ from ._derived_grads import (
 )
 from ._edits import TinygradEditSession, capture_with_edits
 from ._execution_guard import _reject_mid_capture_execution
-from ._fused_replay import _replay_reductions
+from ._fused_replay import _replay_reductions, _saved_single_output, _source_matches_payload
 from ._module_tree import (
     _ACTIVE_TINYGRAD_MODULE_STACK,
     TinygradModuleFrame,
@@ -500,7 +499,6 @@ class TinygradBackend:
         self._mark_output_events(trace, outputs, uop_labels, captures, realized.output_uops)
         _stamp_param_logs(trace, module_tree if use_object_module else None)
         trace.tinygrad_uop_captures = captures
-        trace._tinygrad_initializers = realized.initializers
         self._finish_trace(trace, module_tree if use_object_module else None)
         trace.tinygrad_payload_policy = REALIZE_ONCE_PAYLOAD_POLICY
         apply_static_label_save_policy(trace, save_predicate, backend_name="tinygrad")
@@ -818,13 +816,16 @@ class TinygradBackend:
             Captures used by live validation.
         """
 
-        captures = tuple(
-            self._emit_uop(trace, (uop, tensor, model_uop, owned), uop_labels, observed)
-            for uop, tensor, model_uop, owned in recorded_values(capture)
-        )
+        captures = []
+        for value in recorded_values(capture):
+            record = self._emit_uop(trace, value, uop_labels, observed)
+            model_uop = value[2]
+            if model_uop in capture.initializers:
+                record = replace(record, _initializer=(model_uop, capture.initializers[model_uop]))
+            captures.append(record)
         record_returns(observed[2], uop_labels)
         self._source_lines = None  # the recorder's work ends with the last event
-        return captures
+        return tuple(captures)
 
     def _emit_uop(
         self,
@@ -1464,7 +1465,7 @@ class TinygradBackend:
                     captures,
                     ops_by_raw_label,
                     hidden_outputs_by_label,
-                    getattr(trace, "_tinygrad_initializers", {}),
+                    dict(c._initializer for c in captures if c._initializer is not None),
                 )
             except (KeyError, ValueError) as error:
                 return ReplayVerdict.fail(captures[0].label_raw, "replay_mismatch", str(error), 0)
@@ -2668,30 +2669,6 @@ def _payload_list(tensor: Any) -> Any:
     return tensor.tolist()
 
 
-def _saved_single_output(
-    op: Any,
-    hidden_outputs_by_label: Mapping[str, Any] | None = None,
-) -> Any:
-    """Return one operation's saved payload, failing when it was dropped.
-
-    Parameters
-    ----------
-    op
-        Materialized TorchLens operation.
-    hidden_outputs_by_label
-        Runtime-only replay payloads keyed by raw op label.
-
-    Returns
-    -------
-    Any
-        Saved tinygrad tensor payload.
-    """
-
-    if (output := replay_payload(op, hidden_outputs_by_label or {})) is None:
-        raise ValueError("tinygrad validation requires every replay payload to be saved.")
-    return output
-
-
 def _parent_perturbations_change_output(
     *,
     backend: TinygradBackend,
@@ -2829,35 +2806,6 @@ def _host_tensor(values: Any, dtype: Any, device: Any) -> Any:
     if str(device).startswith("NPY"):
         return Tensor(np.asarray(values), dtype=dtype, device=device)
     return Tensor(values, dtype=dtype, device=device).realize()
-
-
-def _source_matches_payload(source_uop: Any, value: Any) -> bool:
-    """Return whether a UOp source can be replaced by a saved tensor payload.
-
-    Parameters
-    ----------
-    source_uop
-        Original UOp source.
-    value
-        Saved tinygrad tensor payload.
-
-    Returns
-    -------
-    bool
-        True when dtype and shape match the saved payload.
-    """
-
-    try:
-        from tinygrad import Tensor
-
-        if _uop_name(source_uop) in {"CONST", "STACK"}:
-            return False
-        source_tensor = Tensor(source_uop)
-    except Exception:
-        return False
-    return tuple(source_tensor.shape) == tuple(value.shape) and str(source_tensor.dtype) == str(
-        value.dtype
-    )
 
 
 def _map_payload(value: Any, fn: Callable[[Any], Any]) -> Any:

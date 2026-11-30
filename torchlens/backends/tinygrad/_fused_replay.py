@@ -5,7 +5,9 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from typing import Any
 
+from .._validation_shared import replay_payload
 from ._rules import RNG_UOP_NAMES
+from ._uop_graph import _uop_name
 
 
 def _pin_draws(plan: Any) -> dict[Any, dict[Any, Any]]:
@@ -65,3 +67,56 @@ def _replay_reductions(
             outputs.append(value)
     Tensor.realize(*values.values(), *outputs)
     return values
+
+
+def _source_matches_payload(source_uop: Any, value: Any) -> bool:
+    """Return whether a UOp source can be replaced by a saved tensor payload.
+
+    Parameters
+    ----------
+    source_uop
+        Original UOp source.
+    value
+        Saved tinygrad tensor payload.
+
+    Returns
+    -------
+    bool
+        True when dtype and shape match the saved payload.
+    """
+
+    try:
+        from tinygrad import Tensor
+
+        if _uop_name(source_uop) in {"CONST", "STACK"}:
+            return False
+        source_tensor = Tensor(source_uop)
+    except Exception:
+        return False
+    return tuple(source_tensor.shape) == tuple(value.shape) and str(source_tensor.dtype) == str(
+        value.dtype
+    )
+
+
+def _saved_single_output(
+    op: Any,
+    hidden_outputs_by_label: Mapping[str, Any] | None = None,
+) -> Any:
+    """Return one operation's saved payload, failing when it was dropped.
+
+    Parameters
+    ----------
+    op
+        Materialized TorchLens operation.
+    hidden_outputs_by_label
+        Runtime-only replay payloads keyed by raw op label.
+
+    Returns
+    -------
+    Any
+        Saved tinygrad tensor payload.
+    """
+
+    if (output := replay_payload(op, hidden_outputs_by_label or {})) is None:
+        raise ValueError("tinygrad validation requires every replay payload to be saved.")
+    return output
