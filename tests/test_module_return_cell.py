@@ -728,6 +728,7 @@ def _trace_case(kit: Any, model: Any, case: str) -> Any:
         trace = kit.trace(model, kit.input())
     gaps = [w.message for w in caught if isinstance(w.message, CaptureGapWarning)]
     assert [gap.fields["code"] for gap in gaps] == ["module_return_unrecorded"]
+    assert "'block.lin:1' returned 1 tensor(s) with no recorded op" in str(gaps[0])
     return trace
 
 
