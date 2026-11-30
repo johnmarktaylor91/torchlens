@@ -112,6 +112,7 @@ def record_returns(tree: Any, uop_labels: Mapping[int, str]) -> None:
     ledger = getattr(tree, "module_returns", None)
     if not isinstance(ledger, TinygradReturnLedger):
         return
+    missing_counts: dict[str, int] = {}
     for address, call_index, value, uops in ledger.pending:
 
         def label_of(leaf: object, uops: dict[int, Any] = uops) -> str | None:
@@ -122,24 +123,30 @@ def record_returns(tree: Any, uop_labels: Mapping[int, str]) -> None:
 
         ledger.record(address, call_index, value, is_leaf=_is_tensor, label_of=label_of)
         tensors = [leaf for _path, leaf in iter_returned_leaves(value, _is_tensor)]
-        _disclose_unrecorded(f"{address}:{call_index}", sum(label_of(t) is None for t in tensors))
+        if missing := sum(label_of(t) is None for t in tensors):
+            missing_counts[f"{address}:{call_index}"] = missing
     ledger.pending = []
+    _disclose_unrecorded(missing_counts)
 
 
-def _disclose_unrecorded(call_label: str, missing: int) -> None:
-    """Warn that a call returned ``missing`` tensors no recorded op produced (never fabricated).
+def _disclose_unrecorded(missing_counts: Mapping[str, int]) -> None:
+    """Disclose every unread module return in one warning per capture.
 
     tinygrad is lazy: a returned tensor nothing reads is never computed, so it has no op.
     TorchLens does not force the computation (that would change the user's execution); the
     tensor is left out of the call's ``output_ops`` and ``output_paths`` and disclosed here.
     """
 
-    if missing:
+    if missing_counts:
+        details = ", ".join(
+            f"'{label}' returned {count} tensor(s) with no recorded op"
+            for label, count in missing_counts.items()
+        )
         warnings.warn(
             CaptureGapWarning(
-                f"tinygrad module call '{call_label}' returned {missing} tensor(s) with no "
-                "recorded op (a lazy tensor nothing reads is never computed); they are left "
-                "out of this call's output_ops, output_paths and Module.out. Remedy: read the "
+                f"tinygrad module returns: {details} (a lazy tensor nothing reads is never "
+                "computed). These tensors are omitted from the respective calls' output_ops, "
+                "output_paths and Module.out. Remedy: read the "
                 "returned tensor downstream if it should be recorded",
                 code="module_return_unrecorded",
             ),
