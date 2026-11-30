@@ -10,7 +10,8 @@ public entry's boolean.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
+from contextvars import ContextVar
 from typing import Any
 
 from .._backend_protocol import FrameworkRequirement, SpecBackedProtocol
@@ -27,18 +28,9 @@ TINYGRAD_FRAMEWORK = FrameworkRequirement(
 )
 
 
-class _ScheduledValues(list[Any]):
-    """Targets whose native kernels were planned in eager execution order."""
-
-    def __init__(self, values: Sequence[Any], linear: Any, variables: dict[str, int]) -> None:
-        super().__init__(values)
-        self._linear = linear
-        self._variables = variables
-
-    def _run(self) -> None:
-        from tinygrad.engine.realize import run_linear
-
-        run_linear(self._linear, self._variables)
+_realize_program: ContextVar[Callable[[Sequence[Any]], None] | None] = ContextVar(
+    "tinygrad_realize_program", default=None
+)
 
 
 class TinygradProtocol(SpecBackedProtocol):
@@ -142,8 +134,8 @@ class TinygradProtocol(SpecBackedProtocol):
 
         from tinygrad import Tensor
 
-        if isinstance(values, _ScheduledValues):
-            values._run()
+        if (program := _realize_program.get()) is not None:
+            program(values)
             return
         tensors = [value for value in values if isinstance(value, Tensor)]
         if tensors:

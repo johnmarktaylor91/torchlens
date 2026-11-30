@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
+from contextlib import contextmanager
 from typing import Any
 
 from ..._utils._record_group_table import record_member
-from .._protocols.tinygrad import TinygradProtocol, _ScheduledValues
+from .._protocols.tinygrad import _realize_program
 from .._validation_shared import replay_payload
 from ._raw_labels import _final_to_raw_labels
 from ._rules import RNG_UOP_NAMES
@@ -57,7 +58,10 @@ def _resolved_draws(draws: Mapping[Any, Mapping[Any, Any]]) -> dict[Any, Any]:
 
 
 def _eager_observations(
-    nodes: Sequence[Any], outputs: Sequence[Any], draws: Mapping[Any, Mapping[Any, Any]]
+    nodes: Sequence[Any],
+    outputs: Sequence[Any],
+    draws: Mapping[Any, Mapping[Any, Any]],
+    extra: Sequence[Any],
 ) -> _ObservedValues:
     """Run the eager output kernels, then independent observers in the same native program.
 
@@ -84,11 +88,41 @@ def _eager_observations(
         kernels.extend(observer.src)
         variables.update(bindings)
         realized[id(node)] = Tensor(value.substitute(buffers))
-    targets = _ScheduledValues(
-        list(realized.values()), linear.replace(src=tuple(kernels)), variables
-    )
-    TinygradProtocol().realize_once(targets)
+    if extra:
+        backward, bindings = Tensor.linear_with_vars(*extra)
+        kernels.extend(backward.src)
+        variables.update(bindings)
+    from tinygrad.engine.realize import run_linear
+
+    run_linear(linear.replace(src=tuple(kernels)), variables)
     return _ObservedValues(realized, _resolved_draws(draws))
+
+
+@contextmanager
+def _observe_forward(
+    plan: Any, sources: Sequence[Any], outputs: Sequence[Any]
+) -> Iterator[list[_ObservedValues]]:
+    """Plan observations after the capture has supplied all gradient targets."""
+    result: list[_ObservedValues] = []
+    if plan.edit_sites or not any(node.op.name == "REDUCE" for node in plan.recorded):
+        yield result
+        return
+    draws = _pin_draws(plan, sources)
+    if draws is None:
+        yield result
+        return
+    nodes = tuple(dict.fromkeys((*sources, *plan.recorded)))
+
+    def execute(values: Sequence[Any]) -> None:
+        # The realize hook receives observations, optional gradients, then the model outputs.
+        extra = values[len(nodes) : len(values) - len(outputs)]
+        result.append(_eager_observations(nodes, outputs, draws, extra))
+
+    token = _realize_program.set(execute)
+    try:
+        yield result
+    finally:
+        _realize_program.reset(token)
 
 
 def _source_matches_payload(source_uop: Any, value: Any) -> bool:
