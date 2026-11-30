@@ -5,7 +5,9 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from typing import Any
 
+from ..._utils._record_group_table import record_member
 from .._validation_shared import replay_payload
+from ._raw_labels import _final_to_raw_labels
 from ._rules import RNG_UOP_NAMES
 from ._uop_graph import _uop_name
 
@@ -63,7 +65,7 @@ def _replay_reductions(
         )
         expressions[capture.label_raw] = value.uop
         values[capture.label_raw] = Tensor(value.uop.contiguous())
-        if op.is_output_parent:
+        if op.graph.is_output_parent:
             outputs[capture.label_raw] = value
     if outputs:
         first, *rest = outputs.values()
@@ -124,3 +126,20 @@ def _saved_single_output(
     if (output := replay_payload(op, hidden_outputs_by_label or {})) is None:
         raise ValueError("tinygrad validation requires every replay payload to be saved.")
     return output
+
+
+def _raw_parent_bindings(
+    op: Any, ops_by_raw_label: Mapping[str, Any]
+) -> tuple[dict[Any, Any], tuple[Any, ...]]:
+    """Resolve bare and pass-qualified graph edges to capture-time labels."""
+    final_to_raw = _final_to_raw_labels(ops_by_raw_label)
+    arg_positions = record_member(op, "parent_arg_positions", {}).get("args", {})
+    graph_positions = {
+        position: (final_to_raw.get(label, label) if isinstance(label, str) else label)
+        for position, label in arg_positions.items()
+    }
+    parent_labels = tuple(
+        final_to_raw.get(label, label) if isinstance(label, str) else label
+        for label in getattr(op, "parents", ())
+    )
+    return graph_positions, parent_labels

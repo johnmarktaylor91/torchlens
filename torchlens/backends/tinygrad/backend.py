@@ -99,7 +99,12 @@ from ._derived_grads import (
 )
 from ._edits import TinygradEditSession, capture_with_edits
 from ._execution_guard import _reject_mid_capture_execution
-from ._fused_replay import _replay_reductions, _saved_single_output, _source_matches_payload
+from ._fused_replay import (
+    _raw_parent_bindings,
+    _replay_reductions,
+    _saved_single_output,
+    _source_matches_payload,
+)
 from ._module_tree import (
     _ACTIVE_TINYGRAD_MODULE_STACK,
     TinygradModuleFrame,
@@ -1559,27 +1564,7 @@ class TinygradBackend:
         """
 
         src = list(getattr(capture.uop, "src", ()) or ())
-        # Captured UOp metadata speaks RAW label space (frozen at emit time).
-        # Recurrence grouping rewrites graph edges to final labels -- the
-        # pass-qualified ``op.label`` for a multi-pass referenced layer, but
-        # the BARE ``op.layer_label`` (torch parity) for a single-pass one --
-        # so op-side labels are resolved back to raw space before the
-        # frozen-capture comparison. Both final spellings must resolve: the
-        # pass-qualified key always, and the bare key too for single-pass
-        # ops (unambiguous there; omitted for multi-pass ops, where the bare
-        # label would collide across passes and ``parents`` never uses it
-        # anyway). An unresolvable label keeps its literal text and fails
-        # closed against the capture.
-        final_to_raw = _final_to_raw_labels(ops_by_raw_label)
-        arg_positions = record_member(op, "parent_arg_positions", {}).get("args", {})
-        graph_positions = {
-            position: (final_to_raw.get(label, label) if isinstance(label, str) else label)
-            for position, label in arg_positions.items()
-        }
-        parent_labels = tuple(
-            final_to_raw.get(label, label) if isinstance(label, str) else label
-            for label in getattr(op, "parents", ())
-        )
+        graph_positions, parent_labels = _raw_parent_bindings(op, ops_by_raw_label)
         if not graph_positions and not parent_labels and not capture.parent_arg_positions:
             return capture.payload_snapshot
         positioned_labels = {label for label in graph_positions.values() if isinstance(label, str)}
