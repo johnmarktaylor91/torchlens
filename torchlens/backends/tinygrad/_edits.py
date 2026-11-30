@@ -180,6 +180,8 @@ def _fresh_replacement(result: Any, replacement: Any) -> Any:
     values and gives the replacement its own UOp in the graph.
     """
 
+    if replacement.uop is not result.uop and result.uop in replacement.uop.toposort():
+        return replacement
     never = (result != result) & (result == result)
     return never.where(result, replacement)
 

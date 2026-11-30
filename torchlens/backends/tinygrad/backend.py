@@ -8,6 +8,7 @@ from collections import defaultdict
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, replace
+from functools import partial
 from types import MappingProxyType
 from typing import Any, cast
 
@@ -82,7 +83,6 @@ from .._options import (
 )
 from .._validation_shared import (
     float_replay_tolerances_for_dtype_name,
-    replay_payload,
     scalar_replay_close,
 )
 from . import _captures as hooks, _uop_graph
@@ -100,6 +100,13 @@ from ._derived_grads import (
 )
 from ._edits import TinygradEditSession, capture_with_edits
 from ._execution_guard import _reject_mid_capture_execution
+from ._fused_replay import (
+    _FusedInputs,
+    _raw_parent_bindings,
+    _replay_observation,
+    _saved_single_output,
+    _source_matches_payload,
+)
 from ._module_tree import (
     _ACTIVE_TINYGRAD_MODULE_STACK,
     TinygradModuleFrame,
@@ -816,13 +823,21 @@ class TinygradBackend:
             Captures used by live validation.
         """
 
-        captures = tuple(
-            self._emit_uop(trace, (uop, tensor, model_uop, owned), uop_labels, observed)
-            for uop, tensor, model_uop, owned in recorded_values(capture)
-        )
+        captures = []
+        for value in recorded_values(capture):
+            record = self._emit_uop(trace, value, uop_labels, observed)
+            model_uop = value[2]
+            if capture._eager_observers:
+                init = capture._initializers.get(model_uop)
+                record = replace(
+                    record,
+                    _eager_observer=True,
+                    _initializer=None if init is None else (model_uop, init),
+                )
+            captures.append(record)
         record_returns(observed[2], uop_labels)
         self._source_lines = None  # the recorder's work ends with the last event
-        return captures
+        return tuple(captures)
 
     def _emit_uop(
         self,
@@ -1460,6 +1475,7 @@ class TinygradBackend:
         capture: TinygradUOpCapture,
         ops_by_raw_label: dict[str, Any],
         hidden_outputs_by_label: dict[str, Any],
+        fused: _FusedInputs | None,
     ) -> ReplayVerdict | None:
         """The failed verdict for one capture, or ``None`` when it replays and perturbs."""
 
@@ -1474,15 +1490,15 @@ class TinygradBackend:
         except ValueError as error:
             return ReplayVerdict.fail(label, "parent_payload_missing", str(error), index)
         try:
-            replayed = self._replay_uop_from_trace_graph(
+            replay = partial(
+                self._replay_uop_from_trace_graph,
                 capture,
-                op,
                 ops_by_raw_label,
                 hidden_outputs_by_label=hidden_outputs_by_label,
             )
+            raw_output, replayed = _replay_observation(replay, saved_output, label, fused)
         except (KeyError, ValueError) as error:
             return ReplayVerdict.fail(label, "replay_mismatch", str(error), index)
-        raw_output = saved_output
         if capture.edit is not None:  # the payload is the edit applied to the replayed op
             raw_output, replayed = replayed, self._realized_copy(capture.edit(replayed))
         if not _payloads_close(replayed, saved_output):
@@ -1511,10 +1527,10 @@ class TinygradBackend:
     def _replay_uop_from_trace_graph(
         self,
         capture: TinygradUOpCapture,
-        op: Any,
         ops_by_raw_label: Mapping[str, Any],
         replacements: Mapping[int, Any] | None = None,
         hidden_outputs_by_label: Mapping[str, Any] | None = None,
+        fused: _FusedInputs | None = None,
     ) -> Any:
         """Replay one captured UOp with inputs from materialized trace parents.
 
@@ -1522,8 +1538,6 @@ class TinygradBackend:
         ----------
         capture
             Captured UOp metadata.
-        op
-            Materialized TorchLens op corresponding to ``capture``.
         ops_by_raw_label
             Materialized operations keyed by raw label.
         replacements
@@ -1538,28 +1552,10 @@ class TinygradBackend:
         """
 
         src = list(getattr(capture.uop, "src", ()) or ())
-        # Captured UOp metadata speaks RAW label space (frozen at emit time).
-        # Recurrence grouping rewrites graph edges to final labels -- the
-        # pass-qualified ``op.label`` for a multi-pass referenced layer, but
-        # the BARE ``op.layer_label`` (torch parity) for a single-pass one --
-        # so op-side labels are resolved back to raw space before the
-        # frozen-capture comparison. Both final spellings must resolve: the
-        # pass-qualified key always, and the bare key too for single-pass
-        # ops (unambiguous there; omitted for multi-pass ops, where the bare
-        # label would collide across passes and ``parents`` never uses it
-        # anyway). An unresolvable label keeps its literal text and fails
-        # closed against the capture.
-        final_to_raw = _final_to_raw_labels(ops_by_raw_label)
-        arg_positions = record_member(op, "parent_arg_positions", {}).get("args", {})
-        graph_positions = {
-            position: (final_to_raw.get(label, label) if isinstance(label, str) else label)
-            for position, label in arg_positions.items()
-        }
-        parent_labels = tuple(
-            final_to_raw.get(label, label) if isinstance(label, str) else label
-            for label in getattr(op, "parents", ())
+        graph_positions, parent_labels = _raw_parent_bindings(
+            ops_by_raw_label[capture.label_raw], ops_by_raw_label
         )
-        if not graph_positions and not parent_labels:
+        if not graph_positions and not parent_labels and not capture.parent_arg_positions:
             return capture.payload_snapshot
         positioned_labels = {label for label in graph_positions.values() if isinstance(label, str)}
         if positioned_labels != set(parent_labels):
@@ -1572,12 +1568,24 @@ class TinygradBackend:
             parent_op = ops_by_raw_label[parent_label]
             parent_value = _saved_single_output(parent_op, hidden_outputs_by_label)
             if _source_matches_payload(src[position], parent_value):
-                src[position] = parent_value.uop
+                original = src[position]
+                src[position] = parent_value.to(original.device).uop
+                if fused is not None:
+                    src[position] = fused.expressions.get(parent_label, src[position])
+                    if original in fused.initializers:
+                        initializer = fused.initializers[original]
+                        if not _payloads_close(self._tensor_from_uop(initializer), parent_value):
+                            raise ValueError(
+                                "tinygrad initialized parent differs from its sampled value."
+                            )
+                        src[position] = initializer
         for position, replacement in (replacements or {}).items():
             if position < 0 or position >= len(src):
                 raise ValueError(f"tinygrad perturbation position {position!r} is invalid.")
-            src[position] = replacement.uop
+            src[position] = replacement.to(capture.uop.src[position].device).uop
         replay_uop = capture.uop.replace(src=tuple(src))
+        if fused is not None:
+            return self._tensor_from_uop(replay_uop)
         return self._realized_copy(self._tensor_from_uop(replay_uop))
 
     def _input_identities(self, args: Sequence[Any]) -> tuple[str, ...]:
@@ -2636,30 +2644,6 @@ def _payload_list(tensor: Any) -> Any:
     return tensor.tolist()
 
 
-def _saved_single_output(
-    op: Any,
-    hidden_outputs_by_label: Mapping[str, Any] | None = None,
-) -> Any:
-    """Return one operation's saved payload, failing when it was dropped.
-
-    Parameters
-    ----------
-    op
-        Materialized TorchLens operation.
-    hidden_outputs_by_label
-        Runtime-only replay payloads keyed by raw op label.
-
-    Returns
-    -------
-    Any
-        Saved tinygrad tensor payload.
-    """
-
-    if (output := replay_payload(op, hidden_outputs_by_label or {})) is None:
-        raise ValueError("tinygrad validation requires every replay payload to be saved.")
-    return output
-
-
 def _parent_perturbations_change_output(
     *,
     backend: TinygradBackend,
@@ -2723,7 +2707,6 @@ def _parent_perturbations_change_output(
             try:
                 perturbed_output = backend._replay_uop_from_trace_graph(
                     capture,
-                    op,
                     ops_by_raw_label,
                     replacements=replacements,
                     hidden_outputs_by_label=hidden_outputs_by_label,
@@ -2797,35 +2780,6 @@ def _host_tensor(values: Any, dtype: Any, device: Any) -> Any:
     if str(device).startswith("NPY"):
         return Tensor(np.asarray(values), dtype=dtype, device=device)
     return Tensor(values, dtype=dtype, device=device).realize()
-
-
-def _source_matches_payload(source_uop: Any, value: Any) -> bool:
-    """Return whether a UOp source can be replaced by a saved tensor payload.
-
-    Parameters
-    ----------
-    source_uop
-        Original UOp source.
-    value
-        Saved tinygrad tensor payload.
-
-    Returns
-    -------
-    bool
-        True when dtype and shape match the saved payload.
-    """
-
-    try:
-        from tinygrad import Tensor
-
-        if _uop_name(source_uop) in {"CONST", "STACK"}:
-            return False
-        source_tensor = Tensor(source_uop)
-    except Exception:
-        return False
-    return tuple(source_tensor.shape) == tuple(value.shape) and str(source_tensor.dtype) == str(
-        value.dtype
-    )
 
 
 def _map_payload(value: Any, fn: Callable[[Any], Any]) -> Any:

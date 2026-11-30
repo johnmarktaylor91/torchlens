@@ -28,6 +28,7 @@ from dataclasses import dataclass, replace
 from typing import Any
 
 from .._protocols.tinygrad import TinygradProtocol
+from ._fused_replay import _FusedInputs
 from ._rules import ReplayVerdict
 
 __tl_layer__ = "L2"
@@ -187,12 +188,15 @@ def replay_captures(
     ops whose parents were kept (:func:`_decision`).
     """
 
+    fused = None
+    if all(c._eager_observer and c.retention == RETENTION_FULL for c in captures):
+        fused = _FusedInputs(dict(c._initializer for c in captures if c._initializer is not None))
     checked = 0
     for index, capture in enumerate(captures):
         if _decision(capture, ops_by_raw_label)[0] != "replay":
             continue
         failure = backend._uop_capture_failure(
-            index, capture, ops_by_raw_label, hidden_outputs_by_label
+            index, capture, ops_by_raw_label, hidden_outputs_by_label, fused
         )
         if failure is not None:
             return failure

@@ -30,7 +30,7 @@ Framework imports stay inside functions.
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 from ..._utils._record_group_table import record_member
@@ -363,12 +363,21 @@ def recipe(trace: Any, op: Any) -> OpRecipe | None:
     capture = index.captures_by_raw[op._label_raw]
     label = index.raw_to_final.get(capture.label_raw, capture.label_raw)
     occurrences = _occurrences(capture)
+    schedule: dict[str, Any] = {}
+    if capture._eager_observer:
+        schedule["eager_observer"] = True
+    if capture._initializer is not None:
+        schedule["initializer"] = _encode_uop(capture._initializer[1], initializer=True)
     if not occurrences:
         return OpRecipe(
             backend=BACKEND,
             op_identity=SAVED_VALUE_IDENTITY,
             inputs=(),
-            attrs={"uop_op": capture.op_name, "value": _value_tree(capture.payload_snapshot)},
+            attrs={
+                "uop_op": capture.op_name,
+                "value": _value_tree(capture.payload_snapshot),
+                **schedule,
+            },
             output_slots=(label,),
             framework_version=_framework_version(),
         )
@@ -382,7 +391,7 @@ def recipe(trace: Any, op: Any) -> OpRecipe | None:
         op_identity=_UOP_IDENTITY_PREFIX + _uop_name(capture.uop),
         inputs=inputs,
         literals=tuple(((pos,), tree) for pos, tree in _literal_sources(capture, index).items()),
-        attrs=_encode_attrs(capture.uop),
+        attrs={**_encode_attrs(capture.uop), **schedule},
         output_slots=(label,),
         param_refs=_param_refs(parents),
         constant_refs=_constant_refs(parents, index),
@@ -471,7 +480,16 @@ def bind_recipes(
     by_raw: dict[str, Any] = {}
     for label, item in recipes.items():
         raw = _check_recipe(label, item, final_to_raw, ops_by_raw)
-        by_raw[raw] = TinygradUOpCapture(*_capture_fields(item, raw, ops_by_raw, final_to_raw))
+        capture = TinygradUOpCapture(*_capture_fields(item, raw, ops_by_raw, final_to_raw))
+        initializer = None
+        if "initializer" in item.attrs:
+            source = _saved(ops_by_raw[raw]).uop
+            initializer = (source, _decode_uop(item.attrs["initializer"], initializer=True))
+        by_raw[raw] = replace(
+            capture,
+            _eager_observer=item.attrs.get("eager_observer") is True,
+            _initializer=initializer,
+        )
     for raw, op in ops_by_raw.items():
         if raw not in by_raw and getattr(op, "parents", None):
             raise ReplayRefusal("slots", "op has no recipe", op_label=op.label)
@@ -661,32 +679,39 @@ def _digest(value: Any) -> str:
     return hashlib.sha256(value.numpy().tobytes()).hexdigest()
 
 
-def _encode_uop(uop: Any, depth: int = 0) -> dict[str, Any]:
+def _encode_uop(uop: Any, depth: int = 0, *, initializer: bool = False) -> dict[str, Any]:
     """A literal source subgraph as nested data (closed op set, bounded depth)."""
 
     name = _uop_name(uop)
-    if name not in LITERAL_UOP_OPS:
+    if initializer and name == "BUFFER":
+        from tinygrad import Tensor
+
+        return _value_tree(Tensor(uop), allow_digest=False)
+    allowed = LITERAL_UOP_OPS | REPLAY_UOP_OPS if initializer else LITERAL_UOP_OPS
+    if name not in allowed:
         raise _not_data(f"source UOp {name} is not a literal")
     if depth > 16:
         raise _not_data("literal source is too deep")
-    return {**_encode_attrs(uop), "src": tuple(_encode_uop(s, depth + 1) for s in uop.src)}
+    return {
+        **_encode_attrs(uop),
+        "src": tuple(_encode_uop(s, depth + 1, initializer=initializer) for s in uop.src),
+    }
 
 
-def _decode_uop(tree: Any, depth: int = 0) -> Any:
+def _decode_uop(tree: Any, depth: int = 0, *, initializer: bool = False) -> Any:
     """Rebuild an allowlisted literal UOp tree with validated source counts and depth."""
     from tinygrad.uop.ops import UOp
 
     if not isinstance(tree, Mapping) or depth > 16:
         raise _not_data("literal source is not a bounded mapping")
     name = tree.get("uop_op")
+    if initializer and name == _VALUE_NODE:
+        return _decode_value(tree).uop
+    allowed = LITERAL_UOP_OPS | REPLAY_UOP_OPS if initializer else LITERAL_UOP_OPS
     src = tree.get("src")
-    if (
-        name not in LITERAL_UOP_OPS
-        or not isinstance(src, (tuple, list))
-        or len(src) != tree.get("n_src")
-    ):
+    if name not in allowed or not isinstance(src, (tuple, list)) or len(src) != tree.get("n_src"):
         raise _not_data(f"literal source {name!r} is malformed or not allowed")
-    children = tuple(_decode_uop(child, depth + 1) for child in src)
+    children = tuple(_decode_uop(child, depth + 1, initializer=initializer) for child in src)
     return UOp(_decode_ops(name), _decode_dtype(tree["dtype"]), children, _decode_arg(tree["arg"]))
 
 

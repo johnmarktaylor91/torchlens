@@ -103,7 +103,6 @@ class _TinygradReplayer:
             return TinygradBackend._replay_uop_from_trace_graph(
                 _LazyReplayHost(),  # type: ignore[arg-type]
                 capture,
-                op,
                 self._ops_by_raw,
                 replacements=self._replacements(op, capture, env),
                 hidden_outputs_by_label=self._hidden,

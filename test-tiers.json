@@ -10057,6 +10057,16 @@
         "tests/test_tinygrad_parity_edits.py",
         "tests/test_tinygrad_recurrence_grouping.py"
       ],
+      "torchlens/backends/tinygrad/_fused_replay.py": [
+        "tests/backend_conformance/test_deviceref_vocabulary.py",
+        "tests/test_parity_b_adapter_tinygrad_recipe.py",
+        "tests/test_parity_b_tinygrad_int_edits.py",
+        "tests/test_preview_replay_tolerance_tripwires.py",
+        "tests/test_rulings_names_1103.py",
+        "tests/test_tinygrad_backend_capture.py",
+        "tests/test_tinygrad_parity_edits.py",
+        "tests/test_tinygrad_recurrence_grouping.py"
+      ],
       "torchlens/backends/tinygrad/_grad_site_grads.py": [
         "tests/backend_conformance/test_deviceref_vocabulary.py",
         "tests/test_parity_b_adapter_tinygrad_recipe.py",
