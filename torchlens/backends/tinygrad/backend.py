@@ -8,6 +8,7 @@ from collections import defaultdict
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, replace
+from functools import partial
 from types import MappingProxyType
 from typing import Any, cast
 
@@ -1488,22 +1489,16 @@ class TinygradBackend:
         except ValueError as error:
             return ReplayVerdict.fail(label, "parent_payload_missing", str(error), index)
         try:
-            replayed = self._replay_uop_from_trace_graph(
+            replay = partial(
+                self._replay_uop_from_trace_graph,
                 capture,
                 op,
                 ops_by_raw_label,
                 hidden_outputs_by_label=hidden_outputs_by_label,
             )
-            raw_output = replayed
+            raw_output = replayed = replay()
             if expressions is not None:
-                expression = self._replay_uop_from_trace_graph(
-                    capture,
-                    op,
-                    ops_by_raw_label,
-                    hidden_outputs_by_label=hidden_outputs_by_label,
-                    expressions=expressions,
-                    initializers=initializers,
-                )
+                expression = replay(expressions=expressions, initializers=initializers)
                 expressions[label] = expression.uop
                 replayed = expression.realize()
         except (KeyError, ValueError) as error:

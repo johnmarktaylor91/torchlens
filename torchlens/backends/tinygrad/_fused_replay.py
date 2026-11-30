@@ -12,6 +12,8 @@ from ._raw_labels import _final_to_raw_labels
 from ._rules import RNG_UOP_NAMES
 from ._uop_graph import _uop_name
 
+__tl_layer__ = "L2"
+
 
 def _pin_draws(plan: Any) -> dict[Any, dict[Any, Any]]:
     """Hold the already required uniform-draw buffer across the single realization."""
@@ -64,7 +66,7 @@ def _eager_observations(
         if id(node) in realized:
             continue
         value = node.substitute(samples) if samples else node
-        if samples and any(item.op.name in RNG_UOP_NAMES for item in value.toposort()):
+        if draws and any(item.op.name in RNG_UOP_NAMES for item in value.toposort()):
             raise ValueError("tinygrad did not bind a random draw in the output schedule")
         call, buffers = transform_to_call(UOp.sink(value))
         observer, bindings = create_linear_with_vars(call)

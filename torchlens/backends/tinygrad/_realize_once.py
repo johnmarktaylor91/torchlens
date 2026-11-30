@@ -222,15 +222,9 @@ def realize_recorded_values(
 ) -> tuple[dict[int, Any], frozenset[int]]:
     """Realize the sources, every recorded value and the outputs in one call.
 
-    Each source and recorded forward UOp is listed as ``CONTIGUOUS(uop)`` and
-    the whole list, plus the outputs, goes to a single ``realize_once``: one
-    tinygrad schedule, so random state is drawn once. The ``CONTIGUOUS``
-    wrapper gives each recorded value its own kernel and buffer without making
-    the UOp itself a buffer boundary, so every consumer, the outputs included,
-    is computed exactly as the eager forward computes it (tinygrad fuses
-    elementwise and reduce chains, and storing an intermediate would change
-    the rounding downstream). A pre-forward random value is listed the same
-    way, so the forward's outputs equal the eager forward of the same seed.
+    Contiguous observation targets share one realization with the outputs and
+    any backward targets. For a live forward edit we plan the return first so
+    observing the edited site cannot change the following reduction's order.
 
     Parameters
     ----------
@@ -256,24 +250,15 @@ def realize_recorded_values(
     """
 
     realized, owned = _realization_targets(plan, source_uops)
-    try:
-        if outputs and plan.edit_sites and not extra:
-            # Schedule the forward before its observation targets. A mean
-            # shared with those targets can otherwise split the following reduction.
-            # callify constructs a call without executing it.
-            output_targets = {id(value.uop): value for value in outputs}
-            outputs[0].callify(*outputs[1:])
-            realized.update(
-                {key: value for key, value in output_targets.items() if key in realized}
-            )
-            owned = owned.difference(output_targets)
-        TinygradProtocol().realize_once([*realized.values(), *extra, *outputs])
-    except NotImplementedError as error:
-        candidates = (*plan.recorded, *source_uops) or (cast(Any, outputs[0]).uop,)
-        culprit = next((uop for uop in candidates if _uop_name(uop) == "BUFFER"), candidates[0])
-        raise refuse_constant_unrealizable(
-            culprit, error, code=CONSTANT_UNREALIZABLE_CODE
-        ) from error
+    if outputs and plan.edit_sites and not extra:
+        # Schedule the forward before its observation targets. A mean
+        # shared with those targets can otherwise split the following reduction.
+        # callify constructs a call without executing it.
+        output_targets = {id(value.uop): value for value in outputs}
+        outputs[0].callify(*outputs[1:])
+        realized.update({key: value for key, value in output_targets.items() if key in realized})
+        owned = owned.difference(output_targets)
+    TinygradProtocol().realize_once([*realized.values(), *extra, *outputs])
     return realized, owned
 
 
@@ -328,6 +313,31 @@ def realized_value_uops(realized_tensor: Any) -> tuple[Any, ...]:
     return _data_flow_uops(_unique_uops(leaves), leaves, frozenset())
 
 
+def _realize_forward(
+    plan: RealizeOncePlan, source_uops: Sequence[Any], outputs: Sequence[Any], extra: Sequence[Any]
+) -> tuple[dict[int, Any], frozenset[int], Mapping[Any, Any], bool]:
+    """Choose the native schedule and preserve typed backend realization failures."""
+    eager_observers = (
+        not extra
+        and not plan.edit_sites
+        and any(_uop_name(uop) == "REDUCE" for uop in plan.recorded)
+    )
+    draws = _pin_draws(plan) if eager_observers else {}
+    try:
+        if eager_observers:
+            realized = _eager_observations((*source_uops, *plan.recorded), outputs, draws)
+            owned: frozenset[int] = frozenset()
+        else:
+            realized, owned = realize_recorded_values(plan, source_uops, outputs, extra)
+    except NotImplementedError as error:
+        candidates = (*plan.recorded, *source_uops) or (cast(Any, outputs[0]).uop,)
+        culprit = next((uop for uop in candidates if _uop_name(uop) == "BUFFER"), candidates[0])
+        raise refuse_constant_unrealizable(
+            culprit, error, code=CONSTANT_UNREALIZABLE_CODE
+        ) from error
+    return realized, owned, _resolved_draws(draws), eager_observers
+
+
 def realize_capture(
     tensor_leaves: Iterable[tuple[Any, Any]],
     outputs: Sequence[Any],
@@ -375,20 +385,12 @@ def realize_capture(
         targets, owned = _realization_targets(plan, source_uops)
         if defer_realize(session, targets, owned, (*extra, *outputs)):
             return RealizedCapture(plan, targets, owned, input_leaves, output_uops)
-    eager_observers = (
-        not extra
-        and not plan.edit_sites
-        and any(_uop_name(uop) == "REDUCE" for uop in plan.recorded)
+    realized, owned, initializers, eager_observers = _realize_forward(
+        plan, source_uops, outputs, extra
     )
-    draws = _pin_draws(plan) if eager_observers else {}
-    if eager_observers:
-        realized = _eager_observations((*source_uops, *plan.recorded), outputs, draws)
-        owned: frozenset[int] = frozenset()
-    else:
-        realized, owned = realize_recorded_values(plan, source_uops, outputs, extra)
     after_realize(session)
     return RealizedCapture(
-        plan, realized, owned, input_leaves, output_uops, _resolved_draws(draws), eager_observers
+        plan, realized, owned, input_leaves, output_uops, initializers, eager_observers
     )
 
 
