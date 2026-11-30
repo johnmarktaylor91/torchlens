@@ -204,7 +204,7 @@ TINYGRAD_MUTANTS: dict[str, Mutant] = {
     "T08": _rep(
         _TG_BACKEND,
         "_replay_uop_from_trace_graph",
-        "                src[position] = parent_value.uop\n",
+        "                src[position] = parent_value.to(original.device).uop\n",
         "                pass\n",
         "wrong replay input: replay keeps the frozen source instead of the saved parent",
     ),
