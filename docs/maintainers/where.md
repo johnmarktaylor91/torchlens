@@ -5,7 +5,7 @@ renaming a module and commit the result. Each row is a module's first docstring 
 so a wrong row is fixed in the module's docstring, not here. The index follows the tree:
 a package move shows up on the next run with no edit to the generator.
 
-90 packages, 1899 modules, 743021 lines, 0 modules without a docstring.
+90 packages, 1899 modules, 743022 lines, 0 modules without a docstring.
 
 ## Packages
 
@@ -59,7 +59,7 @@ a package move shows up on the next run with no edit to the generator.
 | `torchlens.backends._protocols` | Per-backend ''BackendProtocol'' objects, kept import-light. | 8 | 927 |
 | `torchlens.backends._replay_adapters` | Private per-backend replay adapters (see :mod:'._contract'). | 11 | 5099 |
 | `torchlens.backends._rng_capture` | Random-state capture and replay for the non-PyTorch backends (private). | 5 | 1581 |
-| `torchlens.backends.jax` | JAX backend exports. | 35 | 13108 |
+| `torchlens.backends.jax` | JAX backend exports. | 35 | 13109 |
 | `torchlens.backends.mlx` | MLX backend for TorchLens. | 24 | 8855 |
 | `torchlens.backends.paddle` | Paddle backend. | 24 | 9037 |
 | `torchlens.backends.tf` | TensorFlow backend exports. | 28 | 11107 |
@@ -1444,7 +1444,7 @@ Random-state capture and replay for the non-PyTorch backends (private). (5 modul
 
 ### `torchlens.backends.jax`
 
-JAX backend exports. (35 modules, 13108 lines)
+JAX backend exports. (35 modules, 13109 lines)
 
 | Module | What it holds | Lines |
 | --- | --- | ---: |
@@ -1475,7 +1475,7 @@ JAX backend exports. (35 modules, 13108 lines)
 | `_site_dialect` | THE JAX SITE DIALECT for ''site_key_v1'' minting. | 72 |
 | `_source_lines` | Source lines for JAX equations: ''source_info'' tracebacks as torch-style frames. | 163 |
 | `_source_path_components` | Source-path component normalization for JAX equation captures. | 44 |
-| `_sparse_capture` | Selective ''save='' decided at JAX capture time: unselected values are never retained. | 262 |
+| `_sparse_capture` | Selective ''save='' decided at JAX capture time: unselected values are never retained. | 263 |
 | `_trace_graph_helpers` | Trace-graph helpers for the JAX backend's validation oracles. | 580 |
 | `_validation_log` | Per-run validation decision log for the JAX backend. | 153 |
 | `_zero_annihilator` | Zero-annihilator value proof for the JAX backend's perturbation oracle. | 88 |
