@@ -266,12 +266,14 @@ def test_fused_convolution_replay_detects_damage(damage: str) -> None:
     def build() -> Any:
         """Create the same random parameters for the independent eager reference."""
         Tensor.manual_seed(0)
-        layer = nn.Conv2d(1, 2, 3, padding=1)
-        return lambda x: layer(x).relu()
+        return nn.Conv2d(1, 2, 3, padding=1)
 
     data = np.random.default_rng(0).uniform(size=(1, 1, 32, 32)).astype("float32")
-    eager = build()(Tensor(data)).numpy()
-    trace = tl.trace(build(), Tensor(data), backend="tinygrad")
+    eager = build()(Tensor(data)).relu().numpy()
+    eager_pre_relu = build()(Tensor(data)).numpy()
+    layer = build()
+    trace = tl.trace(lambda x: layer(x).relu(), Tensor(data), backend="tinygrad")
+    assert _first_op(trace, "add").out.numpy().tobytes() == eager_pre_relu.tobytes()
     where = _first_op(trace, "where")
     assert where.out.numpy().tobytes() == eager.tobytes()
     assert trace.output.numpy().tobytes() == eager.tobytes()

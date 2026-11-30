@@ -149,6 +149,17 @@ def test_live_helper_matches_torch_twin_and_validates(name: str) -> None:
     assert TinygradBackend().validate_trace(edited) is True
 
 
+def test_mean_ablate_axis_returns_and_saves_the_eager_output() -> None:
+    """Observing the edited reduction must preserve the native eager result."""
+    model = _TinyMLP()
+    hidden = model.hidden(Tensor(_X))
+    edited = hidden.mean(axis=-1, keepdim=True).expand(hidden.shape)
+    eager = edited.matmul(model.w2).numpy().tobytes()
+    trace = _live("mean_ablate_axis")
+    assert _final_output(trace).tobytes() == eager
+    assert trace.output.numpy().tobytes() == eager
+
+
 @pytest.mark.parametrize("name", _HELPER_IDS)
 def test_fork_helper_equals_live_helper_and_passes_replay(name: str) -> None:
     """A helper applied to a finished trace equals the same helper applied live."""
