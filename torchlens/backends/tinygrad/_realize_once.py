@@ -251,6 +251,16 @@ def realize_recorded_values(
 
     realized, owned = _realization_targets(plan, source_uops)
     try:
+        if plan.edit_sites and outputs:
+            # Schedule the edited forward before its observation targets. A mean
+            # shared with those targets can otherwise split the following reduction.
+            # callify constructs a call without executing it.
+            output_targets = {id(value.uop): value for value in outputs}
+            outputs[0].callify(*outputs[1:])
+            realized.update(
+                {key: value for key, value in output_targets.items() if key in realized}
+            )
+            owned = owned.difference(output_targets)
         TinygradProtocol().realize_once([*realized.values(), *outputs])
     except NotImplementedError as error:
         candidates = (*plan.recorded, *source_uops) or (cast(Any, outputs[0]).uop,)
