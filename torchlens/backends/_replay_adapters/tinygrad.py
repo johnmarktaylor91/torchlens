@@ -367,7 +367,7 @@ def recipe(trace: Any, op: Any) -> OpRecipe | None:
     if capture._eager_observer:
         schedule["eager_observer"] = True
     if capture._initializer is not None:
-        schedule["initializer"] = _encode_initializer(capture._initializer[1])
+        schedule["initializer"] = _encode_uop(capture._initializer[1], initializer=True)
     if not occurrences:
         return OpRecipe(
             backend=BACKEND,
@@ -484,7 +484,7 @@ def bind_recipes(
         initializer = None
         if "initializer" in item.attrs:
             source = _saved(ops_by_raw[raw]).uop
-            initializer = (source, _decode_initializer(item.attrs["initializer"]))
+            initializer = (source, _decode_uop(item.attrs["initializer"], initializer=True))
         by_raw[raw] = replace(
             capture,
             _eager_observer=item.attrs.get("eager_observer") is True,
@@ -679,64 +679,39 @@ def _digest(value: Any) -> str:
     return hashlib.sha256(value.numpy().tobytes()).hexdigest()
 
 
-def _encode_uop(uop: Any, depth: int = 0) -> dict[str, Any]:
+def _encode_uop(uop: Any, depth: int = 0, *, initializer: bool = False) -> dict[str, Any]:
     """A literal source subgraph as nested data (closed op set, bounded depth)."""
 
     name = _uop_name(uop)
-    if name not in LITERAL_UOP_OPS:
+    if initializer and name == "BUFFER":
+        from tinygrad import Tensor
+
+        return _value_tree(Tensor(uop), allow_digest=False)
+    allowed = LITERAL_UOP_OPS | REPLAY_UOP_OPS if initializer else LITERAL_UOP_OPS
+    if name not in allowed:
         raise _not_data(f"source UOp {name} is not a literal")
     if depth > 16:
         raise _not_data("literal source is too deep")
-    return {**_encode_attrs(uop), "src": tuple(_encode_uop(s, depth + 1) for s in uop.src)}
+    return {
+        **_encode_attrs(uop),
+        "src": tuple(_encode_uop(s, depth + 1, initializer=initializer) for s in uop.src),
+    }
 
 
-def _decode_uop(tree: Any, depth: int = 0) -> Any:
+def _decode_uop(tree: Any, depth: int = 0, *, initializer: bool = False) -> Any:
     """Rebuild an allowlisted literal UOp tree with validated source counts and depth."""
     from tinygrad.uop.ops import UOp
 
     if not isinstance(tree, Mapping) or depth > 16:
         raise _not_data("literal source is not a bounded mapping")
     name = tree.get("uop_op")
-    src = tree.get("src")
-    if (
-        name not in LITERAL_UOP_OPS
-        or not isinstance(src, (tuple, list))
-        or len(src) != tree.get("n_src")
-    ):
-        raise _not_data(f"literal source {name!r} is malformed or not allowed")
-    children = tuple(_decode_uop(child, depth + 1) for child in src)
-    return UOp(_decode_ops(name), _decode_dtype(tree["dtype"]), children, _decode_arg(tree["arg"]))
-
-
-def _encode_initializer(uop: Any, depth: int = 0) -> dict[str, Any]:
-    """Encode arithmetic around original samples, storing each buffer by value."""
-    from tinygrad import Tensor
-
-    name = _uop_name(uop)
-    if name == "BUFFER":
-        return _value_tree(Tensor(uop), allow_digest=False)
-    if name not in REPLAY_UOP_OPS | LITERAL_UOP_OPS or depth > 16:
-        raise _not_data("initializer is not a bounded deterministic expression")
-    return {**_encode_attrs(uop), "src": tuple(_encode_initializer(s, depth + 1) for s in uop.src)}
-
-
-def _decode_initializer(tree: Any, depth: int = 0) -> Any:
-    """Rebuild only bounded deterministic expressions over saved sample data."""
-    from tinygrad.uop.ops import UOp
-
-    if not isinstance(tree, Mapping) or depth > 16:
-        raise _not_data("initializer is not a bounded mapping")
-    name = tree.get("uop_op")
-    if name == _VALUE_NODE:
+    if initializer and name == _VALUE_NODE:
         return _decode_value(tree).uop
+    allowed = LITERAL_UOP_OPS | REPLAY_UOP_OPS if initializer else LITERAL_UOP_OPS
     src = tree.get("src")
-    if (
-        name not in REPLAY_UOP_OPS | LITERAL_UOP_OPS
-        or not isinstance(src, (list, tuple))
-        or len(src) != tree.get("n_src")
-    ):
-        raise _not_data("malformed initializer operation")
-    children = tuple(_decode_initializer(s, depth + 1) for s in src)
+    if name not in allowed or not isinstance(src, (tuple, list)) or len(src) != tree.get("n_src"):
+        raise _not_data(f"literal source {name!r} is malformed or not allowed")
+    children = tuple(_decode_uop(child, depth + 1, initializer=initializer) for child in src)
     return UOp(_decode_ops(name), _decode_dtype(tree["dtype"]), children, _decode_arg(tree["arg"]))
 
 
