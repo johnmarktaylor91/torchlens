@@ -34,7 +34,7 @@ from tests.real_model.r0.expectations import (
     load_expectations,
 )
 from tests.real_model.r0.families import STRUCTURAL_FIXTURES, build_structural
-from tests.support.hf_capabilities import sdpa_mask_builder
+from tests.support.hf_capabilities import _has_mamba_scan_forward, sdpa_mask_builder
 
 pytestmark = [pytest.mark.real_model, pytest.mark.real_class]
 
@@ -91,7 +91,10 @@ def _deep_sweep(family, impl, r0_capture):
 
         fingerprint = resolved_config_fingerprint(model=cap.model)
     expected = expectation_for_fingerprint(
-        EXPECTATIONS[family][impl], fingerprint, sdpa_mask_builder()
+        EXPECTATIONS[family][impl],
+        fingerprint,
+        sdpa_mask_builder(),
+        mamba_scan_forward=family == "mamba" and _has_mamba_scan_forward(),
     )
 
     # 1. Capture honesty: the outcome settled COMPLETE.

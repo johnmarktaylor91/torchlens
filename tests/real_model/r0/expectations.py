@@ -381,11 +381,15 @@ def expected_n_ops(expected: dict) -> int:
 VARIANT_KEYS = frozenset(
     {"false_claims", "fingerprint", "floors", "n_ops", "recipes", "recorded_on"}
 )
-OPTIONAL_VARIANT_KEYS = frozenset({"sdpa_mask_builder"})
+OPTIONAL_VARIANT_KEYS = frozenset({"sdpa_mask_builder", "mamba_scan_forward"})
 
 
 def expectation_for_fingerprint(
-    expected: dict, fingerprint: str | None, mask_builder: str = ""
+    expected: dict,
+    fingerprint: str | None,
+    mask_builder: str = "",
+    *,
+    mamba_scan_forward: bool = False,
 ) -> dict:
     """Return the expectation recorded under the model's resolved-config fingerprint.
 
@@ -411,6 +415,8 @@ def expectation_for_fingerprint(
         model without a config.
     mask_builder:
         Name of the installed transformers' sdpa mask builder.
+    mamba_scan_forward:
+        Whether the Mamba mixer has the split-and-join scan helper.
 
     Returns
     -------
@@ -420,6 +426,8 @@ def expectation_for_fingerprint(
 
     for variant in expected.get("variants", ()):
         if variant["fingerprint"] != fingerprint:
+            continue
+        if variant.get("mamba_scan_forward", mamba_scan_forward) != mamba_scan_forward:
             continue
         if variant.get("sdpa_mask_builder", mask_builder) == mask_builder:
             return variant

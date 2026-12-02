@@ -1719,6 +1719,28 @@
       "language_model_head": 1
      },
      "recorded_on": "transformers 4.55.4 on torch 2.1.2+cpu and 2.13.0+cpu (python 3.11; the torch floor row), recorded 2026-11-05"
+    },
+    {
+     "false_claims": [],
+     "fingerprint": "dc48534b878639c412fa9df6dd868a606b1f5a6a246213d90313a80333afc8f1",
+     "floors": {
+      "embedding": [
+       "indices",
+       "lookup",
+       "weight"
+      ],
+      "language_model_head": [
+       "logits",
+       "unembed_weight"
+      ]
+     },
+     "mamba_scan_forward": true,
+     "n_ops": 303,
+     "recipes": {
+      "embedding": 1,
+      "language_model_head": 1
+     },
+     "recorded_on": "transformers 5.25.0, torch 2.15.0+cpu, Python 3.11: each of two mixers adds ten tensor_split outputs, one new_zeros and one cat relative to the 279 rows on transformers 5.24.1."
     }
    ]
   }

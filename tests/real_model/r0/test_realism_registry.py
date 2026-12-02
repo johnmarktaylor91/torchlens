@@ -211,12 +211,16 @@ def test_expectation_variants_are_complete_recorded_sets():
 
     for family, impls in load_expectations().items():
         for impl, row in impls.items():
-            seen = {(row["fingerprint"], None)}
+            seen = {(row["fingerprint"], None, None)}
             for variant in row.get("variants", ()):
                 assert set(variant) >= VARIANT_KEYS, (family, impl, sorted(variant))
                 assert set(variant) <= VARIANT_KEYS | OPTIONAL_VARIANT_KEYS, (family, impl)
                 assert variant["recorded_on"], (family, impl)
-                key = (variant["fingerprint"], variant.get("sdpa_mask_builder"))
+                key = (
+                    variant["fingerprint"],
+                    variant.get("sdpa_mask_builder"),
+                    variant.get("mamba_scan_forward"),
+                )
                 assert key not in seen, (family, impl, "duplicate variant key")
                 seen.add(key)
 

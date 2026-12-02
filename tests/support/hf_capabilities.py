@@ -305,3 +305,11 @@ def vit_blocks_path() -> str:
     )
     names = {name for name, _ in ViTModel(config, add_pooling_layer=False).named_modules()}
     return "layers" if "layers.0" in names else "encoder.layer"
+
+
+@functools.cache
+def _has_mamba_scan_forward() -> bool:
+    """Whether Mamba exposes the scan helper that splits and rejoins the sequence."""
+    from transformers.models.mamba import modeling_mamba
+
+    return callable(getattr(modeling_mamba, "mamba_scan_forward", None))
