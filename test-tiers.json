@@ -6270,9 +6270,9 @@
         "tests/visualization/test_rolled_loop_route_fallback.py"
       ],
       "torchlens/_utils/_tensor_label.py": [
-        "tests/test_capture_instrument.py",
         "tests/test_deepcopy_capture_identity.py",
         "tests/test_internals.py",
+        "tests/test_ops_arg_slots.py",
         "tests/test_release_model.py",
         "tests/test_tl_lifecycle.py",
         "tests/test_tl_meta.py",
@@ -6290,9 +6290,9 @@
         "tests/test_tlspec_runnable_resolver.py"
       ],
       "torchlens/_utils/_tl_collective.py": [
-        "tests/test_capture_instrument.py",
         "tests/test_deepcopy_capture_identity.py",
         "tests/test_internals.py",
+        "tests/test_ops_arg_slots.py",
         "tests/test_release_model.py",
         "tests/test_tl_lifecycle.py",
         "tests/test_tl_meta.py",
@@ -11111,8 +11111,8 @@
       "torchlens/backends/torch/_storage_overlap.py": [
         "tests/test_buffer_datamodel.py",
         "tests/test_fast_run_direct_forward.py",
-        "tests/test_model_prep_hardening.py",
         "tests/test_param_witness_gating.py",
+        "tests/test_properties_view_writes.py",
         "tests/test_r28_capture_attribution.py",
         "tests/test_schema_lockstep.py",
         "tests/test_view_sibling_slice_mutation.py",
@@ -14432,6 +14432,16 @@
         "tests/test_rf_crossval.py",
         "tests/test_rf_ext_api.py",
         "tests/test_rf_geometry_hardening.py"
+      ],
+      "torchlens/receptive_field/_alias_geometry.py": [
+        "tests/test_properties_view_writes.py",
+        "tests/test_rf_at.py",
+        "tests/test_rf_crossval.py",
+        "tests/test_rf_entities.py",
+        "tests/test_rf_ext_forward_walk.py",
+        "tests/test_rf_ext_projective_desc.py",
+        "tests/test_rf_geometric.py",
+        "tests/test_rf_schema_slots_cache.py"
       ],
       "torchlens/receptive_field/_builtin_rules/__init__.py": [
         "tests/test_capture_without_graphviz.py",
