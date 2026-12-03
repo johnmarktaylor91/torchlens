@@ -179,7 +179,7 @@ exported as `TORCHLENS_TEST_OUTPUTS_DIR`):
 - Intervention changes: test selector resolution, hook behavior, save-level behavior, and bundle
   comparisons where relevant.
 - Property tests live in `tests/test_properties_*.py` and use Hypothesis (in the `test` extra)
-  with bounded example counts and no deadline. They are derandomized unless
+  with bounded example counts and per-example deadlines. They are derandomized unless
   `TORCHLENS_FUZZ_SEED` is set; add each new file to the nightly fresh-seed sweep in
   `.github/workflows/nightly.yml`, which sets it.
 - Editing a module listed in `OPERATOR_TARGETS` (`tests/support/mutation_operators.py`): each

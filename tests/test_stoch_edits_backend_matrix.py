@@ -112,6 +112,7 @@ def test_construction_and_identity_are_backend_free() -> None:
     del plan
     for spec in specs:
         assert repr(spec)
+        assert spec == spec
     # Builtin-portability members round-trip identity through pickle.
     for spec in (permute_batch(seed=1, axis=0), tl.mean_ablate(dim=None)):
         assert pickle.loads(pickle.dumps(spec)) == spec

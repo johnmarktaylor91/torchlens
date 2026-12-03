@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import math
 import os
+import traceback
 import warnings
 from dataclasses import dataclass
 from pathlib import Path
@@ -53,13 +54,12 @@ _FUZZ_SEED = os.environ.get("TORCHLENS_FUZZ_SEED")
 def _bounded(max_examples: int):
     """Return the settings and seed decorators for one property.
 
-    Bounded example counts keep the nightly tier inside its budget; no
-    deadline, because one capture's wall time varies with runner load.
+    Allow up to 30 seconds per example for capture on busy runners.
     """
 
     configured = settings(
         max_examples=max_examples,
-        deadline=None,
+        deadline=30_000,
         derandomize=_FUZZ_SEED is None,
         database=None,
         suppress_health_check=[HealthCheck.too_slow, HealthCheck.data_too_large],
@@ -111,12 +111,15 @@ def _share_elements(left: torch.Tensor, right: torch.Tensor) -> bool:
     return bool(set(left.flatten().tolist()) & set(right.flatten().tolist()))
 
 
+_BATCHED_BASE = torch.arange(2 * 9 * 4 * 5).reshape(2, 9, 4, 5)
+
+
 @_bounded(300)
 @given(_view_pairs())
 @example(  # the batched channel slices of the fixed bug: disjoint, not overlapping
     (
-        torch.arange(2 * 9 * 4 * 5).reshape(2, 9, 4, 5)[:, 0:1],
-        torch.arange(2 * 9 * 4 * 5).reshape(2, 9, 4, 5)[:, 1:4],
+        _BATCHED_BASE[:, 0:1],
+        _BATCHED_BASE[:, 1:4],
     )
 )
 def test_view_overlap_is_element_exact(pair: tuple[torch.Tensor, torch.Tensor]) -> None:
@@ -264,5 +267,13 @@ def test_slice_write_programs_validate(program: _SliceProgram) -> None:
     x = torch.rand(program.batch, 2, 3, 4)
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
-        ok = bool(validate_forward_pass(_SliceModel(program).eval(), x))
+        try:
+            ok = bool(validate_forward_pass(_SliceModel(program).eval(), x))
+        except ValueError as exc:
+            # Only the known receptive-field crash qualifies for the strict xfail.
+            frame = traceback.extract_tb(exc.__traceback__)[-1]
+            assert (
+                frame.name == "_map_window_edges" and str(exc) == "min() arg is an empty sequence"
+            )
+            raise
     assert ok, (program, last_validation_failure())
