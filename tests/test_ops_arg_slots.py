@@ -343,3 +343,57 @@ def test_slot_record_is_frozen() -> None:
     )
     with pytest.raises(AttributeError):
         slot.kind = "kwargs"  # type: ignore[misc]
+
+
+def test_unanchored_metadata_is_never_storage_intact() -> None:
+    """Label metadata issued outside the active session never counts as intact storage.
+
+    The tensor's storage is unchanged since its metadata was stamped, so only the
+    session anchor rejects it; a foreign-session buffer source must not become a
+    current-session parent.
+    """
+
+    from torchlens._utils._tensor_label import (
+        _ensure_tensor_meta,
+        _pinned_storage,
+        session_label_storage_intact,
+        session_meta_is_anchored,
+    )
+
+    value = torch.ones(3)
+    meta = _ensure_tensor_meta(value)
+    meta.buffer_source = "buffer_1"
+    meta.label_storage = _pinned_storage(value)
+    assert session_label_storage_intact(meta, value), "storage itself is unchanged"
+    assert not session_meta_is_anchored(meta), "no session is active here"
+    assert _ops_arg_slots._storage_intact(meta, value, None) is False
+
+
+def test_session_buffer_source_storage_intact_until_rebound() -> None:
+    """An anchored buffer source is intact until its storage is rebound.
+
+    A buffer whose label moved to ``buffer_source`` keeps its stamp-time storage,
+    so the provenance rungs may parent on it; a ``.data`` rebind to other storage
+    withdraws that.
+    """
+
+    from torchlens._utils._tensor_label import (
+        begin_label_session,
+        end_label_session,
+        get_tensor_meta,
+        promote_label_to_buffer_source_and_clear_label,
+        set_tensor_label,
+    )
+
+    begin_label_session()
+    try:
+        value = torch.ones(3)
+        set_tensor_label(value, "buffer_1")
+        promote_label_to_buffer_source_and_clear_label(value)
+        meta = get_tensor_meta(value)
+        assert meta is not None and meta.label_raw is None and meta.buffer_source == "buffer_1"
+        assert _ops_arg_slots._storage_intact(meta, value, None) is True
+        value.data = torch.zeros(3)
+        assert _ops_arg_slots._storage_intact(meta, value, None) is False
+    finally:
+        end_label_session()

@@ -103,3 +103,19 @@ def test_operator_suite_files_exist_and_driver_routes_the_family() -> None:
     driver = _load("mutation_driver")
     assert "operators" in driver.FAMILIES
     assert driver._SUITES["operators"] == OPS.OPERATOR_SUITE
+
+
+def test_equivalence_reasons_name_current_sites() -> None:
+    """Every recorded equivalence names a site that still exists, with a reason."""
+
+    current = {
+        row[3]
+        for rel in OPS.OPERATOR_TARGETS
+        for row in OPS.operator_sites((_REPO_ROOT / rel).read_text(encoding="utf-8"))
+    }
+    for rel in OPS.OPERATOR_TARGETS:
+        rows = OPS.operator_sites((_REPO_ROOT / rel).read_text(encoding="utf-8"))
+        assert len({row[3] for row in rows}) == len(rows), f"{rel}: site descriptions collide"
+    stale = sorted(set(OPS.EQUIVALENT_OPERATOR_MUTANTS) - current)
+    assert not stale, f"equivalence reasons for sites that moved or vanished: {stale}"
+    assert all(reason.strip() for reason in OPS.EQUIVALENT_OPERATOR_MUTANTS.values())

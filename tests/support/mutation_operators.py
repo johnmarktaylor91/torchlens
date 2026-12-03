@@ -59,7 +59,19 @@ OPERATOR_SUITE: list[str] = [
 #: Site description -> reason the mutant cannot change observable behaviour.
 #: A survivor listed here is reported EQUIVALENT, not SURVIVOR. Keep each
 #: reason specific: name the code path that makes the change unobservable.
-EQUIVALENT_OPERATOR_MUTANTS: dict[str, str] = {}
+EQUIVALENT_OPERATOR_MUTANTS: dict[str, str] = {
+    "templates_requested: const False->True @L118": (
+        "Trace.__init__ always sets is_replayable, so the getattr default is never read "
+        "for a capturing trace"
+    ),
+    "_tensor_items: const True->False @L132": (
+        "the visited flag of a top-level tensor only feeds snapshot_arg_slots' clear set, "
+        "and every top-level tensor is already in clear_ids: the extractor's coverage "
+        "guard puts each shallow non-Parameter tensor in arg_tensors, "
+        "promote_mutated_parameters moves each labeled Parameter there, and an unlabeled "
+        "Parameter is excluded from the visited rung by its gate_label clause"
+    ),
+}
 
 _COMPARE_SWAPS: dict[type[ast.cmpop], type[ast.cmpop]] = {
     ast.Eq: ast.NotEq,
@@ -135,7 +147,7 @@ def operator_sites(src: str) -> list[tuple[ast.AST, str, int, str]]:
         One ``(node, kind, op index, description)`` row per site, sorted by
         source position. The description names the enclosing function, the
         operator change and the line, e.g. ``"parents_from_slots: compare
-        Eq->NotEq @L231"``.
+        Eq->NotEq @L231"``; a second like site on the same line ends in ``#2``.
     """
 
     tree = ast.parse(src)
@@ -149,15 +161,12 @@ def operator_sites(src: str) -> list[tuple[ast.AST, str, int, str]]:
             rows.append((node.lineno, node.col_offset, kind, index, node))
     rows.sort(key=lambda row: row[:4])
     sites = []
+    seen: dict[str, int] = {}
     for lineno, _, kind, index, node in rows:
-        sites.append(
-            (
-                node,
-                kind,
-                index,
-                f"{owner.get(id(node), '<module>')}: {_describe(node, kind, index)} @L{lineno}",
-            )
-        )
+        text = f"{owner.get(id(node), '<module>')}: {_describe(node, kind, index)} @L{lineno}"
+        seen[text] = seen.get(text, 0) + 1
+        # Two like operators on one line get ordinal suffixes, so each key is unique.
+        sites.append((node, kind, index, text if seen[text] == 1 else f"{text} #{seen[text]}"))
     return sites
 
 
