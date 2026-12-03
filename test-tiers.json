@@ -17094,6 +17094,7 @@
       "paths": {
         "pyproject.toml": "pytest-config",
         "tests/_collection_warmup.py": "pytest-plugin",
+        "tests/_import_fixtures.py": "pytest-plugin",
         "tests/_input_fixtures.py": "pytest-plugin",
         "tests/_leak_guards.py": "pytest-plugin",
         "tests/_state_isolation.py": "pytest-plugin",
