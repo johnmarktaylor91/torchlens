@@ -8658,6 +8658,7 @@ test-docstrings	tests/support/hf_capabilities.py	2025
 test-docstrings	tests/support/hf_capabilities.py	32434,
 test-docstrings	tests/support/mutation_driver.py	10
 test-docstrings	tests/support/mutation_driver.py	12
+test-docstrings	tests/support/mutation_driver.py	1800
 test-docstrings	tests/support/mutation_driver.py	2.5
 test-docstrings	tests/support/mutation_driver.py	25
 test-docstrings	tests/support/mutation_driver.py	28
@@ -8666,6 +8667,7 @@ test-docstrings	tests/support/mutation_driver.py	74
 test-docstrings	tests/support/mutation_driver.py	79
 test-docstrings	tests/support/mutation_driver.py	82
 test-docstrings	tests/support/mutation_driver.py	99.9
+test-docstrings	tests/support/mutation_operators.py	231
 test-docstrings	tests/support/postprocess_axes.py	11.5
 test-docstrings	tests/support/postprocess_axes.py	12
 test-docstrings	tests/support/postprocess_axes.py	16
@@ -9782,6 +9784,7 @@ test-docstrings	tests/test_preview_replay_tolerance_tripwires.py	16
 test-docstrings	tests/test_preview_replay_tolerance_tripwires.py	17
 test-docstrings	tests/test_preview_replay_tolerance_tripwires.py	64
 test-docstrings	tests/test_private_probe_gate.py	26
+test-docstrings	tests/test_properties_view_writes.py	30
 test-docstrings	tests/test_punchlist_surface.py	900
 test-docstrings	tests/test_quantities_memory.py	1.7
 test-docstrings	tests/test_quantities_memory.py	2.5
