@@ -386,7 +386,7 @@ def _extra_ops_function(v: Any) -> Any:
     """Exercise the adapter's extra kernels, a repeated parent and literal inputs."""
 
     squared = v * v
-    sliced = tf.strided_slice(squared, [0, 1], [2, 3], [1, 1])
+    sliced = tf.strided_slice(tf.maximum(squared, tf.square(v)), [0, 1], [2, 3], [1, 1])
     stacked = tf.stack([sliced, tf.identity(sliced)], axis=1)
     gelu = tf.nn.gelu(stacked)
     held = tf.stop_gradient(gelu) + gelu
@@ -407,7 +407,7 @@ def test_extra_kernels_and_repeated_parent_replay_and_differentiate() -> None:
         recipe = ADAPTER.recipe(trace, op)
         (value,) = ADAPTER.forward(trace, op, _parent_values(trace, recipe))
         assert ADAPTER.close(op.out, value), op.label
-    assert {"Identity", "StopGradient", "StridedSlice", "Pack"} <= seen_types
+    assert {"Identity", "StopGradient", "StridedSlice", "Pack", "Square", "Maximum"} <= seen_types
     mul = next(op for op in _unique_ops(trace) if op.func_name == "Mul")
     mul_recipe = ADAPTER.recipe(trace, mul)
     assert len(mul_recipe.inputs) == 2

@@ -7,8 +7,11 @@ Framework imports and checkpoint downloads occur only inside builders.
 
 from __future__ import annotations
 
+import ast
 from collections.abc import Callable
+from importlib.machinery import PathFinder
 from importlib.metadata import PackageNotFoundError, version
+from pathlib import Path
 from typing import Any
 
 import numpy as np
@@ -189,6 +192,43 @@ def _build_cnn() -> tuple[Any, Any]:
     return model, tf.constant(_IMG)
 
 
+def _moments_kinds() -> tuple[str, ...]:
+    """Identify the installed variance formula without importing TensorFlow for collection."""
+    legacy = ("Mean", "StopGradient", "SquaredDifference", "Mean")
+    package = PathFinder.find_spec("tensorflow")
+    if package is None or package.origin is None:
+        return legacy
+    source = Path(package.origin).parent / "python" / "ops" / "nn_impl.py"
+    functions = ast.parse(source.read_text(encoding="utf-8")).body
+    moments = next(
+        node for node in functions if isinstance(node, ast.FunctionDef) and node.name == "moments"
+    )
+    calls = {
+        node.func.attr
+        for node in ast.walk(moments)
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
+    }
+    if {"square", "maximum"} <= calls:
+        return (
+            "Mean",
+            "StopGradient",
+            "Sub",
+            "Square",
+            "Mean",
+            "Mean",
+            "Square",
+            "Sub",
+            "Cast",
+            "Maximum",
+        )
+    if "squared_difference" in calls:
+        return legacy
+    raise ValueError("Unrecognized TensorFlow moments variance formula")
+
+
+_MOMENTS_KINDS = _moments_kinds()
+
+
 def _layer_norm_tail() -> tuple[str, ...]:
     """Return the exact affine operations after the Keras layer's two moments."""
 
@@ -313,17 +353,32 @@ def _norm_intermediates() -> dict[str, np.ndarray | list[np.ndarray]]:
     mean = _X24.mean(-1, keepdims=True)
     centered = _X24 - mean
     squared = centered * centered
-    variance = squared.mean(-1, keepdims=True)
+    mean_squared = squared.mean(-1, keepdims=True)
+    values: dict[str, np.ndarray | list[np.ndarray]]
+    if "Maximum" in _MOMENTS_KINDS:
+        residual = centered.mean(-1, keepdims=True)
+        correction = residual * residual
+        corrected = mean_squared - correction
+        zero = np.array(0, dtype=_X24.dtype)
+        variance = np.maximum(corrected, zero)
+        values = {
+            "Mean": [mean, mean_squared, residual],
+            "Square": [squared, correction],
+            "Sub": [centered, corrected, centered],
+            "Cast": zero,
+            "Maximum": variance,
+        }
+    else:
+        variance = mean_squared
+        values = {"Mean": [mean, variance], "SquaredDifference": squared, "Sub": centered}
     adjusted = variance + 1e-5
     denominator = np.sqrt(adjusted)
     normalized = centered / denominator
     exponential = np.exp(normalized - normalized.max(-1, keepdims=True))
     return {
         "input": _X24,
-        "Mean": [mean, variance],
+        **values,
         "StopGradient": mean,
-        "SquaredDifference": squared,
-        "Sub": centered,
         "AddV2": adjusted,
         "Sqrt": denominator,
         "RealDiv": normalized,
@@ -368,10 +423,7 @@ ROW_SPECS: tuple[dict[str, Any], ...] = (
         _build_norm,
         (
             "input",
-            "Mean",
-            "StopGradient",
-            "SquaredDifference",
-            "Mean",
+            *_MOMENTS_KINDS,
             "Sub",
             "AddV2",
             "Sqrt",
@@ -472,10 +524,7 @@ ROW_SPECS: tuple[dict[str, Any], ...] = (
             "Erfc",
             "Mul",
             "AddV2",
-            "Mean",
-            "StopGradient",
-            "SquaredDifference",
-            "Mean",
+            *_MOMENTS_KINDS,
             *_layer_norm_tail(),
         ),
         {},

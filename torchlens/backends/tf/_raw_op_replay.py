@@ -87,6 +87,7 @@ def _raw_op_dispatch() -> dict[str, Callable[[TFOpCapture, Sequence[Any]], Any]]
         "Rsqrt": lambda item, args: _raw(item).Rsqrt(x=args[0]),
         "Softmax": lambda item, args: _raw(item).Softmax(logits=args[0]),
         "Sqrt": lambda item, args: _raw(item).Sqrt(x=args[0]),
+        "Square": lambda item, args: _raw(item).Square(x=args[0]),
         "SquaredDifference": lambda item, args: _raw(item).SquaredDifference(
             x=args[0],
             y=args[1],

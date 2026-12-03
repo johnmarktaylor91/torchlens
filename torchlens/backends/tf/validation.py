@@ -80,6 +80,7 @@ _PURE_REPLAY_ALLOWLIST = frozenset(_TEMPLATE_PERTURBATION_REASONS) | frozenset(
         "Slice",
         "Softmax",
         "Sqrt",
+        "Square",
         "SquaredDifference",
         "Sub",
         "Sum",
