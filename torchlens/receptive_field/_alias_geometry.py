@@ -59,9 +59,12 @@ def _grid_parents(
     """
     labels = op.parents
     grid = _coordinate_parents(op)
-    if grid != labels and grid[0] in by_reference:
-        if model_inputs or states.get(by_reference[grid[0]].label):
-            labels = overrides[op.label] = grid
+    if (
+        grid != labels
+        and grid[0] in by_reference
+        and (model_inputs or states.get(by_reference[grid[0]].label))
+    ):
+        labels = overrides[op.label] = grid
     return tuple(by_reference[label] for label in labels if label in by_reference)
 
 
