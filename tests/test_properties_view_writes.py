@@ -28,6 +28,7 @@ from __future__ import annotations
 
 import math
 import os
+import traceback
 import warnings
 from dataclasses import dataclass
 
@@ -239,5 +240,13 @@ def test_slice_write_programs_validate(program: _SliceProgram) -> None:
     x = torch.rand(program.batch, 2, 3, 4)
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
-        ok = bool(validate_forward_pass(_SliceModel(program).eval(), x))
+        try:
+            ok = bool(validate_forward_pass(_SliceModel(program).eval(), x))
+        except ValueError as exc:
+            # Only the known receptive-field crash qualifies for the strict xfail.
+            frame = traceback.extract_tb(exc.__traceback__)[-1]
+            assert (
+                frame.name == "_map_window_edges" and str(exc) == "min() arg is an empty sequence"
+            )
+            raise
     assert ok, (program, last_validation_failure())
