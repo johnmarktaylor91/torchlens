@@ -432,6 +432,8 @@ def pad(context: ReceptiveFieldRuleContext) -> _RuleResult:
 
 
 def _unmapped_index_note(item: object) -> str:
+    """Explain why a captured index cannot be mapped to input coordinates."""
+
     if getattr(item, "type_name", None) == "builtins.slice":
         return _OPAQUE_SLICE
     return "getitem uses tensor or data-dependent indexing"
