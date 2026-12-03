@@ -385,6 +385,8 @@ SANDBOX_IGNORE = (
     ".ruff_cache",
     "*.egg-info",
     ".venv",
+    # The pinned smoke venv (scripts/smoke_ci_parity.py) and other local venvs.
+    ".venv-*",
     ".pytest_cache",
     ".mypy_cache",
     "build",
