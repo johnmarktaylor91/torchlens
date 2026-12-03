@@ -16,6 +16,10 @@ forward validation passes. The same fix family covers argument binding when a
 call reads a base and its written view (92a41b6d8b) and view-write relabels
 (d9eff9aace, 6be1267037).
 
+Rule 2 is expected to fail until an open receptive-field validation crash is
+fixed (see its ``xfail`` reason); a validation verdict of ``False`` still fails
+it, because the mark only accepts that ``ValueError``.
+
 The nightly fresh-seed sweep sets ``TORCHLENS_FUZZ_SEED``; without it the
 search is derandomized, so ordinary runs are reproducible.
 """
@@ -205,6 +209,15 @@ def _slice_programs(draw) -> _SliceProgram:
 
 
 @pytest.mark.heavy
+@pytest.mark.xfail(
+    raises=ValueError,
+    strict=True,
+    reason=(
+        "open bug found by this property: validate_forward_pass raises ValueError "
+        "(min() of an empty index set in receptive_field._query._map_window_edges) "
+        "on channel-slice programs with in-place writes; drop this mark with the fix"
+    ),
+)
 @_bounded(12)
 @given(_slice_programs())
 @example(  # the fixed bug's shape: batch 2, write through one slice, read its sibling

@@ -397,3 +397,30 @@ def test_session_buffer_source_storage_intact_until_rebound() -> None:
         assert _ops_arg_slots._storage_intact(meta, value, None) is False
     finally:
         end_label_session()
+
+
+def test_session_parent_labels_cover_live_label_and_live_buffer_source() -> None:
+    """A slot's session parents are its live label then its live buffer source, once each.
+
+    Expected values follow the documented contract, case by case: no metadata or a
+    rebound storage gives no parents; a buffer source counts only while it is live
+    and is never listed twice.
+    """
+
+    from torchlens._utils._tensor_label import TensorMeta
+
+    parents = _ops_arg_slots._session_parent_labels
+    read = _ops_arg_slots._LabelRead
+    live = {"relu_1": object(), "buffer_1": object()}
+    sourced = TensorMeta(buffer_source="buffer_1")
+    plain = TensorMeta()
+    stale_source = TensorMeta(buffer_source="buffer_9")
+
+    assert parents(read(None, "relu_1", True), live) == ()
+    assert parents(read(sourced, "relu_1", False), live) == ()
+    assert parents(read(sourced, "relu_1", True), live) == ("relu_1", "buffer_1")
+    assert parents(read(sourced, None, True), live) == ("buffer_1",)
+    assert parents(read(sourced, "buffer_1", True), live) == ("buffer_1",)
+    assert parents(read(plain, "relu_1", True), live) == ("relu_1",)
+    assert parents(read(plain, None, True), live) == ()
+    assert parents(read(stale_source, "relu_1", True), live) == ("relu_1",)
