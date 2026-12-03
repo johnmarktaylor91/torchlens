@@ -99,7 +99,8 @@ def test_band_miss_serves_disclosed_strongest_point() -> None:
     assert result.band_missed is True
     assert result.strongest_plan_count == result.visible_count
     assert "band_missed" in (result.reason or "")
-    assert "floor" not in (result.reason or "").split("band_missed")[0].lower() or True
+    # The band note itself never says "floor"; a fallback base reason may.
+    assert "floor" not in (result.reason or "").split("band_missed", 1)[1].lower()
     # The disclosure comes from the REALIZED plan (memo D7).
     from torchlens._visualization.collapse_plan import count
 

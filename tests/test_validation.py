@@ -6020,7 +6020,7 @@ def test_param_deep_xref_allows_recurrent_weight_sharing() -> None:
     log = _make_recurrent_log()
     try:
         recurrent_param = next(param for param in log._param_logs if len(param.used_by_ops) > 1)
-        assert len(recurrent_param.used_by_ops) == len(recurrent_param.used_by_ops)
+        assert len(recurrent_param.used_by_ops) == 3  # fc runs once per loop step
         assert len(recurrent_param.used_by_layers) == 1
         assert check_metadata_invariants(log) is True
     finally:

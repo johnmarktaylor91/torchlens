@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import csv
 import datetime
-from dataclasses import replace
+from dataclasses import FrozenInstanceError, replace
 from pathlib import Path
 
 import pytest
@@ -276,11 +276,19 @@ def test_plant_unknown_gap_predicate_refuses(tmp_path: Path) -> None:
         load_known_gaps(manifest)
 
 
-def test_known_gap_type_is_importable_dataclass() -> None:
-    """The manifest row type is data, not prose."""
+def test_known_gap_rows_load_into_frozen_records(tmp_path: Path) -> None:
+    """A manifest row loads column by column into an immutable record."""
 
-    gap = KnownGap("GAP-T", "surface_classification", "k", "2026-08-26", "me", "note")
-    assert gap.predicate == "surface_classification"
+    manifest = tmp_path / "known_gaps.tsv"
+    manifest.write_text(
+        "# comment lines are skipped\n"
+        "gap_id\tpredicate\tkey\tdated\towner\tnote\n"
+        "GAP-T\tsurface_classification\tk\t2026-08-26\tme\tnote\n"
+    )
+    (gap,) = load_known_gaps(manifest)
+    assert gap == KnownGap("GAP-T", "surface_classification", "k", "2026-08-26", "me", "note")
+    with pytest.raises(FrozenInstanceError):
+        gap.predicate = "other"  # type: ignore[misc]
 
 
 def test_binding_schema_is_the_memo_column_set() -> None:

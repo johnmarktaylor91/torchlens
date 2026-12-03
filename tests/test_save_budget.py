@@ -350,12 +350,6 @@ def test_sparse_partial_alias_charges_the_physical_union() -> None:
     values_b = torch.tensor([3.0, 4.0])
     sparse_a = torch.sparse_coo_tensor(indices, values_a, (2, 2))._coalesced_(True)
     sparse_b = torch.sparse_coo_tensor(indices, values_b, (2, 2))._coalesced_(True)
-    # Force literal storage sharing of the index component.
-    assert (
-        sparse_a._indices().untyped_storage().data_ptr()
-        != (sparse_b._indices().untyped_storage().data_ptr())
-        or True
-    )  # construction may or may not share; assert on accounting below
     budget = SaveBudget.from_option(10**9)
     assert budget is not None
     budget.charge_retained("a", (sparse_a,))

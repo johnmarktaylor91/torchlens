@@ -46,8 +46,9 @@ def test_trace_call_tree_and_num_modules() -> None:
     stream = StringIO()
     calls = list(trace.walk_calls())
 
-    assert len(trace.modules) == len(trace.modules)
-    assert len(trace.module_calls) == len(trace.module_calls)
+    # root, block, block.0, block.1 and head, each called once
+    assert len(trace.modules) == 5
+    assert len(trace.module_calls) == 5
     assert len(calls) == len(trace.module_calls)
     assert calls[0].label == "self:1"
     assert calls[0].max_descendant_depth >= 2

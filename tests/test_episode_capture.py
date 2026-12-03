@@ -239,7 +239,8 @@ def test_stepped_module_outside_root_refuses():
 def test_unsnapshotable_declared_state_refuses_before_execution():
     model = TinyLM()
     runner = GreedyRunner(model, 2)
-    calls_before = 0
+    forward_calls: list[None] = []
+    runner.register_forward_pre_hook(lambda *_: forward_calls.append(None))
 
     unsnapshotable = (item for item in range(3))  # generators cannot deepcopy
     with pytest.raises(EpisodeDeclarationError) as excinfo:
@@ -249,7 +250,7 @@ def test_unsnapshotable_declared_state_refuses_before_execution():
             episode=EpisodeOptions(stepped_module=model, state=(unsnapshotable,)),
         )
     assert excinfo.value.fields["code"] == "episode_state_unsnapshotable"
-    assert calls_before == 0  # refusal fires at declaration time, pre-forward
+    assert forward_calls == []  # refusal fires at declaration time, pre-forward
 
 
 # Kept by shrink-r4 (per-id subset rule): sole coverage of _capture/prepare/door.py.
