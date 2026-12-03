@@ -5,7 +5,7 @@ renaming a module and commit the result. Each row is a module's first docstring 
 so a wrong row is fixed in the module's docstring, not here. The index follows the tree:
 a package move shows up on the next run with no edit to the generator.
 
-90 packages, 1901 modules, 743443 lines, 0 modules without a docstring.
+90 packages, 1901 modules, 743449 lines, 0 modules without a docstring.
 
 ## Packages
 
@@ -88,8 +88,8 @@ a package move shows up on the next run with no edit to the generator.
 | `torchlens.neuro` | The seam between a captured network and neuroscience tooling: hands per-site representations to rsatoolbox and Brain-Score with provenanc... | 7 | 4050 |
 | `torchlens.postprocessing` | Output decoding provenance: the public home of custom output detectors. | 1 | 61 |
 | `torchlens.preprocessing` | Preprocessing provenance + verification (NeuroAI audience). | 9 | 2811 |
-| `torchlens.receptive_field` | Lazy public namespace for TorchLens receptive-field analysis. | 36 | 14926 |
-| `torchlens.receptive_field._builtin_rules` | Built-in receptive-field rules and idempotent pack registration. | 10 | 2013 |
+| `torchlens.receptive_field` | Lazy public namespace for TorchLens receptive-field analysis. | 36 | 14930 |
+| `torchlens.receptive_field._builtin_rules` | Built-in receptive-field rules and idempotent pack registration. | 10 | 2015 |
 | `torchlens.receptive_field._unit_vjp` | Per-backend cone replay for gradient influence probes on non-torch traces. | 6 | 925 |
 | `torchlens.recording` | Lightweight predicate-recording namespace for TorchLens. | 31 | 8574 |
 | `torchlens.repgeom` | Representation-geometry helpers (RDMs, MDS, Procrustes, CKA inputs) that need only NumPy, Torch and PIL. | 9 | 4057 |
@@ -2244,7 +2244,7 @@ Preprocessing provenance + verification (NeuroAI audience). (9 modules, 2811 lin
 
 ### `torchlens.receptive_field`
 
-Lazy public namespace for TorchLens receptive-field analysis. (36 modules, 14926 lines)
+Lazy public namespace for TorchLens receptive-field analysis. (36 modules, 14930 lines)
 
 | Module | What it holds | Lines |
 | --- | --- | ---: |
@@ -2253,7 +2253,7 @@ Lazy public namespace for TorchLens receptive-field analysis. (36 modules, 14926
 | `_causal` | Structural causal-mask detection for attention receptive-field rules. | 175 |
 | `_display` | Bounded choices for receptive-field endpoint refusals. | 34 |
 | `_engine` | Whole-graph geometric receptive-field solver. | 1560 |
-| `_engine_causal` | Engine support for per-parent rule results and causal sequence windows. | 260 |
+| `_engine_causal` | Engine support for per-parent rule results and causal sequence windows. | 264 |
 | `_engine_descriptor` | Public descriptor materialization for geometric receptive-field states. | 182 |
 | `_engine_forward` | Target-anchored projective-field descriptor solver. | 816 |
 | `_engine_geometry` | Internal rational geometry primitives for the receptive-field engine. | 295 |
@@ -2287,7 +2287,7 @@ Lazy public namespace for TorchLens receptive-field analysis. (36 modules, 14926
 
 ### `torchlens.receptive_field._builtin_rules`
 
-Built-in receptive-field rules and idempotent pack registration. (10 modules, 2013 lines)
+Built-in receptive-field rules and idempotent pack registration. (10 modules, 2015 lines)
 
 | Module | What it holds | Lines |
 | --- | --- | ---: |
@@ -2300,7 +2300,7 @@ Built-in receptive-field rules and idempotent pack registration. (10 modules, 20
 | `linear` | Dense mixing and cumulative-operation receptive-field rules. | 138 |
 | `norms` | Mode-aware normalization receptive-field rules. | 186 |
 | `sequence` | Fail-closed rules for operations with nonlocal sequence semantics. | 22 |
-| `transforms` | Shape, ordering, slicing, concatenation, and padding RF rules. | 558 |
+| `transforms` | Shape, ordering, slicing, concatenation, and padding RF rules. | 560 |
 
 ### `torchlens.receptive_field._unit_vjp`
 
