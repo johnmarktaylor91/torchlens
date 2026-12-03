@@ -424,3 +424,28 @@ def test_session_parent_labels_cover_live_label_and_live_buffer_source() -> None
     assert parents(read(plain, "relu_1", True), live) == ("relu_1",)
     assert parents(read(plain, None, True), live) == ()
     assert parents(read(stale_source, "relu_1", True), live) == ("relu_1",)
+
+
+def test_slot_fact_needs_the_same_key_and_the_same_object() -> None:
+    """A snapshot slot answers only for its own key and its own tensor object.
+
+    Any other lookup returns ``None`` so the caller reads the tensor live.
+    """
+
+    value, other = torch.ones(1), torch.ones(1)
+    slot = _ops_arg_slots._ArgSlot(
+        kind="args",
+        key=0,
+        value_id=id(value),
+        label="relu_1",
+        known_provenance=True,
+        session_parent_labels=("relu_1",),
+        data_alias=False,
+        param_unmutated=False,
+        param_validated=False,
+    )
+    facts = {("args", 0): slot}
+    assert _ops_arg_slots.slot_fact(facts, ("args", 0), value) is slot
+    assert _ops_arg_slots.slot_fact(facts, ("args", 0), other) is None
+    assert _ops_arg_slots.slot_fact(facts, ("args", 1), value) is None
+    assert _ops_arg_slots.slot_fact(facts, None, value) is None
