@@ -449,3 +449,14 @@ def test_slot_fact_needs_the_same_key_and_the_same_object() -> None:
     assert _ops_arg_slots.slot_fact(facts, ("args", 0), other) is None
     assert _ops_arg_slots.slot_fact(facts, ("args", 1), value) is None
     assert _ops_arg_slots.slot_fact(facts, None, value) is None
+
+
+def test_retire_drops_the_pending_context_and_tolerates_no_workspace() -> None:
+    """Retiring clears the op's slot context; a trace with no workspace is a no-op."""
+
+    from types import SimpleNamespace
+
+    workspace = SimpleNamespace(_pending_arg_slots=object())
+    _ops_arg_slots.retire_arg_slots(SimpleNamespace(_raw_graph_ws=workspace))  # type: ignore[arg-type]
+    assert workspace._pending_arg_slots is None
+    _ops_arg_slots.retire_arg_slots(SimpleNamespace())  # type: ignore[arg-type]
