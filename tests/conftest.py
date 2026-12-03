@@ -75,6 +75,7 @@ pytest_plugins = [
     "_state_isolation",
     "_leak_guards",
     "_input_fixtures",
+    "_import_fixtures",
 ]
 
 # Output directories are assigned under pytest's private basetemp in

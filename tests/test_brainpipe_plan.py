@@ -11,6 +11,9 @@ interchange with the Net2Brain lexicographic file-naming contract.
 from __future__ import annotations
 
 import json
+import subprocess
+import sys
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -204,6 +207,30 @@ def test_lazy_facade_reaches_brainpipe() -> None:
     import torchlens as tl
 
     assert tl.neuro.plan_extraction is bp.plan_extraction
+
+
+def test_lazy_facade_after_appliance_import(tmp_path: Path) -> None:
+    """Run fresh-import teardown before checking the collection-time brainpipe reference."""
+
+    subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "pytest",
+            "-p",
+            "no:randomly",
+            "-n",
+            "0",
+            "--basetemp",
+            str(tmp_path / "ordered"),
+            "tests/test_r9_appliance_import_rce.py::"
+            "test_safe_unpickler_admits_appliance_module_only_under_explicit_trust[torchlens.neuro]",
+            "tests/test_brainpipe_plan.py::test_lazy_facade_reaches_brainpipe",
+        ],
+        cwd=Path(__file__).resolve().parents[1],
+        check=True,
+        timeout=120,
+    )
 
 
 def test_probe_invalid_refusals_are_typed() -> None:
