@@ -18,6 +18,7 @@ import copy
 import gc
 import io
 import warnings
+import weakref
 from collections.abc import Iterator
 from typing import Any
 
@@ -42,18 +43,52 @@ def _bytes(tensor: torch.Tensor) -> torch.Tensor:
     return tensor.reshape(-1).view(torch.uint8)
 
 
-def _sentinel_storages(device_type: str) -> int:
-    """Count distinct storages holding a sentinel-shaped tensor on one device type."""
+def _tensor_baseline() -> dict[int, weakref.ReferenceType[torch.Tensor]]:
+    """Remember the ambient tensors without extending any tensor's lifetime."""
+
+    return {
+        id(obj): weakref.ref(obj) for obj in gc.get_objects() if issubclass(type(obj), torch.Tensor)
+    }
+
+
+def _sentinel_storages(
+    device_type: str, baseline: dict[int, weakref.ReferenceType[torch.Tensor]]
+) -> int:
+    """Count new sentinel storages and reject fake or symbolic validation tensors."""
+
+    from torch._subclasses.fake_tensor import FakeTensor
 
     storages = set()
     for obj in gc.get_objects():
-        if (
-            isinstance(obj, torch.Tensor)
-            and tuple(obj.shape) == _SENTINEL_SHAPE
-            and obj.device.type == device_type
-        ):
+        if not issubclass(type(obj), torch.Tensor):
+            continue
+        previous = baseline.get(id(obj))
+        if previous is not None and previous() is obj:
+            continue
+        assert not isinstance(obj, FakeTensor), "validation created a FakeTensor"
+        assert not any(isinstance(dim, torch.SymInt) for dim in obj.shape), (
+            "validation created a symbolic tensor"
+        )
+        if tuple(obj.shape) == _SENTINEL_SHAPE and obj.device.type == device_type:
             storages.add(obj.untyped_storage().data_ptr())
     return len(storages)
+
+
+def test_storage_census_distinguishes_ambient_and_new_fake_tensors() -> None:
+    """Only a fake created after the baseline invalidates a validation sample."""
+
+    from torch._subclasses.fake_tensor import FakeTensorMode
+
+    with FakeTensorMode():
+        ambient = torch.empty(_SENTINEL_SHAPE)
+    baseline = _tensor_baseline()
+    live = torch.empty(_SENTINEL_SHAPE)
+    assert _sentinel_storages("cpu", baseline) == 1
+    with ambient.fake_mode:
+        new = torch.empty(_SENTINEL_SHAPE)
+    with pytest.raises(AssertionError, match="validation created a FakeTensor"):
+        _sentinel_storages("cpu", baseline)
+    assert live.shape == new.shape
 
 
 class _SentinelModel(nn.Module):
@@ -79,12 +114,13 @@ def _copies_per_forward(device: str) -> tuple[bool, list[dict[str, int]]]:
     """
 
     torch.manual_seed(0)
+    baseline = _tensor_baseline()
     model = _SentinelModel().to(device)
     samples: list[dict[str, int]] = []
     device_types = {"cpu", torch.device(device).type}
 
     def census(module: nn.Module, inputs: Any) -> None:
-        samples.append({kind: _sentinel_storages(kind) for kind in device_types})
+        samples.append({kind: _sentinel_storages(kind, baseline) for kind in device_types})
 
     model.a.register_forward_pre_hook(census)
     verdict = tl.validate(model, torch.randn(4, 97, device=device), scope="forward")

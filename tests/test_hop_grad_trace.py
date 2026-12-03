@@ -26,9 +26,11 @@ from __future__ import annotations
 
 import collections
 import contextlib
+import gc
 import importlib
 import importlib.util
 import warnings
+import weakref
 from collections.abc import Callable, Iterator
 from typing import Any
 
@@ -51,6 +53,26 @@ from torchlens.validation._diagnostics import CHECK_COMPLETENESS
 _Mul = Callable[[torch.Tensor, object], torch.Tensor]
 
 _TRACING_TENSOR_NAMES = frozenset({"FakeTensor", "FunctionalTensor"})
+
+
+@pytest.fixture(autouse=True)
+def _release_hop_graph_examples() -> Iterator[None]:
+    """Release fake example tensors retained by this test's compiled FX graphs.
+
+    A grad-enabled while_loop stores its fake autograd outputs in FX nodes'
+    example_value metadata. They survive a compiler reset and garbage collection.
+    Only nodes created by the test belong to its teardown.
+    """
+
+    node_type = torch.fx.Node
+    before = weakref.WeakSet(obj for obj in gc.get_objects() if type(obj) is node_type)
+    try:
+        yield
+    finally:
+        for obj in gc.get_objects():
+            if type(obj) is node_type and obj not in before:
+                obj.meta.pop("example_value", None)
+        gc.collect()
 
 
 def _hop(module: str) -> Callable[..., Any]:
