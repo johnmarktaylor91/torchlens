@@ -14,7 +14,8 @@
 
 from __future__ import annotations
 
-import time
+from collections.abc import Callable
+from types import SimpleNamespace
 
 import pytest
 import torch
@@ -22,6 +23,7 @@ import torch
 import torchlens as tl
 from torchlens._ir.summary_role import summary
 from torchlens._observability import (
+    _perf_harness,
     total_transformed_activation_memory,
     total_transformed_gradient_memory,
 )
@@ -109,18 +111,27 @@ class TestFusedSpineParity:
 class TestPerfHarnessRule:
     """The D25 publication rule, exercised deterministically."""
 
-    @staticmethod
-    def _sleeper(seconds: float):
-        def run() -> None:
-            time.sleep(seconds)
+    @pytest.fixture
+    def timed_work(self, monkeypatch: pytest.MonkeyPatch) -> Callable[[float], Callable[[], None]]:
+        """Give the real interleaved timer workloads with known elapsed times."""
 
-        return run
+        elapsed = 0.0
+        monkeypatch.setattr(_perf_harness, "time", SimpleNamespace(perf_counter=lambda: elapsed))
 
-    def test_effect_outside_band_publishes(self) -> None:
+        def workload(seconds: float) -> Callable[[], None]:
+            def run() -> None:
+                nonlocal elapsed
+                elapsed += seconds
+
+            return run
+
+        return workload
+
+    def test_effect_outside_band_publishes(self, timed_work) -> None:
         row = measure_ab(
             "sleep-5x",
-            self._sleeper(0.0005),
-            self._sleeper(0.0025),
+            timed_work(0.0005),
+            timed_work(0.0025),
             repeats=MIN_PUBLISHABLE_REPEATS,
             warmup=1,
             noise_band=1.5,
@@ -129,11 +140,11 @@ class TestPerfHarnessRule:
         assert row.ratio > 1.5
         assert "PUBLISHABLE" in row.verdict()
 
-    def test_effect_inside_band_is_disclosed_not_published(self) -> None:
+    def test_effect_inside_band_is_disclosed_not_published(self, timed_work) -> None:
         row = measure_ab(
             "sleep-parity",
-            self._sleeper(0.0005),
-            self._sleeper(0.0006),
+            timed_work(0.0005),
+            timed_work(0.0006),
             repeats=MIN_PUBLISHABLE_REPEATS,
             warmup=1,
             noise_band=10.0,
