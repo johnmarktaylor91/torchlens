@@ -24,6 +24,8 @@ from __future__ import annotations
 
 import math
 import os
+import subprocess
+import sys
 import warnings
 from dataclasses import dataclass
 from pathlib import Path
@@ -123,7 +125,7 @@ _BATCHED_BASE = torch.arange(2 * 9 * 4 * 5).reshape(2, 9, 4, 5)
         _BATCHED_BASE[:, 1:4],
     )
 )
-def test_view_overlap_is_element_exact(pair: tuple[torch.Tensor, torch.Tensor]) -> None:
+def _view_overlap_is_element_exact(pair: tuple[torch.Tensor, torch.Tensor]) -> None:
     """Two views overlap exactly when they share an element, in both argument orders."""
 
     left, right = pair
@@ -308,7 +310,6 @@ def test_legacy_alias_read_has_no_geometric_box(sibling, tmp_path, monkeypatch) 
         loaded.cleanup()
 
 
-@pytest.mark.heavy
 @_bounded(12)
 @given(_slice_programs())
 @example(  # the fixed bug's shape: batch 2, write through one slice, read its sibling
@@ -321,7 +322,7 @@ def test_legacy_alias_read_has_no_geometric_box(sibling, tmp_path, monkeypatch) 
         write_after_cat=True,
     )
 )
-def test_slice_write_programs_validate(program: _SliceProgram) -> None:
+def _slice_write_programs_validate(program: _SliceProgram) -> None:
     """Forward validation passes for every slice-and-write program."""
 
     torch.manual_seed(1)
@@ -330,3 +331,28 @@ def test_slice_write_programs_validate(program: _SliceProgram) -> None:
         warnings.simplefilter("ignore")
         ok = bool(validate_forward_pass(_SliceModel(program).eval(), x))
     assert ok, (program, last_validation_failure())
+
+
+def _run_property(name: str) -> None:
+    """Keep Hypothesis's GC timing callback out of subsequent capture tests."""
+
+    subprocess.run(
+        [sys.executable, "-m", "tests.test_properties_view_writes", name],
+        cwd=Path(__file__).resolve().parents[1],
+        check=True,
+    )
+
+
+def test_view_overlap_is_element_exact() -> None:
+    _run_property("overlap")
+
+
+@pytest.mark.heavy
+def test_slice_write_programs_validate() -> None:
+    _run_property("slice-write")
+
+
+if __name__ == "__main__":
+    {"overlap": _view_overlap_is_element_exact, "slice-write": _slice_write_programs_validate}[
+        sys.argv[1]
+    ]()
