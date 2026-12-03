@@ -55,7 +55,7 @@ _VALIDATOR_KERNEL_OPS = frozenset(
         "Conv2D", "DepthwiseConv2dNative", "Einsum", "Elu", "Erf", "Erfc", "Exp", "ExpandDims",
         "Fill", "GatherV2", "Greater", "Less", "Log", "MatMul", "MaxPool", "Maximum", "Mean",
         "Minimum", "Mul", "Neg", "Pad", "Pow", "Prod", "RealDiv", "Relu", "Relu6", "Reshape",
-        "Rsqrt", "SelectV2", "Sigmoid", "Sin", "Slice", "Softmax", "Sqrt", "SquaredDifference",
+        "Rsqrt", "SelectV2", "Sigmoid", "Sin", "Slice", "Softmax", "Sqrt", "Square", "SquaredDifference",
         "Squeeze", "Sub", "Sum", "Tanh", "Tile", "Transpose", "ZerosLike", "OnesLike",
     }
 )  # fmt: skip
