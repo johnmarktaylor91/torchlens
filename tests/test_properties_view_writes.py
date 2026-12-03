@@ -54,13 +54,12 @@ _FUZZ_SEED = os.environ.get("TORCHLENS_FUZZ_SEED")
 def _bounded(max_examples: int):
     """Return the settings and seed decorators for one property.
 
-    Bounded example counts keep the nightly tier inside its budget; no
-    deadline, because one capture's wall time varies with runner load.
+    Allow up to 30 seconds per example for capture on busy runners.
     """
 
     configured = settings(
         max_examples=max_examples,
-        deadline=None,
+        deadline=30_000,
         derandomize=_FUZZ_SEED is None,
         database=None,
         suppress_health_check=[HealthCheck.too_slow, HealthCheck.data_too_large],
@@ -112,12 +111,15 @@ def _share_elements(left: torch.Tensor, right: torch.Tensor) -> bool:
     return bool(set(left.flatten().tolist()) & set(right.flatten().tolist()))
 
 
+_BATCHED_BASE = torch.arange(2 * 9 * 4 * 5).reshape(2, 9, 4, 5)
+
+
 @_bounded(300)
 @given(_view_pairs())
 @example(  # the batched channel slices of the fixed bug: disjoint, not overlapping
     (
-        torch.arange(2 * 9 * 4 * 5).reshape(2, 9, 4, 5)[:, 0:1],
-        torch.arange(2 * 9 * 4 * 5).reshape(2, 9, 4, 5)[:, 1:4],
+        _BATCHED_BASE[:, 0:1],
+        _BATCHED_BASE[:, 1:4],
     )
 )
 def test_view_overlap_is_element_exact(pair: tuple[torch.Tensor, torch.Tensor]) -> None:

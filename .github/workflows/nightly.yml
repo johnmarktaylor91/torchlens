@@ -427,8 +427,9 @@ jobs:
         if: matrix.shard == 1
         run: |
           for offset in 0 1 2 3; do
-            TORCHLENS_FUZZ_SEED="$(( ${{ github.run_id }} % 1000000000 + offset ))" \
-              pytest tests/test_generative_properties_r73.py tests/test_tlspec_parse_fuzz.py \
+            export TORCHLENS_FUZZ_SEED="$(( (GITHUB_RUN_ID * 32 + GITHUB_RUN_ATTEMPT) * 4 + offset ))"
+            echo "TORCHLENS_FUZZ_SEED=$TORCHLENS_FUZZ_SEED"
+            pytest tests/test_generative_properties_r73.py tests/test_tlspec_parse_fuzz.py \
                 tests/test_properties_view_writes.py \
                 -m '' -q --tb=short -p no:randomly
           done
