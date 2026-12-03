@@ -21,10 +21,10 @@ from typing import TYPE_CHECKING, cast
 
 from .._selection.selection import _unresolvable
 from . import _engine
+from ._alias_geometry import _ancestor_labels
 from ._engine_forward import _ProjectiveFieldSolution
 from ._forward_query import _labels_reaching, _walk_to_target
 from ._query import (
-    _ancestor_labels,
     _AxisSets,
     _build_box,
     _IndexSet,
@@ -165,7 +165,9 @@ def box_for_units(
         "receptive",
         solution,
         descriptor.input_op_label,
-        lambda: _ancestor_labels(descriptor.input_op_label, operations, by_reference),
+        lambda: _ancestor_labels(
+            descriptor.input_op_label, operations, by_reference, solution.grid_parents
+        ),
     )
     with _query_memo_scope():
         terminals = _walk_to_input(
@@ -176,6 +178,7 @@ def box_for_units(
             by_reference,
             True,
             {} if memo is None else memo,
+            solution.grid_parents,
         )
     return _index_set_box(op, descriptor, initial, terminals)
 

@@ -6,6 +6,7 @@ from collections.abc import Mapping, Sequence
 from math import ceil
 from typing import Any
 
+from .._alias_geometry import _OPAQUE_SLICE
 from .._reshape_blocks import Block, block_decomposition
 from .._rules import (
     ReceptiveFieldRuleContext,
@@ -430,6 +431,12 @@ def pad(context: ReceptiveFieldRuleContext) -> _RuleResult:
     )
 
 
+def _unmapped_index_note(item: object) -> str:
+    if getattr(item, "type_name", None) == "builtins.slice":
+        return _OPAQUE_SLICE
+    return "getitem uses tensor or data-dependent indexing"
+
+
 @register_rf_rule("getitem")
 def getitem(context: ReceptiveFieldRuleContext) -> _RuleResult:
     """Map basic integer and slice indexing without tainting descendants."""
@@ -474,7 +481,7 @@ def getitem(context: ReceptiveFieldRuleContext) -> _RuleResult:
             parent_axis += 1
             continue
         if not isinstance(item, slice):
-            return context.data_dependent("getitem uses tensor or data-dependent indexing")
+            return context.data_dependent(_unmapped_index_note(item))
         start, _stop, step = item.indices(parent_shape[parent_axis])
         output_to_parent[output_axis] = parent_axis
         edges.append(((step, start), (step, start)))

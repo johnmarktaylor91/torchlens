@@ -270,6 +270,8 @@ def _coordinate_parent(trace: "Trace", value: torch.Tensor) -> str | None:
             return None
         origin = entry[1]
         entry = entry[4]
+    if trace.capture_events.live_index.require_event(origin).layer_type == "buffer":
+        return None
     return cast(str, origin)
 
 

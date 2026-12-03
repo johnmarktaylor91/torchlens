@@ -63,7 +63,10 @@ def _geometry_args_snapshot(op: Op) -> tuple[object, ...]:
 def _edge_uses_snapshot(op: Op) -> tuple[str, ...]:
     """Snapshot semantic edge records consumed by control-branch classification."""
 
-    return tuple(_snapshot_value(record) for record in getattr(op, "edge_uses", ()) or ())
+    return tuple(
+        _snapshot_value(record) + str(getattr(record, "_coordinate_parent", None) or "")
+        for record in getattr(op, "edge_uses", ()) or ()
+    )
 
 
 def _graph_revision(trace: Trace) -> tuple[object, ...]:

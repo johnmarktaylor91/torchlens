@@ -24,7 +24,6 @@ from __future__ import annotations
 
 import math
 import os
-import traceback
 import warnings
 from dataclasses import dataclass
 from pathlib import Path
@@ -34,8 +33,10 @@ import torch
 from torch import nn
 
 import torchlens as tl
+from torchlens._io.format3 import values
 from torchlens.backends.torch._storage_overlap import _strided_views_share_storage_elements
 from torchlens.receptive_field._alias_geometry import _AliasCoordinatesUnavailableError
+from torchlens.receptive_field._errors import ReceptiveFieldError
 from torchlens.validation import last_validation_failure, validate_forward_pass
 
 pytest.importorskip("hypothesis")
@@ -247,6 +248,66 @@ def test_recombined_slices_keep_the_pointwise_conv_grid(tmp_path: Path) -> None:
         trace.cleanup()
 
 
+class _OverlappingReads(nn.Module):
+    def __init__(self, sibling: bool) -> None:
+        super().__init__()
+        self.sibling = sibling
+        self.conv = nn.Conv2d(1, 1, 1, bias=False)
+        nn.init.ones_(self.conv.weight)
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        base = self.conv(x)
+        writer, sibling = base[:, :, :, :3], base[:, :, :, 1:]
+        writer.relu_()
+        return (sibling if self.sibling else writer) * 2
+
+
+@pytest.mark.parametrize("sibling", [False, True])
+def test_overlapping_read_uses_its_own_input_grid(sibling: bool) -> None:
+    model = _OverlappingReads(sibling)
+    x = torch.ones(1, 1, 2, 4, requires_grad=True)
+    grad = torch.autograd.grad(model(x)[0, 0, 0, 0], x)[0]
+    [(batch, channel, row, col)] = grad.nonzero().tolist()
+    assert (batch, channel, row, col) == (0, 0, 0, int(sibling))
+    trace = tl.trace(model, x.detach())
+    try:
+        box = trace.output_ops[0].receptive_field.at((row, 0))
+        assert box.exact and not box.empty
+        assert [(ax.clipped_start, ax.clipped_stop) for ax in box.axes[-2:]] == [
+            (row, row + 1),
+            (col, col + 1),
+        ]
+    finally:
+        trace.cleanup()
+
+
+@pytest.mark.parametrize("sibling", [False, True])
+def test_legacy_alias_read_has_no_geometric_box(sibling, tmp_path, monkeypatch) -> None:
+    """The pre-provenance wire layout cannot distinguish the two equal-shape reads."""
+    object_state = values.object_state
+
+    def legacy_state(value):
+        state = object_state(value)
+        state.pop("_coordinate_parent", None)
+        return state
+
+    monkeypatch.setattr(values, "object_state", legacy_state)
+    trace = tl.trace(_OverlappingReads(sibling), torch.ones(1, 1, 2, 4))
+    path = tmp_path / "legacy.tlspec"
+    try:
+        trace.save(path, include_source=False, include_custom_attributes=False)
+    finally:
+        trace.cleanup()
+    loaded = tl.load(path)
+    try:
+        for unit in ("center", (0, 0)):
+            with pytest.raises(ReceptiveFieldError, match="unavailable") as exc:
+                loaded.output_ops[0].receptive_field.at(unit)
+            assert type(exc.value) is ReceptiveFieldError
+    finally:
+        loaded.cleanup()
+
+
 @pytest.mark.heavy
 @_bounded(12)
 @given(_slice_programs())
@@ -267,13 +328,5 @@ def test_slice_write_programs_validate(program: _SliceProgram) -> None:
     x = torch.rand(program.batch, 2, 3, 4)
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
-        try:
-            ok = bool(validate_forward_pass(_SliceModel(program).eval(), x))
-        except ValueError as exc:
-            # Only the known receptive-field crash qualifies for the strict xfail.
-            frame = traceback.extract_tb(exc.__traceback__)[-1]
-            assert (
-                frame.name == "_map_window_edges" and str(exc) == "min() arg is an empty sequence"
-            )
-            raise
+        ok = bool(validate_forward_pass(_SliceModel(program).eval(), x))
     assert ok, (program, last_validation_failure())

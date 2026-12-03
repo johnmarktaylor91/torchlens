@@ -11,7 +11,7 @@ from math import ceil, floor
 from typing import TYPE_CHECKING, Any, TypeAlias, cast
 
 from . import _engine
-from ._alias_geometry import _check_saved_coordinates, _coordinate_parents
+from ._alias_geometry import _ancestor_labels, _geometry_error
 from ._engine_geometry import _as_tuple, _select_full_axes
 from ._errors import AmbiguousInputError, ReceptiveFieldError
 from ._index_set import (
@@ -187,12 +187,11 @@ def box_for_unit(
         "receptive",
         solution,
         descriptor.input_op_label,
-        lambda: _ancestor_labels(descriptor.input_op_label, operations, by_reference),
+        lambda: _ancestor_labels(
+            descriptor.input_op_label, operations, by_reference, solution.grid_parents
+        ),
     )
-    # The walk enumerates paths, so it revisits each operation once per path
-    # through it, re-deriving per-operation facts that are linear in that
-    # operation's parents. Memoize them for this one query (or for every query
-    # of an enclosing shared scope).
+    # Share repeated paths across this query or the enclosing query scope.
     with _query_memo_scope():
         terminals = _walk_to_input(
             op,
@@ -202,6 +201,7 @@ def box_for_unit(
             by_reference,
             True,
             shared_walk_memo(_SHARED_QUERY_STATE, solution, descriptor.input_op_label),
+            solution.grid_parents,
         )
     if not terminals:
         raise ReceptiveFieldError(
@@ -234,13 +234,14 @@ def _validate_descriptor_for_query(
     A single-unit query needs a windowed axis; a set query narrows whole-extent
     axes as it walks, so it only needs a solved descriptor (``require_windowed``).
     """
-    _check_saved_coordinates(descriptor)
     if descriptor.axes is None or descriptor.status in {
         ReceptiveFieldStatus.DATA_DEPENDENT,
         ReceptiveFieldStatus.UNKNOWN,
         ReceptiveFieldStatus.UNSUPPORTED,
     }:
-        raise ReceptiveFieldError("Per-unit geometry is unavailable; use .probe_grad() instead.")
+        raise _geometry_error(
+            descriptor, "Per-unit geometry is unavailable; use .probe_grad() instead."
+        )
     if require_windowed and not descriptor.axis_roles.windowed_axes:
         raise ReceptiveFieldError("No windowed axes are available; use .probe_grad() instead.")
     if any(kind == "unknown" for kind in descriptor.axis_roles.axis_kinds):
@@ -319,25 +320,6 @@ def _initial_axis_sets(
     return tuple(result)
 
 
-def _ancestor_labels(
-    input_label: str, operations: tuple[Op, ...], by_reference: Mapping[str, Op]
-) -> frozenset[str]:
-    """Return operations reachable forward from one requested model input."""
-    children: dict[str, set[str]] = {item.label: set() for item in operations}
-    for item in operations:
-        for parent in _coordinate_parents(item):
-            if parent in by_reference:
-                children[by_reference[parent].label].add(item.label)
-    reachable = {input_label}
-    stack = [input_label]
-    while stack:
-        label = stack.pop()
-        unseen = children.get(label, set()) - reachable
-        reachable.update(unseen)
-        stack.extend(unseen)
-    return frozenset(reachable)
-
-
 _WalkKey: TypeAlias = tuple[str, _AxisSets, bool]
 _WalkStep: TypeAlias = Generator[
     tuple["Op", _AxisSets, bool], tuple[_TerminalState, ...], tuple[_TerminalState, ...]
@@ -399,6 +381,7 @@ def _walk_to_input(
     by_reference: Mapping[str, Op],
     exact: bool,
     memo: dict[_WalkKey, tuple[_TerminalState, ...]],
+    grid_parents: Mapping[str, tuple[str, ...]],
 ) -> tuple[_TerminalState, ...]:
     """Map a joint axis-set state to one requested model input.
 
@@ -414,7 +397,7 @@ def _walk_to_input(
 
     def body(item: Op, sets: _AxisSets, item_exact: bool) -> _WalkStep:
         """Start one receptive hop from ``item`` toward this query's input."""
-        return _walk_body(item, sets, input_label, ancestry, by_reference, item_exact)
+        return _walk_body(item, sets, input_label, ancestry, by_reference, item_exact, grid_parents)
 
     return _run_memoized_walk(body, op, output_sets, exact, memo)
 
@@ -426,6 +409,7 @@ def _walk_body(
     ancestry: frozenset[str],
     by_reference: Mapping[str, Op],
     exact: bool,
+    grid_parents: Mapping[str, tuple[str, ...]],
 ) -> _WalkStep:
     """Map one joint axis-set state across a single reverse hop.
 
@@ -442,7 +426,7 @@ def _walk_body(
     result, _ = _engine._rule_result(op)
     parents = tuple(
         by_reference[label]
-        for label in _coordinate_parents(op)
+        for label in grid_parents.get(op.label, op.parents)
         if label in by_reference and by_reference[label].label in ancestry
     )
     terminals: list[_TerminalState] = []

@@ -25,6 +25,7 @@ from dataclasses import dataclass, replace
 from fractions import Fraction
 from typing import TYPE_CHECKING
 
+from ._alias_geometry import _MISSING_COORDINATES, _coordinate_parents
 from ._engine_geometry import (
     _Affine,
     _AxisState,
@@ -99,6 +100,10 @@ def local_result(
     if result.kind == "per_parent":
         result = resolve_per_parent(result, parent)
     notes = state.notes + ((f"{op.label}: {result.note}",) if result.note else ())
+    if _coordinate_parents(op) != op.parents and getattr(
+        op.source_trace, "_loaded_from_bundle", False
+    ):
+        notes += (_MISSING_COORDINATES,)
     return result, notes
 
 

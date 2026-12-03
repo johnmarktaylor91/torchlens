@@ -24,7 +24,7 @@ from .._capture.arg_positions import (
 from .._record_type import record_type
 from .._utils._display_bounded import short_dataclass_repr
 from ..backends import TORCH_BACKEND_NAME
-from ._alias_geometry import _MISSING_COORDINATES, _grid_parents, _topological_operations
+from ._alias_geometry import _grid_parents, _topological_operations
 from ._engine_causal import apply_causal, local_result
 from ._engine_descriptor import _descriptor
 from ._engine_geometry import (
@@ -90,6 +90,7 @@ class _ReceptiveFieldSolution:
     descriptors: Mapping[tuple[str, str], ReceptiveField]
     per_op: Mapping[str, Mapping[str, ReceptiveField]]
     states: Mapping[tuple[str, str], _InputState]
+    grid_parents: Mapping[str, tuple[str, ...]]
 
 
 @dataclass(frozen=True)
@@ -265,8 +266,7 @@ def _solve_uncached(
     graph_revision:
         Structural graph fingerprint recorded on the solution.
     seed_predicate:
-        Predicate selecting operations that terminate the reverse solve. The default selects
-        model-input operations and preserves the input receptive-field behavior.
+        Reverse-solve endpoints, defaulting to model inputs.
 
     Returns
     -------
@@ -280,6 +280,7 @@ def _solve_uncached(
         for op in operations
         for reference in (op.label, op.layer_label, op._layer_label_raw)
     }
+    grid_parents: dict[str, tuple[str, ...]] = {}
     states_by_op: dict[str, dict[str, _BranchState]] = {}
 
     for op in _topological_operations(operations, by_reference, coordinate_grids=True):
@@ -287,13 +288,12 @@ def _solve_uncached(
             _seed_input_state(states_by_op, op)
             continue
 
-        parents = _grid_parents(op, by_reference)
+        parents = _grid_parents(
+            op, by_reference, states_by_op, grid_parents, seed_predicate is _is_input_seed
+        )
         parent_states = tuple(states_by_op.get(parent.label, {}) for parent in parents)
         result, rule_name = _rule_result(op)
-        # Group edge-use records once per operation, and classify each parent edge
-        # once rather than once per (parent, io_role): both are functions of the
-        # (op, parent) pair alone, so a wide fan-in operation paid O(parents x
-        # records x roles) for an answer that does not vary with the role.
+        # Control-edge classification is shared across IO roles.
         records_by_parent_label = _edge_records_by_parent_label(op) if parents else {}
         branches: dict[str, list[_BranchState]] = defaultdict(list)
         for parent, states in zip(parents, parent_states):
@@ -337,6 +337,7 @@ def _solve_uncached(
         descriptors=MappingProxyType(descriptors),
         per_op=MappingProxyType(per_op),
         states=MappingProxyType(flattened_states),
+        grid_parents=MappingProxyType(grid_parents),
     )
 
 
@@ -569,11 +570,6 @@ def _apply_rule(
     """
 
     result, notes = local_result(op, parent, state, result)
-    if (
-        state.axes is None or result.kind in _TAINT_BY_KIND
-    ) and op.source_trace._loaded_from_bundle:
-        if any(getattr(edge, "_coordinate_parent", None) for edge in op.edge_uses):
-            notes += (_MISSING_COORDINATES,)
     if result.kind in _TAINT_BY_KIND:
         return replace(
             state, axes=None, taint=_TAINT_BY_KIND[result.kind], notes=notes, rule=rule_name

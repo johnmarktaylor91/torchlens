@@ -269,8 +269,13 @@ def object_state(value: Any) -> dict[str, Any]:
 
     if dataclasses.is_dataclass(value) and not isinstance(value, type):
         state = {field.name: getattr(value, field.name) for field in dataclasses.fields(value)}
-        if "_coordinate_parent" in state and state["_coordinate_parent"] is None:
-            del state["_coordinate_parent"]
+        if (
+            "_coordinate_parent" in state
+            and (type(value).__module__, type(value).__name__)
+            == ("torchlens.intervention._types", "EdgeUseRecord")
+            and state.get("_coordinate_parent") is None
+        ):
+            state.pop("_coordinate_parent", None)
         return state
     fields = getattr(type(value), "_fields", None)
     if isinstance(value, tuple) and isinstance(fields, tuple):
