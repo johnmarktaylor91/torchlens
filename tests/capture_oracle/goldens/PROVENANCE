@@ -2485,3 +2485,187 @@ env: py3.10-torch2.13.0
 torch: 2.13.0+cpu
 source: 8d1a9c956d0d971c4f9e5c7700a5035c1bfbabc6 (clean)
 recorded: 2026-11-04T05:27:42.184547+00:00
+---
+generator: tests/capture_oracle (conditional__exhaustive)
+flag: TORCHLENS_UPDATE_CAPTURE_ORACLE=1
+reason: Record EdgeUse._coordinate_parent introduced by b705893752; retain existing measurements and independently validated migration baselines.
+env: py3.10-torch2.13.0
+torch: 2.13.0+cpu
+source: dff4b15133c893149251dc21abd402233737b37a (clean)
+recorded: 2026-12-03T05:38:02.312363+00:00
+---
+generator: tests/capture_oracle (conditional__predicate_live)
+flag: TORCHLENS_UPDATE_CAPTURE_ORACLE=1
+reason: Record EdgeUse._coordinate_parent introduced by b705893752; retain existing measurements and independently validated migration baselines.
+env: py3.10-torch2.13.0
+torch: 2.13.0+cpu
+source: dff4b15133c893149251dc21abd402233737b37a (clean)
+recorded: 2026-12-03T05:38:07.262835+00:00
+---
+generator: tests/capture_oracle (failing_conditional__trace)
+flag: TORCHLENS_UPDATE_CAPTURE_ORACLE=1
+reason: Record EdgeUse._coordinate_parent introduced by b705893752; retain existing measurements and independently validated migration baselines.
+env: py3.10-torch2.13.0
+torch: 2.13.0+cpu
+source: dff4b15133c893149251dc21abd402233737b37a (clean)
+recorded: 2026-12-03T05:38:12.285019+00:00
+---
+generator: tests/capture_oracle (in_place__exhaustive)
+flag: TORCHLENS_UPDATE_CAPTURE_ORACLE=1
+reason: Record EdgeUse._coordinate_parent introduced by b705893752; retain existing measurements and independently validated migration baselines.
+env: py3.10-torch2.13.0
+torch: 2.13.0+cpu
+source: dff4b15133c893149251dc21abd402233737b37a (clean)
+recorded: 2026-12-03T05:38:17.384986+00:00
+---
+generator: tests/capture_oracle (in_place__predicate_live)
+flag: TORCHLENS_UPDATE_CAPTURE_ORACLE=1
+reason: Record EdgeUse._coordinate_parent introduced by b705893752; retain existing measurements and independently validated migration baselines.
+env: py3.10-torch2.13.0
+torch: 2.13.0+cpu
+source: dff4b15133c893149251dc21abd402233737b37a (clean)
+recorded: 2026-12-03T05:38:22.342608+00:00
+---
+generator: tests/capture_oracle (mutating_pre_hook__exhaustive)
+flag: TORCHLENS_UPDATE_CAPTURE_ORACLE=1
+reason: Record EdgeUse._coordinate_parent introduced by b705893752; retain existing measurements and independently validated migration baselines.
+env: py3.10-torch2.13.0
+torch: 2.13.0+cpu
+source: dff4b15133c893149251dc21abd402233737b37a (clean)
+recorded: 2026-12-03T05:38:27.229490+00:00
+---
+generator: tests/capture_oracle (mutating_pre_hook__two_pass_negative)
+flag: TORCHLENS_UPDATE_CAPTURE_ORACLE=1
+reason: Record EdgeUse._coordinate_parent introduced by b705893752; retain existing measurements and independently validated migration baselines.
+env: py3.10-torch2.13.0
+torch: 2.13.0+cpu
+source: dff4b15133c893149251dc21abd402233737b37a (clean)
+recorded: 2026-12-03T05:38:33.040268+00:00
+---
+generator: tests/capture_oracle (plain_cnn__backward_trace)
+flag: TORCHLENS_UPDATE_CAPTURE_ORACLE=1
+reason: Record EdgeUse._coordinate_parent introduced by b705893752; retain existing measurements and independently validated migration baselines.
+env: py3.10-torch2.13.0
+torch: 2.13.0+cpu
+source: dff4b15133c893149251dc21abd402233737b37a (clean)
+recorded: 2026-12-03T05:38:38.337848+00:00
+---
+generator: tests/capture_oracle (plain_cnn__disk_exhaustive)
+flag: TORCHLENS_UPDATE_CAPTURE_ORACLE=1
+reason: Record EdgeUse._coordinate_parent introduced by b705893752; retain existing measurements and independently validated migration baselines.
+env: py3.10-torch2.13.0
+torch: 2.13.0+cpu
+source: dff4b15133c893149251dc21abd402233737b37a (clean)
+recorded: 2026-12-03T05:38:44.710964+00:00
+---
+generator: tests/capture_oracle (plain_cnn__disk_predicate)
+flag: TORCHLENS_UPDATE_CAPTURE_ORACLE=1
+reason: Record EdgeUse._coordinate_parent introduced by b705893752; retain existing measurements and independently validated migration baselines.
+env: py3.10-torch2.13.0
+torch: 2.13.0+cpu
+source: dff4b15133c893149251dc21abd402233737b37a (clean)
+recorded: 2026-12-03T05:38:51.132734+00:00
+---
+generator: tests/capture_oracle (plain_cnn__exhaustive)
+flag: TORCHLENS_UPDATE_CAPTURE_ORACLE=1
+reason: Record EdgeUse._coordinate_parent introduced by b705893752; retain existing measurements and independently validated migration baselines.
+env: py3.10-torch2.13.0
+torch: 2.13.0+cpu
+source: dff4b15133c893149251dc21abd402233737b37a (clean)
+recorded: 2026-12-03T05:38:56.756703+00:00
+---
+generator: tests/capture_oracle (plain_cnn__halt_trace)
+flag: TORCHLENS_UPDATE_CAPTURE_ORACLE=1
+reason: Record EdgeUse._coordinate_parent introduced by b705893752; retain existing measurements and independently validated migration baselines.
+env: py3.10-torch2.13.0
+torch: 2.13.0+cpu
+source: dff4b15133c893149251dc21abd402233737b37a (clean)
+recorded: 2026-12-03T05:39:01.678473+00:00
+---
+generator: tests/capture_oracle (plain_cnn__intervene_trace)
+flag: TORCHLENS_UPDATE_CAPTURE_ORACLE=1
+reason: Record EdgeUse._coordinate_parent introduced by b705893752; retain existing measurements and independently validated migration baselines.
+env: py3.10-torch2.13.0
+torch: 2.13.0+cpu
+source: dff4b15133c893149251dc21abd402233737b37a (clean)
+recorded: 2026-12-03T05:39:08.265424+00:00
+---
+generator: tests/capture_oracle (plain_cnn__lookback)
+flag: TORCHLENS_UPDATE_CAPTURE_ORACLE=1
+reason: Record EdgeUse._coordinate_parent introduced by b705893752; retain existing measurements and independently validated migration baselines.
+env: py3.10-torch2.13.0
+torch: 2.13.0+cpu
+source: dff4b15133c893149251dc21abd402233737b37a (clean)
+recorded: 2026-12-03T05:39:13.679353+00:00
+---
+generator: tests/capture_oracle (plain_cnn__mixed_selector)
+flag: TORCHLENS_UPDATE_CAPTURE_ORACLE=1
+reason: Record EdgeUse._coordinate_parent introduced by b705893752; retain existing measurements and independently validated migration baselines.
+env: py3.10-torch2.13.0
+torch: 2.13.0+cpu
+source: dff4b15133c893149251dc21abd402233737b37a (clean)
+recorded: 2026-12-03T05:39:18.551367+00:00
+---
+generator: tests/capture_oracle (plain_cnn__predicate_live)
+flag: TORCHLENS_UPDATE_CAPTURE_ORACLE=1
+reason: Record EdgeUse._coordinate_parent introduced by b705893752; retain existing measurements and independently validated migration baselines.
+env: py3.10-torch2.13.0
+torch: 2.13.0+cpu
+source: dff4b15133c893149251dc21abd402233737b37a (clean)
+recorded: 2026-12-03T05:39:23.738197+00:00
+---
+generator: tests/capture_oracle (plain_cnn__two_pass_negative)
+flag: TORCHLENS_UPDATE_CAPTURE_ORACLE=1
+reason: Record EdgeUse._coordinate_parent introduced by b705893752; retain existing measurements and independently validated migration baselines.
+env: py3.10-torch2.13.0
+torch: 2.13.0+cpu
+source: dff4b15133c893149251dc21abd402233737b37a (clean)
+recorded: 2026-12-03T05:39:28.807275+00:00
+---
+generator: tests/capture_oracle (recurrent__exhaustive)
+flag: TORCHLENS_UPDATE_CAPTURE_ORACLE=1
+reason: Record EdgeUse._coordinate_parent introduced by b705893752; retain existing measurements and independently validated migration baselines.
+env: py3.10-torch2.13.0
+torch: 2.13.0+cpu
+source: dff4b15133c893149251dc21abd402233737b37a (clean)
+recorded: 2026-12-03T05:39:34.460790+00:00
+---
+generator: tests/capture_oracle (recurrent__two_pass_negative)
+flag: TORCHLENS_UPDATE_CAPTURE_ORACLE=1
+reason: Record EdgeUse._coordinate_parent introduced by b705893752; retain existing measurements and independently validated migration baselines.
+env: py3.10-torch2.13.0
+torch: 2.13.0+cpu
+source: dff4b15133c893149251dc21abd402233737b37a (clean)
+recorded: 2026-12-03T05:39:40.407437+00:00
+---
+generator: tests/capture_oracle (tiny_transformer__exhaustive)
+flag: TORCHLENS_UPDATE_CAPTURE_ORACLE=1
+reason: Record EdgeUse._coordinate_parent introduced by b705893752; retain existing measurements and independently validated migration baselines.
+env: py3.10-torch2.13.0
+torch: 2.13.0+cpu
+source: dff4b15133c893149251dc21abd402233737b37a (clean)
+recorded: 2026-12-03T05:39:46.676404+00:00
+---
+generator: tests/capture_oracle (train_batchnorm__exhaustive)
+flag: TORCHLENS_UPDATE_CAPTURE_ORACLE=1
+reason: Record EdgeUse._coordinate_parent introduced by b705893752; retain existing measurements and independently validated migration baselines.
+env: py3.10-torch2.13.0
+torch: 2.13.0+cpu
+source: dff4b15133c893149251dc21abd402233737b37a (clean)
+recorded: 2026-12-03T05:39:52.199545+00:00
+---
+generator: tests/capture_oracle (train_batchnorm__predicate_live)
+flag: TORCHLENS_UPDATE_CAPTURE_ORACLE=1
+reason: Record EdgeUse._coordinate_parent introduced by b705893752; retain existing measurements and independently validated migration baselines.
+env: py3.10-torch2.13.0
+torch: 2.13.0+cpu
+source: dff4b15133c893149251dc21abd402233737b37a (clean)
+recorded: 2026-12-03T05:39:57.383787+00:00
+---
+generator: tests/capture_oracle (train_batchnorm__two_pass_negative)
+flag: TORCHLENS_UPDATE_CAPTURE_ORACLE=1
+reason: Record EdgeUse._coordinate_parent introduced by b705893752; retain existing measurements and independently validated migration baselines.
+env: py3.10-torch2.13.0
+torch: 2.13.0+cpu
+source: dff4b15133c893149251dc21abd402233737b37a (clean)
+recorded: 2026-12-03T05:40:02.943920+00:00
