@@ -855,7 +855,7 @@ torchlens/backends/torch/_ops_emission.py::_emit_operation_events	62
 torchlens/backends/torch/_ops_emission.py::_unattributed_tensor_arg_positions	170
 torchlens/backends/torch/_ops_emission.py::apply_live_hooks_to_outputs	78
 torchlens/backends/torch/_ops_emission.py::log_function_output_tensors	68
-torchlens/backends/torch/_ops_exhaustive.py::_emit_exhaustive_operation_events	290
+torchlens/backends/torch/_ops_exhaustive.py::_emit_exhaustive_operation_events	284
 torchlens/backends/torch/_ops_exhaustive.py::_iter_autograd_saved_candidates	62
 torchlens/backends/torch/_ops_exhaustive.py::_project_foreach_member_parent_fields	74
 torchlens/backends/torch/_ops_finalize.py::_make_layer_log_entry	120
@@ -1214,7 +1214,7 @@ torchlens/receptive_field/__init__.py::verify	61
 torchlens/receptive_field/_builtin_rules/interpolation.py::interpolate	63
 torchlens/receptive_field/_builtin_rules/transforms.py::getitem	75
 torchlens/receptive_field/_builtin_rules/transforms.py::pad	73
-torchlens/receptive_field/_engine.py	1579
+torchlens/receptive_field/_engine.py	1560
 torchlens/receptive_field/_engine.py::_apply_axis_map	82
 torchlens/receptive_field/_engine.py::_apply_full	82
 torchlens/receptive_field/_engine.py::_apply_passthrough	69
@@ -1244,7 +1244,7 @@ torchlens/receptive_field/_gradient.py::_select_inputs	71
 torchlens/receptive_field/_gradient.py::gradient_for_unit	168
 torchlens/receptive_field/_gradient_forward.py::_build_projective_result	72
 torchlens/receptive_field/_gradient_forward.py::projective_gradient_for_unit	87
-torchlens/receptive_field/_query.py	913
+torchlens/receptive_field/_query.py	899
 torchlens/receptive_field/_query.py::_build_box	162
 torchlens/receptive_field/_query.py::_map_passthrough	64
 torchlens/receptive_field/_query.py::box_for_unit	70

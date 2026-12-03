@@ -5,7 +5,7 @@ renaming a module and commit the result. Each row is a module's first docstring 
 so a wrong row is fixed in the module's docstring, not here. The index follows the tree:
 a package move shows up on the next run with no edit to the generator.
 
-90 packages, 1900 modules, 743271 lines, 0 modules without a docstring.
+90 packages, 1901 modules, 743436 lines, 0 modules without a docstring.
 
 ## Packages
 
@@ -24,7 +24,7 @@ a package move shows up on the next run with no edit to the generator.
 | `torchlens._ecosystem` | TorchLens ecosystem runtime: provider discovery. | 2 | 602 |
 | `torchlens._extraction` | Private implementation of dataset extraction. | 20 | 11066 |
 | `torchlens._io` | Portable I/O primitives for TorchLens model logs (declared re-export FACADE). | 71 | 38197 |
-| `torchlens._io.format3` | The 2.38 saved format: typed JSON records plus safetensors blobs, no pickle. | 26 | 9245 |
+| `torchlens._io.format3` | The 2.38 saved format: typed JSON records plus safetensors blobs, no pickle. | 26 | 9253 |
 | `torchlens._ir` | Internal backend-neutral IR for TorchLens capture unification. | 25 | 12739 |
 | `torchlens._merged` | Cross-rank trace merging. | 15 | 6005 |
 | `torchlens._observability` | Shared observability substrate. | 22 | 8273 |
@@ -64,7 +64,7 @@ a package move shows up on the next run with no edit to the generator.
 | `torchlens.backends.paddle` | Paddle backend. | 24 | 9037 |
 | `torchlens.backends.tf` | TensorFlow backend exports. | 28 | 11107 |
 | `torchlens.backends.tinygrad` | tinygrad backend. | 22 | 7039 |
-| `torchlens.backends.torch` | Torch backend implementation package for TorchLens capture. | 140 | 59512 |
+| `torchlens.backends.torch` | Torch backend implementation package for TorchLens capture. | 140 | 59559 |
 | `torchlens.bridge` | External-tool bridge namespace. | 28 | 8876 |
 | `torchlens.bridge.lit` | LIT (Google PAIR Language Interpretability Tool) bridge. | 6 | 2741 |
 | `torchlens.bundle` | Single Bundle type for intervention-ready TorchLens model logs. | 28 | 9426 |
@@ -88,8 +88,8 @@ a package move shows up on the next run with no edit to the generator.
 | `torchlens.neuro` | The seam between a captured network and neuroscience tooling: hands per-site representations to rsatoolbox and Brain-Score with provenanc... | 7 | 4050 |
 | `torchlens.postprocessing` | Output decoding provenance: the public home of custom output detectors. | 1 | 61 |
 | `torchlens.preprocessing` | Preprocessing provenance + verification (NeuroAI audience). | 9 | 2811 |
-| `torchlens.receptive_field` | Lazy public namespace for TorchLens receptive-field analysis. | 35 | 14816 |
-| `torchlens.receptive_field._builtin_rules` | Built-in receptive-field rules and idempotent pack registration. | 10 | 2006 |
+| `torchlens.receptive_field` | Lazy public namespace for TorchLens receptive-field analysis. | 36 | 14919 |
+| `torchlens.receptive_field._builtin_rules` | Built-in receptive-field rules and idempotent pack registration. | 10 | 2013 |
 | `torchlens.receptive_field._unit_vjp` | Per-backend cone replay for gradient influence probes on non-torch traces. | 6 | 925 |
 | `torchlens.recording` | Lightweight predicate-recording namespace for TorchLens. | 31 | 8574 |
 | `torchlens.repgeom` | Representation-geometry helpers (RDMs, MDS, Procrustes, CKA inputs) that need only NumPy, Torch and PIL. | 9 | 4057 |
@@ -588,7 +588,7 @@ Portable I/O primitives for TorchLens model logs (declared re-export FACADE). (7
 
 ### `torchlens._io.format3`
 
-The 2.38 saved format: typed JSON records plus safetensors blobs, no pickle. (26 modules, 9245 lines)
+The 2.38 saved format: typed JSON records plus safetensors blobs, no pickle. (26 modules, 9253 lines)
 
 | Module | What it holds | Lines |
 | --- | --- | ---: |
@@ -616,7 +616,7 @@ The 2.38 saved format: typed JSON records plus safetensors blobs, no pickle. (26
 | `schema` | Record columns and declarative family grammars for the 3.0 saved format. | 272 |
 | `summaries` | Closed shapes of the optional manifest summaries (''model_fingerprint'' | 122 |
 | `validate` | Cross-record invariants of the 3.0 saved format, run after every table is decoded. | 800 |
-| `values` | The typed-value codec of the 3.0 saved format: Python values to tagged JSON and back. | 702 |
+| `values` | The typed-value codec of the 3.0 saved format: Python values to tagged JSON and back. | 710 |
 | `writer` | The 2.38 writer: a trace or bundle to typed JSON record tables plus safetensors chunks. | 721 |
 
 ### `torchlens._ir`
@@ -1612,7 +1612,7 @@ tinygrad backend. (22 modules, 7039 lines)
 
 ### `torchlens.backends.torch`
 
-Torch backend implementation package for TorchLens capture. (140 modules, 59512 lines)
+Torch backend implementation package for TorchLens capture. (140 modules, 59559 lines)
 
 | Module | What it holds | Lines |
 | --- | --- | ---: |
@@ -1685,7 +1685,7 @@ Torch backend implementation package for TorchLens capture. (140 modules, 59512 
 | `_ops_container_base` | Exhaustive drafts and foundational output-container helpers. | 509 |
 | `_ops_containers` | Output-container contracts, reconstruction, and tensor walking. | 776 |
 | `_ops_emission` | Output logging, event emission, and live-hook dispatch. | 540 |
-| `_ops_exhaustive` | Exhaustive event emission and autograd candidate collection. | 612 |
+| `_ops_exhaustive` | Exhaustive event emission and autograd candidate collection. | 623 |
 | `_ops_finalize` | Predicate context evaluation and layer-entry finalization. | 510 |
 | `_ops_freeze_refs` | Exhaustive freeze ref builders, outside the package's largest import cycle. | 347 |
 | `_ops_interventions` | Legacy and predicate-mode live interventions. | 806 |
@@ -1696,7 +1696,7 @@ Torch backend implementation package for TorchLens capture. (140 modules, 59512 
 | `_ops_row_cells` | Row-direct op cells: the exhaustive draft straight to store cells (capture C2a). | 487 |
 | `_ops_row_journal` | Exhaustive commit into the row-backed capture journal (capture C2b). | 118 |
 | `_ops_saved_arg_copies` | Saved-argument copies for ''save_args'' captures, and validation's by-reference aliases. | 219 |
-| `_ops_shared_fields` | Shared operation fields and tensor variation tracking. | 707 |
+| `_ops_shared_fields` | Shared operation fields and tensor variation tracking. | 743 |
 | `_output_tensors` | Output tensor extraction shared by the torch wrapper families. | 42 |
 | `_outputs` | Torch output decoding and marking for the FINALIZE stage. | 794 |
 | `_param_fingerprint` | Capture-time parameter fingerprints for the replay changed-parameter check. | 69 |
@@ -2244,19 +2244,20 @@ Preprocessing provenance + verification (NeuroAI audience). (9 modules, 2811 lin
 
 ### `torchlens.receptive_field`
 
-Lazy public namespace for TorchLens receptive-field analysis. (35 modules, 14816 lines)
+Lazy public namespace for TorchLens receptive-field analysis. (36 modules, 14919 lines)
 
 | Module | What it holds | Lines |
 | --- | --- | ---: |
 | `__init__` | Lazy public namespace for TorchLens receptive-field analysis. | 456 |
+| `_alias_geometry` | Coordinate grids for reads of aliases relabeled by scalar pointwise writes. | 121 |
 | `_causal` | Structural causal-mask detection for attention receptive-field rules. | 175 |
 | `_display` | Bounded choices for receptive-field endpoint refusals. | 34 |
-| `_engine` | Whole-graph geometric receptive-field solver. | 1579 |
-| `_engine_causal` | Engine support for per-parent rule results and causal sequence windows. | 255 |
+| `_engine` | Whole-graph geometric receptive-field solver. | 1560 |
+| `_engine_causal` | Engine support for per-parent rule results and causal sequence windows. | 260 |
 | `_engine_descriptor` | Public descriptor materialization for geometric receptive-field states. | 182 |
 | `_engine_forward` | Target-anchored projective-field descriptor solver. | 816 |
 | `_engine_geometry` | Internal rational geometry primitives for the receptive-field engine. | 291 |
-| `_engine_revision` | Structural fingerprint of a trace for the receptive-field solution caches. | 106 |
+| `_engine_revision` | Structural fingerprint of a trace for the receptive-field solution caches. | 109 |
 | `_errors` | Exception types for receptive-field queries and validation. | 175 |
 | `_forward_query` | Exact per-unit projective queries via membership transposition. | 642 |
 | `_gradient` | Autograd-backed receptive-field probes with capture-side-effect suppression. | 811 |
@@ -2270,23 +2271,23 @@ Lazy public namespace for TorchLens receptive-field analysis. (35 modules, 14816
 | `_layer_fields` | Layer receptive-field functions reached from the records through ''_data_classes._doors.receptive_field''. | 46 |
 | `_op_fields` | Receptive and projective field views for ''Op''. | 52 |
 | `_path` | Executed-DAG endpoint resolution and directed path slicing. | 466 |
-| `_query` | Exact per-unit receptive-field queries over the captured operation DAG. | 913 |
+| `_query` | Exact per-unit receptive-field queries over the captured operation DAG. | 899 |
 | `_query_causal` | Per-unit index-set mapping for causal attention windows. | 179 |
 | `_query_maps` | Index-set maps for the geometry-specific window families. | 249 |
 | `_query_walk_memo` | Walk-memo helpers of the per-unit receptive-field queries (''_query''). | 46 |
 | `_reshape_blocks` | Block decomposition of general reshapes for the receptive-field engines. | 233 |
-| `_rules` | Extensible receptive-field operation-rule registry. | 553 |
-| `_set_query` | Index-set seeded geometric queries: one walk for a whole block of units. | 221 |
+| `_rules` | Extensible receptive-field operation-rule registry. | 554 |
+| `_set_query` | Index-set seeded geometric queries: one walk for a whole block of units. | 224 |
 | `_table` | Tabular summaries of trace-wide receptive-field solutions. | 381 |
 | `_trace_tables` | Trace receptive-field functions reached from the records through ''_data_classes._doors.receptive_field''. | 65 |
 | `_types` | Public immutable data types for receptive-field analysis. | 914 |
 | `_validation` | Exact gradient-inside-geometric receptive-field validation. | 1408 |
-| `_view` | Entity-level receptive-field query view. | 805 |
+| `_view` | Entity-level receptive-field query view. | 808 |
 | `_viz` | PIL and graph visualization helpers for receptive-field queries. | 692 |
 
 ### `torchlens.receptive_field._builtin_rules`
 
-Built-in receptive-field rules and idempotent pack registration. (10 modules, 2006 lines)
+Built-in receptive-field rules and idempotent pack registration. (10 modules, 2013 lines)
 
 | Module | What it holds | Lines |
 | --- | --- | ---: |
@@ -2299,7 +2300,7 @@ Built-in receptive-field rules and idempotent pack registration. (10 modules, 20
 | `linear` | Dense mixing and cumulative-operation receptive-field rules. | 138 |
 | `norms` | Mode-aware normalization receptive-field rules. | 186 |
 | `sequence` | Fail-closed rules for operations with nonlocal sequence semantics. | 22 |
-| `transforms` | Shape, ordering, slicing, concatenation, and padding RF rules. | 551 |
+| `transforms` | Shape, ordering, slicing, concatenation, and padding RF rules. | 558 |
 
 ### `torchlens.receptive_field._unit_vjp`
 

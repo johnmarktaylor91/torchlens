@@ -8097,6 +8097,14 @@
  },
  {
   "ambiguous": true,
+  "field": "function",
+  "file": "torchlens/backends/torch/_ops_shared_fields.py",
+  "has_default": false,
+  "sites": 1,
+  "via_getattr": false
+ },
+ {
+  "ambiguous": true,
   "field": "kind",
   "file": "torchlens/backends/torch/_ops_shared_fields.py",
   "has_default": false,
@@ -8106,6 +8114,14 @@
  {
   "ambiguous": true,
   "field": "label_raw",
+  "file": "torchlens/backends/torch/_ops_shared_fields.py",
+  "has_default": false,
+  "sites": 1,
+  "via_getattr": false
+ },
+ {
+  "ambiguous": false,
+  "field": "layer_type",
   "file": "torchlens/backends/torch/_ops_shared_fields.py",
   "has_default": false,
   "sites": 1,
@@ -10250,6 +10266,14 @@
  {
   "ambiguous": true,
   "field": "parents",
+  "file": "torchlens/receptive_field/_alias_geometry.py",
+  "has_default": false,
+  "sites": 5,
+  "via_getattr": false
+ },
+ {
+  "ambiguous": true,
+  "field": "parents",
   "file": "torchlens/receptive_field/_builtin_rules/_utils.py",
   "has_default": false,
   "sites": 2,
@@ -10324,7 +10348,7 @@
   "field": "parents",
   "file": "torchlens/receptive_field/_engine.py",
   "has_default": false,
-  "sites": 6,
+  "sites": 3,
   "via_getattr": false
  },
  {
@@ -10341,6 +10365,22 @@
   "file": "torchlens/receptive_field/_engine_causal.py",
   "has_default": false,
   "sites": 4,
+  "via_getattr": false
+ },
+ {
+  "ambiguous": true,
+  "field": "parents",
+  "file": "torchlens/receptive_field/_engine_causal.py",
+  "has_default": false,
+  "sites": 1,
+  "via_getattr": false
+ },
+ {
+  "ambiguous": false,
+  "field": "source_trace",
+  "file": "torchlens/receptive_field/_engine_causal.py",
+  "has_default": false,
+  "sites": 1,
   "via_getattr": false
  },
  {
@@ -10508,7 +10548,7 @@
   "field": "parents",
   "file": "torchlens/receptive_field/_query.py",
   "has_default": false,
-  "sites": 2,
+  "sites": 1,
   "via_getattr": false
  },
  {
@@ -10540,7 +10580,7 @@
   "field": "parents",
   "file": "torchlens/receptive_field/_rules.py",
   "has_default": false,
-  "sites": 3,
+  "sites": 2,
   "via_getattr": false
  },
  {
