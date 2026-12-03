@@ -996,7 +996,9 @@ def _compose_window_maps(
                     axis,
                     geometry=_compose(geometry, _identity_map()),
                     output_axis=child_axis,
-                    kind="pointwise",
+                    kind="windowed"
+                    if preserve_non_window_axes and axis.kind == "windowed"
+                    else "pointwise",
                     provenance=op.label,
                 )
             )

@@ -558,7 +558,9 @@ def _transpose_window_maps(
                         axis,
                         geometry=_compose(geometry, _identity_map()),
                         output_axis=parent_axis,
-                        kind="pointwise",
+                        kind="windowed"
+                        if preserve_non_window_axes and axis.kind == "windowed"
+                        else "pointwise",
                         provenance=child.label,
                     )
                 )
