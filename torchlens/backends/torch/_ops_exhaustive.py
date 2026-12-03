@@ -1,6 +1,7 @@
 """Exhaustive event emission and autograd candidate collection."""
 
 from collections.abc import Callable
+from dataclasses import replace
 from typing import TYPE_CHECKING, Any, cast
 
 import torch
@@ -277,14 +278,8 @@ def _emit_exhaustive_operation_events(
             # The record's ``edits`` derive from ``fire_results`` at scatter.
             fields_dict_onetensor["fire_results"] = fire_results
             fields_dict_onetensor["is_edited"] = any(result.replaced for result in fire_results)
-        if getattr(self, "is_replayable", False):
-            fields_dict_onetensor["_edge_uses"] = _build_edge_use_records(
-                self,
-                fields_dict_onetensor["parent_arg_positions"],
-                fields_dict_onetensor["_label_raw"],
-                func_call_id,
-                func_name=func_name,
-            )
+        if "_coordinate_parent" in fields_dict_onetensor or getattr(self, "is_replayable", False):
+            _set_edge_use_records(self, fields_dict_onetensor, func_call_id, func_name)
         if output_entry.autograd_band is not None:
             # Observe items 7-8: the saved-band decomposition keyed by raw
             # label (session-time bookkeeping, same class as
@@ -343,6 +338,22 @@ def _emit_exhaustive_operation_events(
         if options is not None and options.halt is not None:
             halt_ctx = _build_trace_predicate_context(self, fields_dict_onetensor, out_tensor)
             evaluate_halt_stop(self, halt_ctx, options, frontier_output=out_tensor)
+
+
+def _set_edge_use_records(trace: "Trace", fields: dict[str, Any], call_id: int, name: str) -> None:
+    """Retain the original operand grid beside its mutation dependency for replay."""
+    edges = _build_edge_use_records(
+        trace, fields["parent_arg_positions"], fields["_label_raw"], call_id, func_name=name
+    )
+    origin = fields.pop("_coordinate_parent", None)
+    if origin is not None:
+        edges = [
+            replace(edge, _coordinate_parent=origin)
+            if edge.arg_kind == "positional" and edge.arg_path == (0,)
+            else edge
+            for edge in edges
+        ]
+    fields["_edge_uses"] = edges
 
 
 def _project_foreach_member_parent_fields(

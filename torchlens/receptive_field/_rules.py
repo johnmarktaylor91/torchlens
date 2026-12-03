@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING, Any, Protocol, TypeAlias
 
 from .._capture.arg_positions import _normalize_func_name
 from .._utils._record_group_table import record_member
+from ._alias_geometry import _coordinate_parents
 from ._errors import ReceptiveFieldConfigurationError
 
 if TYPE_CHECKING:
@@ -84,7 +85,7 @@ def _loaded_parent_shapes(op: Op) -> tuple[Any, ...]:
     if trace is None or not trace._loaded_from_bundle:
         raise AttributeError("This Op is detached from its source Trace.")
     by_label = trace._layer_dict_all_keys
-    return tuple(getattr(by_label.get(label), "shape", None) for label in tuple(op.parents or ()))
+    return tuple(getattr(by_label.get(label), "shape", None) for label in _coordinate_parents(op))
 
 
 def operand_shapes(op: Op) -> tuple[Any, ...]:

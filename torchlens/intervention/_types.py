@@ -406,9 +406,8 @@ class EdgeUseRecord(_SelectionOperand):
 
     The canonical occurrence address is ``(child_func_call_id, arg_kind,
     arg_path)`` — stable within a trace and across its save/load. Records are
-    region-shaped producers: ``__selection__`` lifts one edge occurrence as
-    an EDGE-kind selection (whole-edge granularity), so edge sets compose
-    with the ``| & - ~`` algebra.
+    region-shaped producers: ``__selection__`` lifts whole-edge occurrences
+    into the ``| & - ~`` selection algebra.
     """
 
     parent_label: str
@@ -419,6 +418,7 @@ class EdgeUseRecord(_SelectionOperand):
     parent_func_call_id: int | None
     child_func_call_id: int
     edge_use: str = "arg"
+    _coordinate_parent: str | None = field(default=None, repr=False, compare=False, kw_only=True)
 
     def __selection__(self) -> Any:
         """Lift this edge occurrence as an EDGE selection term."""

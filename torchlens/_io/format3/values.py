@@ -268,7 +268,10 @@ def object_state(value: Any) -> dict[str, Any]:
     """Return the field state of a TorchLens value object, in declared order."""
 
     if dataclasses.is_dataclass(value) and not isinstance(value, type):
-        return {field.name: getattr(value, field.name) for field in dataclasses.fields(value)}
+        state = {field.name: getattr(value, field.name) for field in dataclasses.fields(value)}
+        if "_coordinate_parent" in state and state["_coordinate_parent"] is None:
+            del state["_coordinate_parent"]
+        return state
     fields = getattr(type(value), "_fields", None)
     if isinstance(value, tuple) and isinstance(fields, tuple):
         return dict(zip(fields, value, strict=True))

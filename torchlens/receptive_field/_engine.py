@@ -7,7 +7,7 @@ over the captured DAG using exact rational arithmetic.
 from __future__ import annotations
 
 import threading
-from collections import OrderedDict, defaultdict, deque
+from collections import OrderedDict, defaultdict
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from fractions import Fraction
@@ -24,6 +24,7 @@ from .._capture.arg_positions import (
 from .._record_type import record_type
 from .._utils._display_bounded import short_dataclass_repr
 from ..backends import TORCH_BACKEND_NAME
+from ._alias_geometry import _MISSING_COORDINATES, _grid_parents, _topological_operations
 from ._engine_causal import apply_causal, local_result
 from ._engine_descriptor import _descriptor
 from ._engine_geometry import (
@@ -44,7 +45,12 @@ from ._engine_geometry import (
 )
 from ._engine_revision import _graph_revision, _operation_is_live
 from ._errors import ReceptiveFieldConfigurationError
-from ._rules import _RF_RULES, ReceptiveFieldRuleContext, _rf_rules_epoch, _RuleResult
+from ._rules import (
+    _RF_RULES,
+    ReceptiveFieldRuleContext,
+    _rf_rules_epoch,
+    _RuleResult,
+)
 from ._types import (
     ReceptiveField,
     ReceptiveFieldStatus,
@@ -276,12 +282,12 @@ def _solve_uncached(
     }
     states_by_op: dict[str, dict[str, _BranchState]] = {}
 
-    for op in _topological_operations(operations, by_reference):
+    for op in _topological_operations(operations, by_reference, coordinate_grids=True):
         if seed_predicate(op):
             _seed_input_state(states_by_op, op)
             continue
 
-        parents = tuple(by_reference[label] for label in op.parents if label in by_reference)
+        parents = _grid_parents(op, by_reference)
         parent_states = tuple(states_by_op.get(parent.label, {}) for parent in parents)
         result, rule_name = _rule_result(op)
         # Group edge-use records once per operation, and classify each parent edge
@@ -563,6 +569,11 @@ def _apply_rule(
     """
 
     result, notes = local_result(op, parent, state, result)
+    if (
+        state.axes is None or result.kind in _TAINT_BY_KIND
+    ) and op.source_trace._loaded_from_bundle:
+        if any(getattr(edge, "_coordinate_parent", None) for edge in op.edge_uses):
+            notes += (_MISSING_COORDINATES,)
     if result.kind in _TAINT_BY_KIND:
         return replace(
             state, axes=None, taint=_TAINT_BY_KIND[result.kind], notes=notes, rule=rule_name
@@ -1548,32 +1559,6 @@ def _merge_axes(op: Op, branches: Sequence[_AxisState]) -> tuple[_AxisState, str
         note = f"{op.label}: branch grids are misaligned; using a sound endpoint-chord envelope"
     kind = _join_axis_kinds(branches)
     return replace(first, geometry=geometry, output_axis=output_axis, kind=kind), note
-
-
-def _topological_operations(
-    operations: tuple[Op, ...], by_reference: Mapping[str, Op]
-) -> tuple[Op, ...]:
-    """Return stable forward topological order, appending disconnected components."""
-
-    order = {op.label: index for index, op in enumerate(operations)}
-    indegree = {op.label: sum(parent in by_reference for parent in op.parents) for op in operations}
-    children: dict[str, list[str]] = defaultdict(list)
-    for op in operations:
-        for parent in op.parents:
-            if parent in by_reference:
-                children[by_reference[parent].label].append(op.label)
-    queue = deque(op.label for op in operations if indegree[op.label] == 0)
-    result: list[Op] = []
-    while queue:
-        label = queue.popleft()
-        result.append(by_reference[label])
-        for child in sorted(children[label], key=order.__getitem__):
-            indegree[child] -= 1
-            if indegree[child] == 0:
-                queue.append(child)
-    seen = {op.label for op in result}
-    result.extend(op for op in operations if op.label not in seen)
-    return tuple(result)
 
 
 __all__: list[str] = []

@@ -11,6 +11,7 @@ from math import ceil, floor
 from typing import TYPE_CHECKING, Any, TypeAlias, cast
 
 from . import _engine
+from ._alias_geometry import _check_saved_coordinates, _coordinate_parents
 from ._engine_geometry import _as_tuple, _select_full_axes
 from ._errors import AmbiguousInputError, ReceptiveFieldError
 from ._index_set import (
@@ -233,6 +234,7 @@ def _validate_descriptor_for_query(
     A single-unit query needs a windowed axis; a set query narrows whole-extent
     axes as it walks, so it only needs a solved descriptor (``require_windowed``).
     """
+    _check_saved_coordinates(descriptor)
     if descriptor.axes is None or descriptor.status in {
         ReceptiveFieldStatus.DATA_DEPENDENT,
         ReceptiveFieldStatus.UNKNOWN,
@@ -323,7 +325,7 @@ def _ancestor_labels(
     """Return operations reachable forward from one requested model input."""
     children: dict[str, set[str]] = {item.label: set() for item in operations}
     for item in operations:
-        for parent in item.parents:
+        for parent in _coordinate_parents(item):
             if parent in by_reference:
                 children[by_reference[parent].label].add(item.label)
     reachable = {input_label}
@@ -440,7 +442,7 @@ def _walk_body(
     result, _ = _engine._rule_result(op)
     parents = tuple(
         by_reference[label]
-        for label in op.parents
+        for label in _coordinate_parents(op)
         if label in by_reference and by_reference[label].label in ancestry
     )
     terminals: list[_TerminalState] = []

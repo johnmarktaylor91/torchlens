@@ -22,6 +22,7 @@ from ..._ir.events import (
 from ..._ir.predicate import RecordContext
 from ..._ir.refs import ParamRef
 from ..._utils._tensor_label import (
+    active_label_session_token,
     clear_tensor_label,
     get_tensor_label,
     get_tensor_meta,
@@ -239,6 +240,39 @@ def _repin_rebound_receiver(self: "Trace", args: tuple[Any, ...], tensor: torch.
     return True
 
 
+def _record_coordinate_parent(
+    trace: "Trace", fields: dict[str, Any], tensors: list[torch.Tensor], args: tuple[Any, ...]
+) -> None:
+    """Attach grid evidence only to a read of a relabeled receiver."""
+    if len(tensors) == 1 and args and tensors[0] is args[0]:
+        origin = _coordinate_parent(trace, tensors[0])
+        if origin is not None:
+            fields["_coordinate_parent"] = origin
+
+
+def _coordinate_parent(trace: "Trace", value: torch.Tensor) -> str | None:
+    """Recover this operand's original grid through scalar pointwise alias writes."""
+    entry = _VIEW_MUTATION_RELABELS.get(value)
+    if (
+        entry is None
+        or entry[0] != active_label_session_token()
+        or entry[2] != get_tensor_label(value)
+    ):
+        return None
+    while entry is not None:
+        writer = trace.capture_events.live_index.require_event(entry[2])
+        function = writer.function
+        if function is None or function.func_name not in {"clamp_", "relu_", "add_", "mul_"}:
+            return None
+        # A tensor RHS adds another data dependency, so the operand's original
+        # grid alone cannot describe the result of that write.
+        if len(function.func_non_tensor_args) != function.num_args_total - 1:
+            return None
+        origin = entry[1]
+        entry = entry[4]
+    return cast(str, origin)
+
+
 def _build_shared_fields_dict(
     self: "Trace",
     func: Callable[..., Any],
@@ -287,8 +321,8 @@ def _build_shared_fields_dict(
         ]
 
         fields_dict: dict[str, Any] = {}
-
-        # General info
+        if _VIEW_MUTATION_RELABELS:
+            _record_coordinate_parent(self, fields_dict, arg_tensors, args)
         fields_dict["type"] = layer_type
         fields_dict["detach_saved_activations"] = self._options_detach_saved_activations
         fields_dict["output_device"] = self._options_output_device

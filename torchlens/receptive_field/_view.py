@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING, Any, Literal, cast
 
 from .._selection.graph import _DEFAULT_PROBE_BUDGET, _influence
 from .._selection.selection import _find_act_ops, units as _units
+from ._alias_geometry import _check_saved_coordinates
 from ._errors import (
     AmbiguousInputError,
     ReceptiveFieldError,
@@ -337,6 +338,7 @@ class ReceptiveFieldView:
         identically wherever ``at`` accepts it.
         """
 
+        _check_saved_coordinates(descriptor)
         if descriptor.axes is None:
             raise ReceptiveFieldError("Geometric axes are unavailable; use .probe_grad() instead.")
         output_axes = sorted(

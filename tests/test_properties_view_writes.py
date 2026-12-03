@@ -16,10 +16,6 @@ forward validation passes. The same fix family covers argument binding when a
 call reads a base and its written view (92a41b6d8b) and view-write relabels
 (d9eff9aace, 6be1267037).
 
-Rule 2 is expected to fail until an open receptive-field validation crash is
-fixed (see its ``xfail`` reason); a validation verdict of ``False`` still fails
-it, because the mark only accepts that ``ValueError``.
-
 The nightly fresh-seed sweep sets ``TORCHLENS_FUZZ_SEED``; without it the
 search is derandomized, so ordinary runs are reproducible.
 """
@@ -30,12 +26,15 @@ import math
 import os
 import warnings
 from dataclasses import dataclass
+from pathlib import Path
 
 import pytest
 import torch
 from torch import nn
 
+import torchlens as tl
 from torchlens.backends.torch._storage_overlap import _strided_views_share_storage_elements
+from torchlens.receptive_field._alias_geometry import _AliasCoordinatesUnavailableError
 from torchlens.validation import last_validation_failure, validate_forward_pass
 
 pytest.importorskip("hypothesis")
@@ -208,16 +207,44 @@ def _slice_programs(draw) -> _SliceProgram:
     )
 
 
+def test_recombined_slices_keep_the_pointwise_conv_grid(tmp_path: Path) -> None:
+    """A write to one channel cannot move the spatial support of a sibling."""
+    program = _SliceProgram(
+        2,
+        9,
+        ((0, 1), (1, 4), (4, 5), (5, 9)),
+        ("clamp_", "none", "clamp_", "relu_"),
+        (0, 1),
+        True,
+    )
+    model = _SliceModel(program).eval()
+    x = torch.rand(2, 2, 3, 4)
+    assert validate_forward_pass(model, x)
+    trace = tl.trace(model, x)
+    try:
+        box = trace.output_ops[0].receptive_field.at("center")
+        assert box.exact and not box.empty
+        assert [(axis.clipped_start, axis.clipped_stop) for axis in box.axes[-2:]] == [
+            (1, 2),
+            (2, 3),
+        ]
+        saved = tmp_path / "sliced.tlspec"
+        trace.save(saved, include_custom_attributes=False)
+        loaded = tl.load(saved)
+        try:
+            with pytest.raises(
+                _AliasCoordinatesUnavailableError, match="coordinates.*were not saved"
+            ):
+                loaded.output_ops[0].receptive_field.at("center")
+            conv = next(op for op in loaded if op.func_name == "conv2d")
+            assert conv.receptive_field.at("center").exact
+        finally:
+            loaded.cleanup()
+    finally:
+        trace.cleanup()
+
+
 @pytest.mark.heavy
-@pytest.mark.xfail(
-    raises=ValueError,
-    strict=True,
-    reason=(
-        "open bug found by this property: validate_forward_pass raises ValueError "
-        "(min() of an empty index set in receptive_field._query._map_window_edges) "
-        "on channel-slice programs with in-place writes; drop this mark with the fix"
-    ),
-)
 @_bounded(12)
 @given(_slice_programs())
 @example(  # the fixed bug's shape: batch 2, write through one slice, read its sibling
