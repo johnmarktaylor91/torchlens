@@ -178,3 +178,11 @@ exported as `TORCHLENS_TEST_OUTPUTS_DIR`):
 - Portable I/O changes: include save/load, lazy, corruption/security, and backcompat coverage.
 - Intervention changes: test selector resolution, hook behavior, save-level behavior, and bundle
   comparisons where relevant.
+- Property tests live in `tests/test_properties_*.py` and use Hypothesis (in the `test` extra)
+  with bounded example counts and no deadline. They are derandomized unless
+  `TORCHLENS_FUZZ_SEED` is set; add each new file to the nightly fresh-seed sweep in
+  `.github/workflows/nightly.yml`, which sets it.
+- Editing a module listed in `OPERATOR_TARGETS` (`tests/support/mutation_operators.py`): each
+  new comparison, boolean operator or `not` becomes an operator mutant in the weekly mutation
+  campaign. A survivor needs a test in the family's suite that kills it, or a reason in
+  `EQUIVALENT_OPERATOR_MUTANTS` naming the code path that makes the change unobservable.
