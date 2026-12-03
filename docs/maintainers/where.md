@@ -5,7 +5,7 @@ renaming a module and commit the result. Each row is a module's first docstring 
 so a wrong row is fixed in the module's docstring, not here. The index follows the tree:
 a package move shows up on the next run with no edit to the generator.
 
-90 packages, 1901 modules, 743449 lines, 0 modules without a docstring.
+90 packages, 1901 modules, 743448 lines, 0 modules without a docstring.
 
 ## Packages
 
@@ -62,7 +62,7 @@ a package move shows up on the next run with no edit to the generator.
 | `torchlens.backends.jax` | JAX backend exports. | 35 | 13109 |
 | `torchlens.backends.mlx` | MLX backend for TorchLens. | 24 | 8855 |
 | `torchlens.backends.paddle` | Paddle backend. | 24 | 9037 |
-| `torchlens.backends.tf` | TensorFlow backend exports. | 28 | 11107 |
+| `torchlens.backends.tf` | TensorFlow backend exports. | 28 | 11106 |
 | `torchlens.backends.tinygrad` | tinygrad backend. | 22 | 7039 |
 | `torchlens.backends.torch` | Torch backend implementation package for TorchLens capture. | 140 | 59559 |
 | `torchlens.bridge` | External-tool bridge namespace. | 28 | 8876 |
@@ -1548,7 +1548,7 @@ Paddle backend. (24 modules, 9037 lines)
 
 ### `torchlens.backends.tf`
 
-TensorFlow backend exports. (28 modules, 11107 lines)
+TensorFlow backend exports. (28 modules, 11106 lines)
 
 | Module | What it holds | Lines |
 | --- | --- | ---: |
@@ -1562,7 +1562,7 @@ TensorFlow backend exports. (28 modules, 11107 lines)
 | `_helper_hooks` | TensorFlow applications of the built-in edit helpers. | 218 |
 | `_intervention_hooks` | Leaf helpers for the TensorFlow intervention layer (no imports from the capture core). | 132 |
 | `_intervention_plan` | TensorFlow intervention site and plan records (leaf: no capture-core imports). | 74 |
-| `_raw_op_replay` | Raw-op replay kernels for TensorFlow validation. | 463 |
+| `_raw_op_replay` | Raw-op replay kernels for TensorFlow validation. | 464 |
 | `_record` | The TensorFlow ''tl.record'' producer: lean per-op events, values only when selected. | 267 |
 | `_replay_exemptions` | Per-op decisions the TensorFlow validator takes before replaying an op. | 206 |
 | `_retention` | Capture-time retention for the TensorFlow eager path. | 135 |
@@ -1579,7 +1579,7 @@ TensorFlow backend exports. (28 modules, 11107 lines)
 | `interventions` | TensorFlow static-label intervention layer. | 799 |
 | `modules` | TensorFlow module discovery, call-stack patching, and parameter logs. | 773 |
 | `op_callback_capture` | TensorFlow eager op-callback capture engine. | 1047 |
-| `validation` | Non-vacuous replay validation for the TensorFlow eager backend. | 1065 |
+| `validation` | Non-vacuous replay validation for the TensorFlow eager backend. | 1063 |
 
 ### `torchlens.backends.tinygrad`
 
