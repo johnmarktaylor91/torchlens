@@ -41,6 +41,12 @@ Five mutant families, one per disarming direction or granularity:
   raise arm in any registered checker is margin-measured with no driver
   edit. A full arm campaign is ~161 suite runs; select subsets with explicit
   ids or ``--family arms``.
+* The OPERATOR family (``tests/support/mutation_operators.py``) is the one
+  family that plants bugs in the CAPTURE path instead of a validation check:
+  mutmut-style single-operator changes (comparison swap, ``and``/``or``,
+  dropped ``not``, flipped boolean literal) in a core capture module, scored
+  against the family's own arming suite. Derived per site, so a new
+  comparison enrolls itself.
 
 Kill attribution is per-test, not per-exit-code (b9 R74-2: a green control
 still printed a "KILLED" off an unrelated flaky red): each run's FAILED node
@@ -73,6 +79,7 @@ from __future__ import annotations
 
 import argparse
 import ast
+import importlib.util
 import json
 import os
 import shutil
@@ -80,6 +87,23 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+from types import ModuleType
+
+
+def _load_operators() -> ModuleType:
+    """Import the sibling operator-family module whether run as a script or loaded by path."""
+
+    path = Path(__file__).resolve().with_name("mutation_operators.py")
+    spec = importlib.util.spec_from_file_location("_tl_mutation_operators", path)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+#: The operator family (planted bugs inside a core capture module, not a
+#: validation check): its targets, its own arming suite and its derivation.
+OPERATORS = _load_operators()
 
 #: mutant id -> (relative file, function to neuter with ``return None``).
 #: NON-REGISTRY checks only: every metadata-invariant contract is enrolled
@@ -324,6 +348,18 @@ SUITE = [
     # point (shard 4's own survivors are covered by the mutants2 file above).
     "tests/validation_goldens/test_arm_campaign_killers_mutants3.py",
 ]
+
+#: Every ``--family`` the driver scores (the workflows route these names).
+FAMILIES = (
+    "registry",
+    "checks",
+    "blocks",
+    "exempt",
+    "arms",
+    "corechecks",
+    "executor",
+    "operators",
+)
 
 #: Known baseline reds, deselected so a mutant verdict is never confounded.
 #: KEEP THIS LIST SHORT AND DATED; every entry weakens the margin measurement
@@ -765,7 +801,11 @@ class SuiteTimeout:
 
 
 def run_suite(
-    sandbox: Path, python: str, tag: str, timeout: float | None = None
+    sandbox: Path,
+    python: str,
+    tag: str,
+    timeout: float | None = None,
+    suite: list[str] | None = None,
 ) -> subprocess.CompletedProcess | SuiteTimeout:
     """Run the bounded arming suite inside the sandbox.
 
@@ -784,6 +824,9 @@ def run_suite(
     timeout:
         Wall-clock deadline in seconds; ``None`` runs unbounded (the
         pristine control, whose wall time seeds the mutant deadline).
+    suite:
+        Test files to run; ``None`` is the validation arming ``SUITE``
+        (the operator family passes its own).
 
     Returns
     -------
@@ -793,7 +836,17 @@ def run_suite(
 
     cache = sandbox / f".cache-{tag}"
     cache.mkdir(exist_ok=True)
-    cmd = [python, "-m", "pytest", *SUITE, "-p", "no:randomly", "-q", "--tb=no", "-rf"]
+    cmd = [
+        python,
+        "-m",
+        "pytest",
+        *(SUITE if suite is None else suite),
+        "-p",
+        "no:randomly",
+        "-q",
+        "--tb=no",
+        "-rf",
+    ]
     cmd += ["--basetemp", str(sandbox / f".bt-{tag}")]
     for node in DESELECT:
         cmd += ["--deselect", node]
@@ -831,6 +884,48 @@ def require_nonempty_selection(
         )
 
 
+#: Arming suite per suite key: ``"validation"`` is ``SUITE``, ``"operators"``
+#: the operator family's own suite.
+_SUITES: dict[str, list[str]] = {"validation": SUITE, "operators": OPERATORS.OPERATOR_SUITE}
+
+
+def _suite_key(mid: str, operator_mutants: dict[str, tuple[str, int]]) -> str:
+    """Name the arming suite that scores one mutant."""
+
+    return "operators" if mid in operator_mutants else "validation"
+
+
+def run_control(
+    sandbox: Path, python: str, key: str, timeout: float | None, skip: bool
+) -> tuple[frozenset[str], float]:
+    """Run one suite's pristine control and return its failures and the mutant deadline.
+
+    Raises ``SystemExit`` when the unmutated suite is red: verdicts over a red
+    baseline are meaningless. With ``skip`` the control is not run and the
+    deadline defaults to 1800 s.
+    """
+
+    if skip:
+        return frozenset(), 1800.0 if timeout is None else timeout
+    started = time.monotonic()
+    control = run_suite(sandbox, python, f"control-{key}", suite=_SUITES[key])
+    wall = time.monotonic() - started
+    assert not isinstance(control, SuiteTimeout)  # control runs unbounded
+    failures = parse_failures(control.stdout)
+    if control.returncode != 0:
+        named = "\n".join(sorted(failures)) or "\n".join(control.stdout.strip().splitlines()[-8:])
+        raise SystemExit(
+            f"PRISTINE CONTROL RED ({key} suite) -- fix or deselect the baseline before "
+            f"scoring any mutant:\n{named}"
+        )
+    if timeout is None:
+        # R74r5-F2: a non-terminating mutant must produce a TIMEOUT
+        # verdict, never hold the sandbox forever.
+        timeout = max(300.0, 4.0 * wall)
+    print(f"control ({key}): GREEN ({wall:.0f}s; mutant deadline {timeout:.0f}s)", flush=True)
+    return failures, timeout
+
+
 def main() -> None:
     """Parse arguments, enforce the pristine control, and score each mutant."""
 
@@ -850,7 +945,7 @@ def main() -> None:
     )
     parser.add_argument(
         "--family",
-        choices=("registry", "checks", "blocks", "exempt", "arms", "corechecks", "executor"),
+        choices=FAMILIES,
         help="score only one mutant family (a full arm campaign is ~161 runs)",
     )
     parser.add_argument(
@@ -896,6 +991,7 @@ def main() -> None:
         )
     arm_mutants = derive_arm_mutants(sandbox, registry)
     executor_mutants = derive_executor_mutants(sandbox)
+    operator_mutants = OPERATORS.derive_operator_mutants(sandbox)
     derive_core_check_roster(sandbox)
     plan: dict[str, tuple[str, str, str | None, str, int | None]] = {}
     families: dict[str, list[str]] = {}
@@ -920,6 +1016,9 @@ def main() -> None:
     for mid, (rel, func, value) in executor_mutants.items():
         plan[mid] = (rel, func, None, value, None)
         families.setdefault("executor", []).append(mid)
+    for mid, (rel, site) in operator_mutants.items():
+        plan[mid] = (rel, f"operator site {site}", None, "", site)
+        families.setdefault("operators", []).append(mid)
     n_families = (
         len(registry)
         + len(MUTANTS)
@@ -928,6 +1027,7 @@ def main() -> None:
         + len(EXEMPT_MUTANTS)
         + len(arm_mutants)
         + len(executor_mutants)
+        + len(operator_mutants)
     )
     if len(plan) != n_families:
         raise SystemExit("mutant id collision across families -- rename the clash")
@@ -935,7 +1035,8 @@ def main() -> None:
         f"roster: {len(registry)} registry contracts + {len(MUTANTS)} checks + "
         f"{len(CORE_CHECK_MUTANTS)} core checkers + "
         f"{len(BLOCK_MUTANTS)} witness blocks + {len(EXEMPT_MUTANTS)} exemption gates + "
-        f"{len(arm_mutants)} raise arms + {len(executor_mutants)} executor steps",
+        f"{len(arm_mutants)} raise arms + {len(executor_mutants)} executor steps + "
+        f"{len(operator_mutants)} capture operator sites",
         flush=True,
     )
 
@@ -960,35 +1061,24 @@ def main() -> None:
 
     # Pristine control: verdicts are meaningless over a red baseline (the b9
     # hunt's un-controlled pass hallucinated 2 kills off pre-existing reds).
-    control_failures: frozenset[str] = frozenset()
-    timeout = args.timeout
-    if not args.skip_control:
-        control_started = time.monotonic()
-        control = run_suite(sandbox, args.python, "control")
-        control_wall = time.monotonic() - control_started
-        assert not isinstance(control, SuiteTimeout)  # control runs unbounded
-        control_failures = parse_failures(control.stdout)
-        if control.returncode != 0:
-            named = "\n".join(sorted(control_failures)) or "\n".join(
-                control.stdout.strip().splitlines()[-8:]
-            )
-            raise SystemExit(
-                "PRISTINE CONTROL RED -- fix or deselect the baseline before "
-                f"scoring any mutant:\n{named}"
-            )
-        if timeout is None:
-            # R74r5-F2: a non-terminating mutant must produce a TIMEOUT
-            # verdict, never hold the sandbox forever.
-            timeout = max(300.0, 4.0 * control_wall)
-        print(f"control: GREEN ({control_wall:.0f}s; mutant deadline {timeout:.0f}s)", flush=True)
-    elif timeout is None:
-        timeout = 1800.0
+    # One control per arming suite the selection uses (the operator family
+    # scores against its own suite).
+    suite_keys = sorted({_suite_key(mid, operator_mutants) for mid in ids})
+    controls = {
+        key: run_control(sandbox, args.python, key, args.timeout, args.skip_control)
+        for key in suite_keys
+    }
 
     results: dict[str, dict[str, object]] = {}
     for mid in ids:
         rel, func, marker, value, arm_index = plan[mid]
         path = sandbox / rel
-        if arm_index is not None:
+        suite_key = _suite_key(mid, operator_mutants)
+        control_failures, timeout = controls[suite_key]
+        if mid in operator_mutants:
+            original, func = OPERATORS.plant_operator(path, operator_mutants[mid][1])
+            operator = func.split(": ", 1)[1]
+        elif arm_index is not None:
             keyword = arm_disarm_keyword(path.read_text(encoding="utf-8"), func, arm_index)
             original = neuter_raise_arm(path, func, arm_index)
             operator = f"{keyword} replacing raise arm {arm_index}"
@@ -999,7 +1089,7 @@ def main() -> None:
             original = neuter_before_marker(path, func, marker, value)
             operator = f"return {value} before marker {marker!r}"
         try:
-            proc = run_suite(sandbox, args.python, mid, timeout=timeout)
+            proc = run_suite(sandbox, args.python, mid, timeout=timeout, suite=_SUITES[suite_key])
         finally:
             path.write_text(original, encoding="utf-8")
         if isinstance(proc, SuiteTimeout):
@@ -1023,6 +1113,9 @@ def main() -> None:
             verdict = "ERROR"
         elif killers:
             verdict = "KILLED"
+        elif func in OPERATORS.EQUIVALENT_OPERATOR_MUTANTS:
+            # A recorded equivalence reason: reported, never a failure.
+            verdict = "EQUIVALENT"
         else:
             verdict = "SURVIVOR"
         results[mid] = {
@@ -1045,6 +1138,9 @@ def main() -> None:
         print(f"ERRORS: {errors} -- suite crashed before scoring; not a kill, not a pass")
     if timeouts:
         print(f"TIMEOUTS: {timeouts} -- suite never terminated; not a kill, not a pass")
+    equivalent = sorted(mid for mid, row in results.items() if row["verdict"] == "EQUIVALENT")
+    if equivalent:
+        print(f"EQUIVALENT: {equivalent} -- recorded reasons in EQUIVALENT_OPERATOR_MUTANTS")
     if survivors:
         print(f"SURVIVORS: {survivors} -- each needs a new planted-corruption test")
     if errors or survivors or timeouts:

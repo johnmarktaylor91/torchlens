@@ -430,6 +430,7 @@ def test_mutation_workflow_rotation_contract() -> None:
         "blocks",
         "exempt",
         "executor",
+        "operators",
     }
     if families_in_driver is not None:
         assert workflow_families <= families_in_driver

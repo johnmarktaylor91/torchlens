@@ -12,7 +12,7 @@ on:
   workflow_dispatch:
     inputs:
       family:
-        description: "mutation campaign family (registry|checks|blocks|exempt|arms|corechecks|executor|bounded=all-bounded)"
+        description: "mutation campaign family (registry|checks|blocks|exempt|arms|corechecks|executor|operators|bounded=all-bounded)"
         required: false
         default: ""
       arm_shard:
@@ -215,6 +215,9 @@ jobs:
     # survivor discovery happened only when someone remembered. This job
     # scores the registry, checks, corechecks, blocks, and exempt families
     # weekly and FAILS on any survivor or scoring error (the driver exits 1).
+    # The operators family plants single-operator bugs in a core capture
+    # module (tests/support/mutation_operators.py) and scores them against
+    # its own arming suite.
     # The ~161-mutant per-arm campaign runs as mutation.yml's rotating weekly
     # shard (one arm shard per week; a full sweep is a multi-hour run), and
     # its zero-survivor log is a required convergence artifact, not a weekly
@@ -229,7 +232,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        family: [registry, checks, corechecks, blocks, exempt, executor]
+        family: [registry, checks, corechecks, blocks, exempt, executor, operators]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -487,7 +490,7 @@ jobs:
           # $GITHUB_OUTPUT -- a newline or shell metacharacter in a raw input
           # could forge additional step outputs through the append below.
           case "$INPUT_FAMILY" in
-            ""|registry|checks|blocks|exempt|arms|corechecks|executor|bounded) ;;
+            ""|registry|checks|blocks|exempt|arms|corechecks|executor|operators|bounded) ;;
             *) echo "invalid family input: $INPUT_FAMILY"; exit 1 ;;
           esac
           # Whole-string validation via case patterns ONLY (r7 R82, proven
@@ -538,7 +541,7 @@ jobs:
           }
           status=0
           if [ "$SLOT_FAMILY" = "bounded" ]; then
-            for fam in registry checks corechecks blocks exempt executor; do
+            for fam in registry checks corechecks blocks exempt executor operators; do
               run_family "$fam" "" "$fam" || status=1
             done
           else
