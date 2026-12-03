@@ -64,6 +64,10 @@ class _AxisState:
     kind: Literal["windowed", "pointwise", "full", "unknown"]
     provenance: str
 
+    def _unmapped_kind(self, preserve: bool) -> Literal["windowed", "pointwise"]:
+        """Slicing a different axis preserves a previously established window."""
+        return "windowed" if preserve and self.kind == "windowed" else "pointwise"
+
 
 @dataclass(frozen=True)
 class _InputState:
