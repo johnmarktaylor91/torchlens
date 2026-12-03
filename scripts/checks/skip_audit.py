@@ -63,6 +63,10 @@ IMPORTORSKIP_LEDGER: dict[str, tuple[str, str]] = {
     "depyf": (OPTIONAL_PREVIEW, "depyf extra; real-package bridge leg in nightly.yml bridges-real"),
     "dialz": (OPTIONAL_PREVIEW, "dialz extra; real-package bridge leg in nightly.yml bridges-real"),
     "inseq": (OPTIONAL_PREVIEW, "inseq extra; real-package bridge leg in nightly.yml bridges-real"),
+    "hypothesis": (
+        TEST_EXTRA,
+        "property tests (tests/test_properties_*.py); the full-suite collect legs install no [test]",
+    ),
     "aim": (
         OPTIONAL_PREVIEW,
         "Aim tracker export (no declared extra); real-package tracker leg, "

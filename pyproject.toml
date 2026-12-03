@@ -322,6 +322,10 @@ test = [
     # (the flags are silent no-ops without it).
     "pytest-randomly",
     "pytest-timeout",
+    # Property tests (tests/test_properties_*.py): one generated rule per
+    # family of past bug fixes, run in the nightly not-slow shards and the
+    # fresh-seed sweep.
+    "hypothesis>=6.100,<7",
     "requests",
     "soxr",
     "timm~=1.0",
