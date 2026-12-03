@@ -1122,6 +1122,11 @@ _TAXONOMY_INTERNAL_ALLOWLIST: dict[str, str] = {
         "private BaseException that stops a replayed Paddle forward at the captured "
         "halt call; caught in the same module, which returns its frontier output"
     ),
+    "torchlens.receptive_field._alias_geometry._AliasCoordinatesUnavailableError": (
+        "private ReceptiveFieldError subtype for missing saved view-write coordinates; "
+        "callers catch the public ReceptiveFieldError, and the saved-trace regression "
+        "checks this specific subtype and message"
+    ),
     "torchlens.receptive_field._unit_vjp.ReplayRefusal": (
         "private signal that a probed op cannot be replayed or differentiated; the "
         "gradient provider converts it to ReceptiveFieldUnavailableError, never escapes"

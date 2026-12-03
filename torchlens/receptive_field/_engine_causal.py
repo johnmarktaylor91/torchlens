@@ -100,10 +100,14 @@ def local_result(
     if result.kind == "per_parent":
         result = resolve_per_parent(result, parent)
     notes = state.notes + ((f"{op.label}: {result.note}",) if result.note else ())
-    if _coordinate_parents(op) != op.parents and getattr(
-        op.source_trace, "_loaded_from_bundle", False
-    ):
-        notes += (_MISSING_COORDINATES,)
+    if _coordinate_parents(op) != op.parents:
+        trace = op.source_trace
+        try:
+            loaded = trace._loaded_from_bundle
+        except AttributeError:  # Only the bundle readers stamp this marker.
+            loaded = False
+        if loaded:
+            notes += (_MISSING_COORDINATES,)
     return result, notes
 
 
