@@ -1098,9 +1098,8 @@ jobs:
           # per-change pr.yml backend-protocol legs test the pin;
           # tests/test_backend_framework_pins.py holds both to the shells.
           - backend: tf
-            # keras-hub: test-only, for the ecosystem roster's text-model
-            # row (TF_ECOSYSTEM_TEST_REQUIREMENTS); this leg only.
-            install: '"tensorflow-cpu>=2.16" "keras-hub>=0.21,<1"'
+            install: '"tensorflow>=2.16"'
+            ecosystem_install: '"tensorflow>=2.16" "keras-hub>=0.21,<1"'
             marker: tf_backend
             import_check: "import tensorflow, keras"
             executed_floor: 18
@@ -1215,6 +1214,17 @@ jobs:
         # must not stay green; each leg carries its own executed-test floor.
         run: |
           echo "preview-${{ matrix.backend }}.junit.xml ${{ matrix.executed_floor }}" >> "${{ runner.temp }}/junit/legs.floor"
+
+      - name: Install the TensorFlow ecosystem environment
+        if: matrix.backend == 'tf'
+        # tensorflow-text constrains tensorflow. Resolve the ecosystem together
+        # without replacing the newest runtime exercised by the preview tests.
+        run: |
+          venv="$RUNNER_TEMP/tf-ecosystem"
+          uv venv "$venv" --python "$(command -v python)"
+          uv pip install --python "$venv/bin/python" -e ".[dev,test,tabular]" ${{ matrix.ecosystem_install }}
+          uv pip check --python "$venv/bin/python"
+          echo "$venv/bin" >> "$GITHUB_PATH"
 
       - name: Restore the ${{ matrix.backend }} ecosystem weights cache
         # Pretrained checkpoints for the ecosystem roster rows

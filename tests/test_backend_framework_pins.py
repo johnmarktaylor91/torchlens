@@ -250,10 +250,9 @@ def test_ecosystem_test_requirements_install_on_the_nightly_leg_only(backend: st
     install and a pull-request leg never pull the roster-only libraries.
     """
 
-    nightly = [
-        Requirement(text)
-        for text in _install_requirements(_legs(_NIGHTLY_WORKFLOW, "preview-backends")[backend])
-    ]
+    leg = _legs(_NIGHTLY_WORKFLOW, "preview-backends")[backend]
+    ecosystem = shlex.split(leg.get("ecosystem_install", ""))
+    nightly = [Requirement(text) for text in [*_install_requirements(leg), *ecosystem]]
     pr_names = {
         canonicalize_name(Requirement(text).name)
         for text in _install_requirements(_legs(_PR_WORKFLOW, "backend-protocol")[backend])
@@ -309,6 +308,20 @@ def test_torch_scorecard_is_checked_in_its_pinned_smoke_row() -> None:
     job = _workflow(_PR_WORKFLOW)["jobs"]["smoke"]
     runs = [str(step.get("run", "")) for step in job["steps"]]
     assert "python -m tests.conformance.scorecard --backend torch --check" in runs
+
+
+def test_nightly_tf_uses_one_provider_in_each_environment() -> None:
+    """The ecosystem text dependency and preview runtime share a distribution name."""
+    leg = _legs(_NIGHTLY_WORKFLOW, "preview-backends")["tf"]
+    preview = {Requirement(text).name for text in _install_requirements(leg)}
+    ecosystem = {Requirement(text).name for text in shlex.split(leg["ecosystem_install"])}
+    assert preview == {"tensorflow"}
+    assert ecosystem == {"tensorflow", "keras-hub"}
+    steps = _workflow(_NIGHTLY_WORKFLOW)["jobs"]["preview-backends"]["steps"]
+    setup = next(step for step in steps if "matrix.ecosystem_install" in step.get("run", ""))
+    assert setup["if"] == "matrix.backend == 'tf'"
+    assert 'uv pip install --python "$venv/bin/python"' in setup["run"]
+    assert 'echo "$venv/bin" >> "$GITHUB_PATH"' in setup["run"]
 
 
 def test_nightly_runs_the_ecosystem_rosters() -> None:
