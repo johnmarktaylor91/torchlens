@@ -8,9 +8,11 @@ Framework imports and checkpoint downloads occur only inside builders.
 from __future__ import annotations
 
 from collections.abc import Callable
+from importlib.metadata import PackageNotFoundError, version
 from typing import Any
 
 import numpy as np
+from packaging.version import Version
 
 from .._adapters import RosterModel
 from . import ecosystem_enabled
@@ -185,6 +187,33 @@ def _build_cnn() -> tuple[Any, Any]:
         ]
     )
     return model, tf.constant(_IMG)
+
+
+def _layer_norm_tail() -> tuple[str, ...]:
+    """Return the exact affine operations after the Keras layer's two moments."""
+
+    try:
+        keras_version = Version(version("keras"))
+    except PackageNotFoundError:
+        # The roster is also inspected on framework-free installs.
+        keras_version = None
+    if keras_version is not None and keras_version >= Version("3.16.0"):
+        # Keras 3.16 centers before scaling and broadcasts along the last axis.
+        return ("AddV2", "Rsqrt", "ReadVariableOp", "Mul", "Sub", "Mul", "ReadVariableOp", "AddV2")
+    return (
+        "ReadVariableOp",
+        "Reshape",
+        "ReadVariableOp",
+        "Reshape",
+        "AddV2",
+        "Rsqrt",
+        "Mul",
+        "Neg",
+        "Mul",
+        "AddV2",
+        "Mul",
+        "AddV2",
+    )
 
 
 def _build_nested() -> tuple[Any, Any]:
@@ -447,18 +476,7 @@ ROW_SPECS: tuple[dict[str, Any], ...] = (
             "StopGradient",
             "SquaredDifference",
             "Mean",
-            "ReadVariableOp",
-            "Reshape",
-            "ReadVariableOp",
-            "Reshape",
-            "AddV2",
-            "Rsqrt",
-            "Mul",
-            "Neg",
-            "Mul",
-            "AddV2",
-            "Mul",
-            "AddV2",
+            *_layer_norm_tail(),
         ),
         {},
         random_init=True,
