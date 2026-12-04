@@ -630,28 +630,38 @@ def _pool_container_cells(
     aliases = _census_container_cells(stores)
     # Only nonempty keys need an occurrence count. Cells themselves stay in
     # their stores throughout both walks, avoiding graph-sized lists of sites.
-    counts: dict[Any, int] = {}
+    occurrences: list[list[Any] | None] = []
+    buckets: dict[Any, list[Any]] = {}
     for _, _, row, indices in _container_rows(stores):
         for fid in indices:
             value = row[fid]
             cls = value.__class__
             if cls is defaultdict or ((cls is list or cls is set or cls is dict) and value):
                 key = _unaliased_pool_key(value, aliases)
+                bucket = None
                 if key is not None:
-                    counts[key] = counts.get(key, 0) + 1
+                    bucket = buckets.get(key)
+                    if bucket is None:
+                        bucket = buckets[key] = [key, 0]
+                    bucket[1] += 1
+                occurrences.append(bucket)
+    # Each nonempty cell retains one pointer to its shared count and canonical
+    # key. Re-encoding every nested key here doubles container construction.
+    recorded = iter(occurrences)
     for store, index, row, indices in _container_rows(stores):
         for fid in indices:
             value = row[fid]
             cls = value.__class__
             if cls is not dict and cls is not list and cls is not set and cls is not defaultdict:
                 continue
+            if value or cls is defaultdict:
+                bucket = next(recorded)
+                key = bucket[0] if bucket is not None and (not value or bucket[1] >= 3) else None
+            else:
+                key = _EMPTY_CONTAINER_POOL_KEYS[cls]
             if id(value) in aliases:
                 continue
-            if not value and cls is not defaultdict:
-                key = _EMPTY_CONTAINER_POOL_KEYS[cls]
-            else:
-                key = _unaliased_pool_key(value, aliases)
-            if key is not None and (not value or counts.get(key, 0) >= 3):
+            if key is not None:
                 cell = container_pool.get(key)
                 if cell is None:
                     cell = container_pool[key] = PooledCell.from_value(value)
