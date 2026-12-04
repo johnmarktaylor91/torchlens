@@ -12,14 +12,17 @@ from typing import TYPE_CHECKING
 from .._utils._display_bounded import short_dataclass_repr
 from ._engine import (
     _TAINT_BY_KIND,
+    _active_note_tracker,
     _concatenation_offsets,
     _geometry_memo,
     _graph_revision,
     _merge_states,
+    _op_note,
     _operation_is_live,
     _passthrough_axis_map,
     _rule_result,
     _topological_operations,
+    _unknown_state,
 )
 from ._engine_causal import local_result, transpose_causal
 from ._engine_descriptor import _descriptor
@@ -38,9 +41,10 @@ from ._engine_geometry import (
     _transpose_mapped,
 )
 from ._errors import ReceptiveFieldConfigurationError
+from ._notes import _EMPTY_NOTES, _NoteSequence
 from ._path import ancestor_labels, resolve_graph_point
 from ._rules import _rf_rules_epoch, _RuleResult
-from ._types import ReceptiveField, ReceptiveFieldDirection, ReceptiveFieldStatus
+from ._types import ReceptiveField, ReceptiveFieldDirection
 
 if TYPE_CHECKING:
     from .._data_classes.op import Op
@@ -48,6 +52,10 @@ if TYPE_CHECKING:
 
 
 _TARGET_SOLUTION_CACHE_SIZE = 8
+_SCALAR_SELECT_NOTE = (
+    "a scalar-selected parent axis restricts which sources project; "
+    "unselected sources project nowhere, so these bounds are an upper-bound envelope"
+)
 
 
 @dataclass(frozen=True)
@@ -186,17 +194,11 @@ def _solve_projective_uncached(
     for op in operations:
         op_descriptors: dict[str, ReceptiveField] = {}
         for role, state in states_by_op.get(op.label, {}).items():
-            descriptor = replace(
-                _descriptor(op, state),
-                direction=ReceptiveFieldDirection.PROJECTIVE,
-                # ``op.shape`` is legitimately ``None`` for a non-tensor-valued
-                # op (e.g. a JAX region boundary/projection pseudo-op whose
-                # captured output is a tuple of values, not one tensor) that
-                # is merely a pass-through ancestor on the walk to a real
-                # geometric target. Treat it as the op.py-documented
-                # shapeless default (``()``, zero spatial axes) instead of
-                # crashing on ``tuple(None)``.
-                unit_shape=tuple(op.shape) if op.shape is not None else (),
+            # ``op.shape`` is ``None`` for non-tensor ops (e.g. JAX region pseudo-ops);
+            # treat as shapeless ``()`` so ``tuple(None)`` never crashes.
+            unit_shape = tuple(op.shape) if op.shape is not None else ()
+            descriptor = _descriptor(
+                op, state, direction=ReceptiveFieldDirection.PROJECTIVE, unit_shape=unit_shape
             )
             descriptors[(op.label, role)] = descriptor
             flattened_states[(op.label, role)] = state
@@ -225,7 +227,7 @@ def _seed_target(op: Op) -> _InputState:
         input_shape=shape,
         axes=tuple(_AxisState(identity, axis, "unknown", op.label) for axis in range(len(shape))),
         taint=None,
-        notes=(),
+        notes=_EMPTY_NOTES,
         rule="target_identity",
     )
 
@@ -239,11 +241,13 @@ def _transpose_rule(
 ) -> _InputState:
     """Transpose one child's local rule onto one parent branch."""
 
-    result, notes = local_result(child, parent, state, result)
+    result, notes = local_result(child, parent, state, result, _active_note_tracker())
     if result.kind in _TAINT_BY_KIND:
         status = _TAINT_BY_KIND[result.kind]
         if result.kind == "data_dependent":
-            notes += (f"{child.label}: data-dependent forward routing has no static transpose",)
+            notes = _op_note(
+                notes, child.label, "data-dependent forward routing has no static transpose"
+            )
         return replace(state, axes=None, taint=status, notes=notes, rule=rule_name)
     if state.taint is not None or state.axes is None:
         return replace(state, notes=notes, rule=rule_name)
@@ -270,9 +274,7 @@ def _transpose_rule(
         )
         return replace(state, axes=axes, notes=notes, rule=rule_name)
     if result.kind == "piecewise":
-        degradation = (
-            f"{child.label}: transposed piecewise relation widened to the whole target extent"
-        )
+        degradation = "transposed piecewise relation widened to the whole target extent"
         axes = tuple(
             replace(
                 axis,
@@ -283,7 +285,9 @@ def _transpose_rule(
             )
             for axis in state.axes
         )
-        return replace(state, axes=axes, notes=notes + (degradation,), rule=rule_name)
+        return replace(
+            state, axes=axes, notes=_op_note(notes, child.label, degradation), rule=rule_name
+        )
     return _transpose_passthrough(child, parent, state, result, rule_name, notes)
 
 
@@ -293,7 +297,7 @@ def _transpose_passthrough(
     state: _InputState,
     result: _RuleResult,
     rule_name: str,
-    notes: tuple[str, ...],
+    notes: _NoteSequence,
     *,
     child_to_parent: Mapping[int, int] | None = None,
 ) -> _InputState:
@@ -307,12 +311,12 @@ def _transpose_passthrough(
                 child_axis: parent_axis for parent_axis, child_axis in parent_to_child.items()
             }
     if child_to_parent is None:
-        return replace(
+        return _unknown_state(
             state,
-            axes=None,
-            taint=ReceptiveFieldStatus.UNKNOWN,
-            notes=notes + (f"{child.label}: rank-changing passthrough lacks an explicit axis map",),
-            rule=rule_name,
+            child.label,
+            "rank-changing passthrough lacks an explicit axis map",
+            rule_name,
+            notes,
         )
     concat_axis = result.values.get("concatenate_axis")
     concat_offsets = _concatenation_offsets(child, parent, result)
@@ -388,7 +392,7 @@ def _transpose_window(
     state: _InputState,
     result: _RuleResult,
     rule_name: str,
-    notes: tuple[str, ...],
+    notes: _NoteSequence,
 ) -> _InputState:
     """Transpose a standard kernel/stride/padding/dilation recurrence."""
 
@@ -426,7 +430,7 @@ def _transpose_window_edges(
     state: _InputState,
     result: _RuleResult,
     rule_name: str,
-    notes: tuple[str, ...],
+    notes: _NoteSequence,
 ) -> _InputState:
     """Transpose registered raw two-edge maps or taint malformed metadata."""
 
@@ -462,16 +466,12 @@ def _malformed_window_state(
     child: Op,
     state: _InputState,
     rule_name: str,
-    notes: tuple[str, ...],
+    notes: _NoteSequence,
 ) -> _InputState:
     """Return an UNKNOWN state for malformed transposed window metadata."""
 
-    return replace(
-        state,
-        axes=None,
-        taint=ReceptiveFieldStatus.UNKNOWN,
-        notes=notes + (f"{child.label}: malformed window_edges rule result",),
-        rule=rule_name,
+    return _unknown_state(
+        state, child.label, "malformed window_edges rule result", rule_name, notes
     )
 
 
@@ -481,7 +481,7 @@ def _transpose_window_maps(
     state: _InputState,
     local_maps: tuple[_Mapped, ...],
     rule_name: str,
-    notes: tuple[str, ...],
+    notes: _NoteSequence,
     *,
     preserve_non_window_axes: bool = False,
     channel_dependency: str = "full_exact",
@@ -493,12 +493,8 @@ def _transpose_window_maps(
     parent_rank = len(parent.shape)
     child_rank = len(child.shape)
     if spatial_rank == 0 or parent_rank < spatial_rank or child_rank < spatial_rank:
-        return replace(
-            state,
-            axes=None,
-            taint=ReceptiveFieldStatus.UNKNOWN,
-            notes=notes + (f"{child.label}: window rank is inconsistent with captured shapes",),
-            rule=rule_name,
+        return _unknown_state(
+            state, child.label, "window rank is inconsistent with captured shapes", rule_name, notes
         )
     parent_spatial_start = parent_rank - spatial_rank
     child_spatial_start = child_rank - spatial_rank
@@ -563,7 +559,9 @@ def _transpose_window_maps(
                     )
                 )
     if any(not mapping.exact for mapping in transposed):
-        notes += (f"{child.label}: transposed window relation is an upper-bound envelope",)
+        notes = _op_note(
+            notes, child.label, "transposed window relation is an upper-bound envelope"
+        )
     batch_axis = state.batch_axis
     if batch_axis is None and parent_channel_axis > 0:
         candidates = [
@@ -590,7 +588,7 @@ def _transpose_full(
     state: _InputState,
     result: _RuleResult,
     rule_name: str,
-    notes: tuple[str, ...],
+    notes: _NoteSequence,
 ) -> _InputState:
     """Transpose selected whole-parent-axis dependence into target-space fullness."""
 
@@ -636,13 +634,12 @@ def _transpose_full(
         # derivable axis map and no explicit surviving_parent_axes obligation.
         # Degrade fail-closed to UNKNOWN instead of crashing a public
         # validation or table query with a bare assertion.
-        return replace(
+        return _unknown_state(
             state,
-            axes=None,
-            taint=ReceptiveFieldStatus.UNKNOWN,
-            notes=notes
-            + (f"{child.label}: rank-changing partial-full relation lacks an explicit axis map",),
-            rule=rule_name,
+            child.label,
+            "rank-changing partial-full relation lacks an explicit axis map",
+            rule_name,
+            notes,
         )
     axes: list[_AxisState] = []
     batch_axis = passthrough.batch_axis
@@ -671,12 +668,11 @@ def _transpose_full(
                 batch_axis = axis_index
         else:
             axes.append(mapped_axis)
+    notes = passthrough.notes
     if not exact:
-        notes = passthrough.notes + (
-            f"{child.label}: transposed whole-extent relation remains an upper bound",
+        notes = _op_note(
+            notes, child.label, "transposed whole-extent relation remains an upper bound"
         )
-    else:
-        notes = passthrough.notes
     return replace(passthrough, axes=tuple(axes), notes=notes, batch_axis=batch_axis)
 
 
@@ -686,18 +682,14 @@ def _transpose_axis_map(
     state: _InputState,
     result: _RuleResult,
     rule_name: str,
-    notes: tuple[str, ...],
+    notes: _NoteSequence,
 ) -> _InputState:
     """Transpose an exact child-axis to parent-axis remapping."""
 
     raw_mapping = result.values.get("out_to_parent_axis", {})
     if not isinstance(raw_mapping, Mapping):
-        return replace(
-            state,
-            axes=None,
-            taint=ReceptiveFieldStatus.UNKNOWN,
-            notes=notes + (f"{child.label}: malformed axis_map rule result",),
-            rule=rule_name,
+        return _unknown_state(
+            state, child.label, "malformed axis_map rule result", rule_name, notes
         )
     mapping = {int(child_axis): int(parent_axis) for child_axis, parent_axis in raw_mapping.items()}
     raw_edges = result.values.get("out_axis_edges", {})
@@ -756,7 +748,7 @@ def _degrade_for_selected_axes(
     state: _InputState,
     result: _RuleResult,
     rule_name: str,
-    notes: tuple[str, ...],
+    notes: _NoteSequence,
     axes: list[_AxisState],
 ) -> _InputState:
     """Widen a transposed axis-map state whose scalar-select drops real extent.
@@ -806,10 +798,7 @@ def _degrade_for_selected_axes(
             widened.append(replace(axis, geometry=replace(axis.geometry, exact=False)))
         else:
             widened.append(axis)
-    notes += (
-        f"{child.label}: a scalar-selected parent axis restricts which sources project;"
-        " unselected sources project nowhere, so these bounds are an upper-bound envelope",
-    )
+    notes = _op_note(notes, child.label, _SCALAR_SELECT_NOTE)
     return replace(state, axes=tuple(widened), notes=notes, rule=rule_name)
 
 

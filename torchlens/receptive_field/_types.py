@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING, ClassVar, Literal, cast
 
 from .._selection.selection import _selection_from_box, _selection_from_gradient, _SelectionOperand
 from ._errors import ReceptiveFieldError, ReceptiveFieldValidationError
+from ._notes import _copy_descriptor, _deepcopy_descriptor, _descriptor_getstate, _NotesField
 
 if TYPE_CHECKING:
     import pandas as pd
@@ -386,10 +387,17 @@ class ReceptiveField:
             return self.op_label
         return self.input_op_label
 
+    __getstate__ = _descriptor_getstate
+    __copy__ = _copy_descriptor
+    __deepcopy__ = _deepcopy_descriptor
+
     def __setstate__(self, state: object) -> None:
         """Restore this descriptor from current or pre-extension pickle state."""
 
         _restore_legacy_receptive_field_state(self, state)
+
+
+setattr(ReceptiveField, "notes", _NotesField())
 
 
 @dataclass(frozen=True)

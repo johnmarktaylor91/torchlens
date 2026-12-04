@@ -11,12 +11,14 @@ from ._engine_geometry import (
     _InputState,
     _maximum_integer_hull_size,
 )
+from ._notes import _append_note, _NoteChain, _NoteSequence
 from ._types import (
     AxisKind,
     GridLayout,
     ReceptiveField,
     ReceptiveFieldAlignment,
     ReceptiveFieldAxis,
+    ReceptiveFieldDirection,
     ReceptiveFieldStatus,
 )
 
@@ -24,30 +26,83 @@ if TYPE_CHECKING:
     from .._data_classes.op import Op
 
 
-def _descriptor(op: Op, state: _InputState) -> ReceptiveField:
+def _make_descriptor(
+    op: Op,
+    state: _InputState,
+    *,
+    axis_roles: GridLayout,
+    axes: tuple[ReceptiveFieldAxis, ...] | None,
+    status: ReceptiveFieldStatus,
+    alignment: ReceptiveFieldAlignment,
+    batch_coupled: bool,
+    notes: _NoteSequence,
+    direction: ReceptiveFieldDirection,
+    unit_shape: tuple[int, ...],
+) -> ReceptiveField:
+    """Build a :class:`ReceptiveField` keeping structurally shared notes unmaterialized."""
+
+    descriptor = ReceptiveField(
+        op_label=op.label,
+        io_role=state.io_role,
+        input_op_label=state.input_op_label,
+        input_shape=state.input_shape,
+        axis_roles=axis_roles,
+        axes=axes,
+        status=status,
+        alignment=alignment,
+        batch_coupled=batch_coupled,
+        rule=state.rule,
+        notes=(),
+        direction=direction,
+        unit_shape=unit_shape,
+    )
+    if (isinstance(notes, _NoteChain) and notes.length > 0) or (
+        not isinstance(notes, _NoteChain) and bool(notes)
+    ):
+        object.__setattr__(descriptor, "notes", notes)
+    return descriptor
+
+
+def _tainted_descriptor(
+    op: Op,
+    state: _InputState,
+    direction: ReceptiveFieldDirection,
+    unit_shape: tuple[int, ...],
+) -> ReceptiveField:
+    """Build a descriptor for a tainted or axis-less internal state."""
+
+    status = state.taint or ReceptiveFieldStatus.UNKNOWN
+    layout = GridLayout(
+        axis_kinds=cast("tuple[AxisKind, ...]", ("unknown",) * len(state.input_shape)),
+        windowed_axes=(),
+        source="derived",
+        provenance=(op.label,) * len(state.input_shape),
+    )
+    return _make_descriptor(
+        op,
+        state,
+        axis_roles=layout,
+        axes=None,
+        status=status,
+        alignment=ReceptiveFieldAlignment.NOT_APPLICABLE,
+        batch_coupled=False,
+        notes=state.notes,
+        direction=direction,
+        unit_shape=unit_shape,
+    )
+
+
+def _descriptor(
+    op: Op,
+    state: _InputState,
+    *,
+    direction: ReceptiveFieldDirection = ReceptiveFieldDirection.RECEPTIVE,
+    unit_shape: tuple[int, ...] = (),
+) -> ReceptiveField:
     """Materialize one public descriptor and derive its status."""
 
     if state.taint is not None or state.axes is None:
-        status = state.taint or ReceptiveFieldStatus.UNKNOWN
-        layout = GridLayout(
-            axis_kinds=cast("tuple[AxisKind, ...]", ("unknown",) * len(state.input_shape)),
-            windowed_axes=(),
-            source="derived",
-            provenance=(op.label,) * len(state.input_shape),
-        )
-        return ReceptiveField(
-            op_label=op.label,
-            io_role=state.io_role,
-            input_op_label=state.input_op_label,
-            input_shape=state.input_shape,
-            axis_roles=layout,
-            axes=None,
-            status=status,
-            alignment=ReceptiveFieldAlignment.NOT_APPLICABLE,
-            batch_coupled=False,
-            rule=state.rule,
-            notes=state.notes,
-        )
+        return _tainted_descriptor(op, state, direction, unit_shape)
 
     public_axes = tuple(
         _public_axis(axis_index, input_extent, axis, op)
@@ -67,26 +122,24 @@ def _descriptor(op: Op, state: _InputState) -> ReceptiveField:
     status = _derive_status(public_axes, batch_coupled)
     alignment = ReceptiveFieldAlignment.NOT_APPLICABLE
     if state.merge_seen:
+        all_aligned = all(axis.aligned for axis in public_axes)
         alignment = (
-            ReceptiveFieldAlignment.ALIGNED
-            if all(axis.aligned for axis in public_axes)
-            else ReceptiveFieldAlignment.MISALIGNED
+            ReceptiveFieldAlignment.ALIGNED if all_aligned else ReceptiveFieldAlignment.MISALIGNED
         )
     notes = state.notes
     if batch_coupled and status == ReceptiveFieldStatus.UPPER_BOUND:
-        notes += (f"{op.label}: batch coupling prevents an exact descriptor",)
-    return ReceptiveField(
-        op_label=op.label,
-        io_role=state.io_role,
-        input_op_label=state.input_op_label,
-        input_shape=state.input_shape,
+        notes = _append_note(notes, f"{op.label}: batch coupling prevents an exact descriptor")
+    return _make_descriptor(
+        op,
+        state,
         axis_roles=layout,
         axes=public_axes,
         status=status,
         alignment=alignment,
         batch_coupled=batch_coupled,
-        rule=state.rule,
         notes=notes,
+        direction=direction,
+        unit_shape=unit_shape,
     )
 
 

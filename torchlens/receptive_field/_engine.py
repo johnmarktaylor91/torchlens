@@ -41,20 +41,26 @@ from ._engine_geometry import (
     _join_axis_kinds,
     _Mapped,
     _select_full_axes,
-    _unique_notes,
+    _unknown_state as _build_unknown_state,
 )
 from ._engine_revision import _graph_revision, _operation_is_live
 from ._errors import ReceptiveFieldConfigurationError
+from ._notes import (
+    _EMPTY_NOTES,
+    _append_note,
+    _append_notes,
+    _NoteChain,
+    _NoteSequence,
+    _NoteTracker,
+    _unique_notes,
+)
 from ._rules import (
     _RF_RULES,
     ReceptiveFieldRuleContext,
     _rf_rules_epoch,
     _RuleResult,
 )
-from ._types import (
-    ReceptiveField,
-    ReceptiveFieldStatus,
-)
+from ._types import ReceptiveField, ReceptiveFieldStatus
 
 if TYPE_CHECKING:
     from .._data_classes.op import Op
@@ -362,18 +368,7 @@ def _seed_input_state(states_by_op: dict[str, dict[str, _BranchState]], op: Op) 
 
 
 def _seed_input(op: Op) -> _InputState:
-    """Create identity geometry for a model-input operation.
-
-    Parameters
-    ----------
-    op:
-        Captured model-input operation.
-
-    Returns
-    -------
-    _InputState
-        Unclassified identity seed.
-    """
+    """Create identity geometry for a model-input operation."""
 
     shape = tuple(op.shape)
     role = op.graph.io_role or op.label
@@ -384,7 +379,7 @@ def _seed_input(op: Op) -> _InputState:
         input_shape=shape,
         axes=tuple(_AxisState(identity, axis, "unknown", op.label) for axis in range(len(shape))),
         taint=None,
-        notes=(),
+        notes=_EMPTY_NOTES,
         rule="input_identity",
     )
 
@@ -417,13 +412,14 @@ class _GeometryMemo:
     served a stale result.
     """
 
-    __slots__ = ("concatenation_starts", "rule_results")
+    __slots__ = ("concatenation_starts", "rule_results", "note_tracker")
 
     def __init__(self) -> None:
         """Create empty memo tables."""
 
         self.rule_results: dict[int, tuple[Op, int, tuple[_RuleResult, str]]] = {}
         self.concatenation_starts: dict[tuple[int, int], tuple[Op, tuple[int, ...]]] = {}
+        self.note_tracker: _NoteTracker = _NoteTracker()
 
 
 class _GeometryMemoState(threading.local):
@@ -445,17 +441,37 @@ _GEOMETRY_MEMO_STATE = _GeometryMemoState()
 
 
 def _active_geometry_memo() -> _GeometryMemo | None:
-    """Return this thread's innermost active memo scope, or ``None``.
-
-    Returns
-    -------
-    _GeometryMemo | None
-        Innermost scope, or ``None`` when no traversal scope is open -- in which
-        case every memoized helper falls back to deriving its value.
-    """
+    """Return this thread's innermost active memo scope, or ``None``."""
 
     stack = _GEOMETRY_MEMO_STATE.stack
     return stack[-1] if stack else None
+
+
+def _active_note_tracker() -> _NoteTracker | None:
+    """Return the active solve's note tracker, or ``None`` outside a solve."""
+
+    scope = _active_geometry_memo()
+    return None if scope is None else scope.note_tracker
+
+
+def _op_note(notes: _NoteSequence, op_label: str, message: str) -> _NoteChain:
+    """Append ``f"{op_label}: {message}"`` using the active solve's note tracker."""
+
+    return _append_note(notes, f"{op_label}: {message}", _active_note_tracker())
+
+
+def _merge_notes(*groups: _NoteSequence, cursor_key: str = "") -> _NoteChain:
+    """Deduplicate provenance notes across branches using the active tracker."""
+
+    return _unique_notes(*groups, tracker=_active_note_tracker(), cursor_key=cursor_key)
+
+
+def _unknown_state(
+    state: _InputState, op_label: str, reason: str, rule_name: str, notes: _NoteSequence
+) -> _InputState:
+    """Return an ``UNKNOWN`` tainted state using the active solve's note tracker."""
+
+    return _build_unknown_state(state, op_label, reason, rule_name, notes, _active_note_tracker())
 
 
 class _geometry_memo:
@@ -569,7 +585,7 @@ def _apply_rule(
         Child-coordinate branch state.
     """
 
-    result, notes = local_result(op, parent, state, result)
+    result, notes = local_result(op, parent, state, result, _active_note_tracker())
     if result.kind in _TAINT_BY_KIND:
         return replace(
             state, axes=None, taint=_TAINT_BY_KIND[result.kind], notes=notes, rule=rule_name
@@ -582,15 +598,12 @@ def _apply_rule(
             recovered = tuple(
                 _AxisState(_Full(exact=False), None, "full", op.label) for _ in state.input_shape
             )
-            recovery_note = (
-                f"{op.label}: whole-extent rule recovered {state.taint.value} ancestry as an "
-                "upper bound"
-            )
+            recovery = f"whole-extent rule recovered {state.taint.value} ancestry as an upper bound"
             return replace(
                 state,
                 axes=recovered,
                 taint=None,
-                notes=notes + (recovery_note,),
+                notes=_op_note(notes, op.label, recovery),
                 rule=rule_name,
             )
         return replace(state, notes=notes, rule=rule_name)
@@ -616,7 +629,7 @@ def _apply_rule(
         )
         return replace(state, axes=axes, notes=notes, rule=rule_name)
     if result.kind == "piecewise":
-        degradation = f"{op.label}: piecewise descriptor collapsed to a whole-extent upper bound"
+        degradation = "piecewise descriptor collapsed to a whole-extent upper bound"
         axes = tuple(
             replace(
                 axis,
@@ -627,7 +640,9 @@ def _apply_rule(
             )
             for axis in state.axes
         )
-        return replace(state, axes=axes, notes=notes + (degradation,), rule=rule_name)
+        return replace(
+            state, axes=axes, notes=_op_note(notes, op.label, degradation), rule=rule_name
+        )
     return _apply_passthrough(op, parent, state, result, rule_name, notes)
 
 
@@ -637,7 +652,7 @@ def _apply_passthrough(
     state: _InputState,
     result: _RuleResult,
     rule_name: str,
-    notes: tuple[str, ...],
+    notes: _NoteSequence,
     *,
     parent_to_child: Mapping[int, int] | None = None,
 ) -> _InputState:
@@ -648,12 +663,12 @@ def _apply_passthrough(
     if parent_to_child is None:
         parent_to_child = _passthrough_axis_map(op, parent, result)
     if parent_to_child is None:
-        return replace(
+        return _unknown_state(
             state,
-            axes=None,
-            taint=ReceptiveFieldStatus.UNKNOWN,
-            notes=notes + (f"{op.label}: rank-changing passthrough lacks an explicit axis map",),
-            rule=rule_name,
+            op.label,
+            "rank-changing passthrough lacks an explicit axis map",
+            rule_name,
+            notes,
         )
     concat_axis = result.values.get("concatenate_axis")
     concat_offsets = _concatenation_offsets(op, parent, result)
@@ -845,7 +860,7 @@ def _apply_window(
     state: _InputState,
     result: _RuleResult,
     rule_name: str,
-    notes: tuple[str, ...],
+    notes: _NoteSequence,
 ) -> _InputState:
     """Compose a standard kernel/stride/padding/dilation local recurrence."""
 
@@ -881,18 +896,14 @@ def _apply_window_edges(
     state: _InputState,
     result: _RuleResult,
     rule_name: str,
-    notes: tuple[str, ...],
+    notes: _NoteSequence,
 ) -> _InputState:
     """Compose raw registered two-edge maps."""
 
     raw_edges = result.values.get("per_axis_edges")
     if not isinstance(raw_edges, Sequence) or isinstance(raw_edges, (str, bytes)):
-        return replace(
-            state,
-            axes=None,
-            taint=ReceptiveFieldStatus.UNKNOWN,
-            notes=notes + (f"{op.label}: malformed window_edges rule result",),
-            rule=rule_name,
+        return _unknown_state(
+            state, op.label, "malformed window_edges rule result", rule_name, notes
         )
     exact = bool(result.values.get("exact", False))
     maps: list[_Mapped] = []
@@ -907,12 +918,8 @@ def _apply_window_edges(
                 )
             )
         except (IndexError, TypeError, ValueError, ZeroDivisionError):
-            return replace(
-                state,
-                axes=None,
-                taint=ReceptiveFieldStatus.UNKNOWN,
-                notes=notes + (f"{op.label}: malformed window_edges rule result",),
-                rule=rule_name,
+            return _unknown_state(
+                state, op.label, "malformed window_edges rule result", rule_name, notes
             )
     return _compose_window_maps(
         op,
@@ -931,7 +938,7 @@ def _compose_window_maps(
     state: _InputState,
     local_maps: tuple[_Mapped, ...],
     rule_name: str,
-    notes: tuple[str, ...],
+    notes: _NoteSequence,
     *,
     preserve_non_window_axes: bool = False,
     channel_dependency: str = "full_exact",
@@ -948,12 +955,8 @@ def _compose_window_maps(
     parent_rank = len(parent.shape) if parent.shape is not None else 0
     child_rank = len(op.shape) if op.shape is not None else 0
     if spatial_rank == 0 or parent_rank < spatial_rank or child_rank < spatial_rank:
-        return replace(
-            state,
-            axes=None,
-            taint=ReceptiveFieldStatus.UNKNOWN,
-            notes=notes + (f"{op.label}: window rank is inconsistent with captured shapes",),
-            rule=rule_name,
+        return _unknown_state(
+            state, op.label, "window rank is inconsistent with captured shapes", rule_name, notes
         )
     parent_spatial_start = parent_rank - spatial_rank
     child_spatial_start = child_rank - spatial_rank
@@ -1020,7 +1023,7 @@ def _apply_full(
     state: _InputState,
     result: _RuleResult,
     rule_name: str,
-    notes: tuple[str, ...],
+    notes: _NoteSequence,
 ) -> _InputState:
     """Apply whole-extent dependence on selected parent axes."""
 
@@ -1073,13 +1076,12 @@ def _apply_full(
         # derivable axis map and no explicit surviving_parent_axes obligation.
         # Degrade fail-closed to UNKNOWN instead of crashing a public
         # validation or table query with a bare assertion.
-        return replace(
+        return _unknown_state(
             state,
-            axes=None,
-            taint=ReceptiveFieldStatus.UNKNOWN,
-            notes=notes
-            + (f"{op.label}: rank-changing partial-full relation lacks an explicit axis map",),
-            rule=rule_name,
+            op.label,
+            "rank-changing partial-full relation lacks an explicit axis map",
+            rule_name,
+            notes,
         )
     axes = []
     for old_axis, mapped_axis in zip(state.axes, passthrough.axes):
@@ -1104,19 +1106,13 @@ def _apply_axis_map(
     state: _InputState,
     result: _RuleResult,
     rule_name: str,
-    notes: tuple[str, ...],
+    notes: _NoteSequence,
 ) -> _InputState:
     """Apply an exact registered output-to-parent axis remapping."""
 
     raw_mapping = result.values.get("out_to_parent_axis", {})
     if not isinstance(raw_mapping, Mapping):
-        return replace(
-            state,
-            axes=None,
-            taint=ReceptiveFieldStatus.UNKNOWN,
-            notes=notes + (f"{op.label}: malformed axis_map rule result",),
-            rule=rule_name,
-        )
+        return _unknown_state(state, op.label, "malformed axis_map rule result", rule_name, notes)
     inverse = {int(parent_axis): int(out_axis) for out_axis, parent_axis in raw_mapping.items()}
     selected = result.values.get("selected_parent_axes", ())
     selected_axes = (
@@ -1417,7 +1413,7 @@ def _merge_branch_states(op: Op, branches: Sequence[_BranchState], rule_name: st
         return _BranchState(
             state=replace(
                 state,
-                notes=_unique_notes(state.notes, (neutral_note,)),
+                notes=_merge_notes(state.notes, (neutral_note,), cursor_key=state.io_role),
                 rule=rule_name,
                 merge_seen=True,
             ),
@@ -1425,7 +1421,7 @@ def _merge_branch_states(op: Op, branches: Sequence[_BranchState], rule_name: st
         )
 
     taints = [branch.taint for branch in data_branches if branch.taint is not None]
-    notes = _unique_notes(*(branch.notes for branch in data_branches))
+    notes = _merge_notes(*(b.notes for b in data_branches), cursor_key=data_branches[0].io_role)
     if taints:
         taint = max(taints, key=lambda status: _TAINT_ORDER[status])
         return _BranchState(
@@ -1470,7 +1466,7 @@ def _merge_branch_states(op: Op, branches: Sequence[_BranchState], rule_name: st
             data_branches[0],
             axes=tuple(merged_axes),
             taint=None,
-            notes=notes + tuple(merge_notes),
+            notes=_append_notes(notes, tuple(merge_notes), _active_note_tracker()),
             rule=rule_name,
             batch_axis=batch_axis,
             merge_seen=True,

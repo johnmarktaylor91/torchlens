@@ -3,17 +3,23 @@
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from fractions import Fraction
 from math import ceil, floor
 from typing import TYPE_CHECKING, Any, Literal, cast
 
 from .._utils._display_bounded import short_dataclass_repr
 from ._errors import ReceptiveFieldConfigurationError
+from ._notes import (
+    _append_note,
+    _NoteSequence,
+    _NoteTracker,
+    _unique_notes as _unique_notes,
+)
+from ._types import ReceptiveFieldStatus
 
 if TYPE_CHECKING:
     from .._data_classes.op import Op
-    from ._types import ReceptiveFieldStatus
 
 
 @dataclass(frozen=True)
@@ -80,7 +86,7 @@ class _InputState:
     input_shape: tuple[int, ...]
     axes: tuple[_AxisState, ...] | None
     taint: ReceptiveFieldStatus | None
-    notes: tuple[str, ...]
+    notes: _NoteSequence
     rule: str
     batch_axis: int | None = None
     merge_seen: bool = False
@@ -286,10 +292,23 @@ def _join_axis_kinds(
     return "pointwise"
 
 
-def _unique_notes(*groups: tuple[str, ...]) -> tuple[str, ...]:
-    """Combine provenance notes in stable order without duplicates."""
+def _unknown_state(
+    state: _InputState,
+    op_label: str,
+    reason: str,
+    rule_name: str,
+    notes: _NoteSequence,
+    tracker: _NoteTracker | None = None,
+) -> _InputState:
+    """Return an ``UNKNOWN`` tainted state with ``op_label: reason`` appended."""
 
-    return tuple(dict.fromkeys(note for group in groups for note in group))
+    return replace(
+        state,
+        axes=None,
+        taint=ReceptiveFieldStatus.UNKNOWN,
+        notes=_append_note(notes, f"{op_label}: {reason}", tracker),
+        rule=rule_name,
+    )
 
 
 __all__: list[str] = []

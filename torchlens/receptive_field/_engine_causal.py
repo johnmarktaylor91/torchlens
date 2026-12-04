@@ -37,6 +37,7 @@ from ._engine_geometry import (
     _Mapped,
     _transpose_mapped,
 )
+from ._notes import _append_note, _coerce_notes, _NoteChain, _NoteSequence, _NoteTracker
 from ._rules import _RuleResult
 
 if TYPE_CHECKING:
@@ -93,13 +94,19 @@ def resolve_per_parent(result: _RuleResult, parent: Op) -> _RuleResult:
 
 
 def local_result(
-    op: Op, parent: Op, state: _InputState, result: _RuleResult
-) -> tuple[_RuleResult, tuple[str, ...]]:
+    op: Op,
+    parent: Op,
+    state: _InputState,
+    result: _RuleResult,
+    tracker: _NoteTracker | None = None,
+) -> tuple[_RuleResult, _NoteChain]:
     """Resolve one op's rule result for one parent branch and extend the branch notes."""
 
     if result.kind == "per_parent":
         result = resolve_per_parent(result, parent)
-    notes = state.notes + ((f"{op.label}: {result.note}",) if result.note else ())
+    notes = _coerce_notes(state.notes)
+    if result.note:
+        notes = _append_note(notes, f"{op.label}: {result.note}", tracker)
     if _coordinate_parents(op) != op.parents:
         trace = op.source_trace
         try:
@@ -107,12 +114,12 @@ def local_result(
         except AttributeError:  # Only the bundle readers stamp this marker.
             loaded = False
         if loaded:
-            notes += (_MISSING_COORDINATES,)
+            notes = _append_note(notes, _MISSING_COORDINATES, tracker)
     return result, notes
 
 
 _FULL_UPPER_BOUND = _RuleResult("full", {"axes": "all", "exact": False})
-_Fallback = Callable[["Op", "Op", _InputState, _RuleResult, str, tuple[str, ...]], _InputState]
+_Fallback = Callable[["Op", "Op", _InputState, _RuleResult, str, _NoteSequence], _InputState]
 
 
 def causal_spec(result: _RuleResult, child: Op, parent: Op) -> CausalSpec | None:
@@ -188,7 +195,7 @@ def apply_causal(
     state: _InputState,
     result: _RuleResult,
     rule_name: str,
-    notes: tuple[str, ...],
+    notes: _NoteSequence,
     fallback: _Fallback,
 ) -> _InputState:
     """Apply a causal window on the receptive (input to target) walk.
@@ -225,7 +232,7 @@ def transpose_causal(
     state: _InputState,
     result: _RuleResult,
     rule_name: str,
-    notes: tuple[str, ...],
+    notes: _NoteSequence,
     fallback: _Fallback,
 ) -> _InputState:
     """Transpose a causal window on the projective (target to source) walk."""
