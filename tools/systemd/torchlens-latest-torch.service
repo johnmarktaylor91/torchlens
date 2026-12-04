@@ -1,8 +1,0 @@
-[Unit]
-Description=Dispatch the latest Torch compatibility suite on its daily candidate branch
-
-[Service]
-Type=oneshot
-WorkingDirectory=%h/projects/torchlens
-ExecStart=%h/.local/bin/dispatch-latest-torch
-TimeoutStartSec=10min
