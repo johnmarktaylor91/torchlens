@@ -44,12 +44,13 @@ def _lightning_callback_base() -> type[Any]:
         from lightning.pytorch.callbacks import Callback
     except ImportError as exc:
         try:
-            from pytorch_lightning.callbacks import Callback
+            from pytorch_lightning.callbacks import Callback as StandaloneCallback
         except ImportError:
             raise ImportError(
                 "TorchLens Lightning callbacks require Lightning: install "
                 "torchlens[lightning] (or the standalone pytorch_lightning package)."
             ) from exc
+        return cast(type[Any], StandaloneCallback)
     return cast(type[Any], Callback)
 
 
