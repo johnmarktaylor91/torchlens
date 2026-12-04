@@ -23,6 +23,28 @@ from torchlens import _state
 from torchlens._data_classes.trace import Trace
 from torchlens.bundle import Bundle
 
+_MODULES_BEFORE_TEST = pytest.StashKey[dict[str, ModuleType]]()
+
+
+@pytest.hookimpl(tryfirst=True)
+def pytest_runtest_setup(item: pytest.Item) -> None:
+    """Remember loaded modules before function-scoped fixtures can replace them."""
+    item.stash[_MODULES_BEFORE_TEST] = {
+        name: module
+        for name, module in sys.modules.copy().items()
+        if name == "torchlens" or name.startswith("torchlens.")
+    }
+
+
+@pytest.hookimpl(wrapper=True, tryfirst=True)
+def pytest_runtest_teardown(item: pytest.Item) -> Iterator[None]:
+    """Attribute removed or rebound modules to their owner after fixture cleanup."""
+    yield
+    before = item.stash.get(_MODULES_BEFORE_TEST, {})
+    changed = sorted(name for name, module in before.items() if sys.modules.get(name) is not module)
+    if changed:
+        pytest.fail("Test removed or replaced loaded TorchLens modules: " + ", ".join(changed))
+
 
 def _global_hook_and_mode_depths() -> tuple[int, int, int]:
     """Return the global module-hook counts and the torch-function mode depth."""
