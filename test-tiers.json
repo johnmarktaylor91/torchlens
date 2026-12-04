@@ -5888,14 +5888,14 @@
         "tests/test_torchnative_nan_report.py"
       ],
       "torchlens/_utils/_dispatch_modes.py": [
+        "tests/test_completeness_witness.py",
         "tests/test_deferred_payload_clone.py",
         "tests/test_identity_shims.py",
         "tests/test_lazy_torch_module_reads.py",
         "tests/test_legacy_tensor_constructors.py",
         "tests/test_module_boundary_evidence_side_channel.py",
         "tests/test_r36_cuda_hygiene.py",
-        "tests/test_replay_tolerance_dtype_tripwire.py",
-        "tests/test_scoped_patching_escape_detection.py"
+        "tests/test_replay_tolerance_dtype_tripwire.py"
       ],
       "torchlens/_utils/_display_bounded.py": [
         "tests/test_collapse_segment_prefix.py",
@@ -5992,12 +5992,12 @@
       ],
       "torchlens/_utils/_exception_notes.py": [
         "tests/test_capture_failure_reporting.py",
+        "tests/test_completeness_witness.py",
         "tests/test_framework_filename_verdict_bound.py",
         "tests/test_hon_crash_notes.py",
         "tests/test_structure_only_teaching.py",
         "tests/test_tlspec_runnable_r65_state_metadata_parity.py",
         "tests/test_tlspec_runnable_r67_storage_metadata.py",
-        "tests/test_torch_compat.py",
         "tests/test_w1f3_observer_failopen.py"
       ],
       "torchlens/_utils/_foreign_data_replay.py": [
@@ -10488,9 +10488,9 @@
       ],
       "torchlens/backends/torch/_function_epilogue.py": [
         "tests/test_autograd_function_saved_output_census.py",
+        "tests/test_completeness_witness.py",
         "tests/test_foreign_kernel_boundary.py",
         "tests/test_framework_filename_verdict_bound.py",
-        "tests/test_hop_cond_closure_params.py",
         "tests/test_structure_only_teaching.py",
         "tests/test_tlspec_runnable_r65_state_metadata_parity.py",
         "tests/test_tlspec_runnable_r67_storage_metadata.py",
