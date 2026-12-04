@@ -4638,7 +4638,7 @@
         "tests/test_capture_outcome_gates.py",
         "tests/test_op_columns.py",
         "tests/test_perf_gate.py",
-        "tests/test_perf_gate_wiring.py",
+        "tests/test_prelanding_gate.py",
         "tests/test_quickstart_ladder.py",
         "tests/test_refusal_gate_codes.py"
       ],
@@ -8033,7 +8033,7 @@
         "tests/test_agent_surface_refusals.py",
         "tests/test_agent_surface_registry.py",
         "tests/test_agent_surface_schemas.py",
-        "tests/test_obs_substrate_artifact.py",
+        "tests/test_ci_lock_artifact.py",
         "tests/test_report_honesty_mcp.py",
         "tests/test_tiers_artifact.py",
         "tests/test_w051_agent_cli.py"
