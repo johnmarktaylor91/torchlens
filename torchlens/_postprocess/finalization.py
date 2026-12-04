@@ -78,6 +78,7 @@ from ._multipass_params import pass_param_addresses, union_multipass_params
 from ._pre_hook_provenance import _pre_hook_provenance_for_call
 from ._root_module_log import (
     _recorded_root_calls,
+    _resolve_call_parent_pass,
     _root_address_children,
     _root_call_build_inputs,
     _root_call_children,
@@ -203,7 +204,10 @@ def _finalize_param_logs(self: "Trace") -> None:
 
 
 def _build_root_module_log(
-    self: "Trace", pass_dict: dict[str, "ModuleCall"], mbd: dict[str, Any]
+    self: "Trace",
+    pass_dict: dict[str, "ModuleCall"],
+    mbd: dict[str, Any],
+    _call_build_inputs: tuple[dict[str, str], dict[str, list[str]]] | None = None,
 ) -> "Module":
     """Build the root Module ("self") representing the model itself.
 
@@ -213,12 +217,10 @@ def _build_root_module_log(
     root's forward ran undecorated (a plain module root), else the recorded
     ``self:1`` .. ``self:N`` of a bound-method root called N times.
     """
-
     module_metadata = cast(dict[str, dict[str, Any]], self._module_capture_ws.module_metadata)
     root_meta = module_metadata.get("self", {})
     root_layers = list(self._layer_logs.keys())
     recorded_calls = _recorded_root_calls(mbd)
-
     root_param_dict = {pl.address: pl for pl in self._param_logs}
     root_params = ParamAccessor(root_param_dict)
     root_num_params = sum(pl.num_params for pl in self._param_logs)
@@ -226,27 +228,25 @@ def _build_root_module_log(
     root_num_frozen = sum(pl.num_params for pl in self._param_logs if not pl.is_trainable)
     root_fsize = Bytes(sum(int(pl.param_memory) for pl in self._param_logs))
     address_children = _root_address_children(root_meta, mbd)
-
     root_ops: dict[int, ModuleCall] = {}
-    # The labels are the calls' own string objects (the synthesized call's literal below), so
-    # the saved metadata pickles each label once and refers back to it.
+    # Call labels reuse the calls' own strings so pickle writes each label once.
     root_call_labels = ["self:1"]
     if recorded_calls:
-        child_to_parent, input_layers_by_call = _root_call_build_inputs(self, mbd)
+        build_inputs = _call_build_inputs or _root_call_build_inputs(self, mbd)
         root_ops, root_call_labels = _build_submodule_call_logs(
             self,
             "self",
             recorded_calls,
             pass_dict,
             mbd,
-            child_to_parent,
+            build_inputs[0],
             all_addresses=list(root_meta.get("all_addresses", ["self"])),
             module_class=root_meta.get("cls"),
-            pass_input_layers_by_call=input_layers_by_call,
+            pass_input_layers_by_call=build_inputs[1],
+            _top_level_module_ops=frozenset(),
         )
         for root_call in root_ops.values():
             root_call.call_parent = None  # the root's own calls have no calling module
-
     root_module = Module(
         address="self",
         all_addresses=root_meta.get("all_addresses", ["self"]),
@@ -462,6 +462,7 @@ def _build_submodule_call_logs(
     all_addresses: list[str] | None = None,
     module_class: type[torch.nn.Module] | None = None,
     pass_input_layers_by_call: dict[str, list[str]] | None = None,
+    _top_level_module_ops: set[str] | frozenset[str] | None = None,
 ) -> tuple[dict[int, "ModuleCall"], list[str]]:
     """Build ModuleCall objects for all ops of a single submodule.
 
@@ -501,10 +502,9 @@ def _build_submodule_call_logs(
         # Call children for this pass
         call_children_pass = list(mbd["module_pass_children"].get(call_label, []))
 
-        # Call parent for this pass: look up from pre-computed reverse mapping
-        call_parent_pass = _child_to_parent_pass.get(call_label) if _child_to_parent_pass else None
-        if call_parent_pass is None and call_label in mbd["top_level_module_ops"]:
-            call_parent_pass = "self:1"
+        call_parent_pass, _top_level_module_ops = _resolve_call_parent_pass(
+            call_label, mbd, _child_to_parent_pass, _top_level_module_ops
+        )
 
         pre_hook_provenance = _pre_hook_provenance_for_call(self, call_label)
         module_call_log = ModuleCall(
@@ -564,11 +564,13 @@ def _resolve_call_hierarchy(
     Returns:
         Tuple of (call_children_all: list of addresses, call_parent_addr or None).
     """
-    call_children_all = []
+    call_children_all: list[str] = []
+    call_children_seen: set[str] = set()
     for module_call_log in ops.values():
         for child_call_label in module_call_log.call_children:
             cc_addr = child_call_label.rsplit(":", 1)[0]
-            if cc_addr not in call_children_all:
+            if cc_addr not in call_children_seen:
+                call_children_seen.add(cc_addr)
                 call_children_all.append(cc_addr)
 
     call_parent_addr = None
@@ -644,23 +646,14 @@ def _build_module_logs(self: "Trace") -> None:
     pass_dict: dict[str, ModuleCall] = {}  # "addr:pass" -> ModuleCall
     module_order = []  # ordered by first appearance
 
-    root_module = _build_root_module_log(self, pass_dict, mbd)
+    _child_to_parent_pass, _pass_input_layers_by_call = _root_call_build_inputs(self, mbd)
+    root_module = _build_root_module_log(
+        self,
+        pass_dict,
+        mbd,
+        _call_build_inputs=(_child_to_parent_pass, _pass_input_layers_by_call),
+    )
     module_dict["self"] = root_module
-    # Pre-compute reverse mapping: child_call_label -> parent_call_label
-    _child_to_parent_pass = {}
-    for parent_call_label, children in mbd["module_pass_children"].items():
-        for child_label in children:
-            _child_to_parent_pass[child_label] = parent_call_label
-
-    # Pre-compute input layers for each module call.  Large traces may have
-    # tens of thousands of ModuleCalls; scanning every Op once per call is
-    # quadratic and dominates validation postprocessing.
-    _pass_input_layers_by_call: dict[str, list[str]] = defaultdict(list)
-    for te in self._layer_list:
-        # Iterate the fed-call fact directly; the old
-        # ``module_call_stack`` emptiness guard was an enter-lane proxy.
-        for call_label in te._module_context_input_to_module_calls:
-            _pass_input_layers_by_call[call_label].append(te.layer_label)
 
     # --- Build root Module ("self") ---
     module_order.append(root_module)
@@ -722,6 +715,7 @@ def _build_module_logs(self: "Trace") -> None:
             all_addresses=all_addresses,
             module_class=meta.get("cls"),
             pass_input_layers_by_call=_pass_input_layers_by_call,
+            _top_level_module_ops=frozenset(),
         )
         call_children_all, call_parent_addr = _resolve_call_hierarchy(ops)
         param_info = _build_module_param_info(self, address, mbd, _buffer_layers_by_module)

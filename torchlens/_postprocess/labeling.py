@@ -33,6 +33,7 @@ from ..intervention._types import ParentRef
 from ._conditional_child_rename import _rename_children_by_cond, _rename_conditional_child_views
 from ._label_rename import _rename_label_dataclass, _rename_replay_fields
 from ._module_containment import _log_module_hierarchy_info_for_layer
+from ._root_module_log import _populate_module_children, _populate_top_level_modules
 
 if TYPE_CHECKING:
     from .._data_classes.trace import Trace
@@ -375,27 +376,8 @@ def _finalize_output_compute_indexs(self: "Trace") -> None:
 def _build_module_hierarchy_dicts(self: "Trace") -> None:
     """Derive top_level_modules and module_children from their pass-level counterparts."""
     mbd = self._module_capture_ws.module_build_data
-    for module in mbd["top_level_module_ops"]:
-        module_no_pass = module.rsplit(":", 1)[0]
-        if module_no_pass == "self":
-            # A bound-method root's owner call: the modules it called directly
-            # are the top-level modules, as under a plain trace of the owner.
-            for child in mbd["module_pass_children"].get(module, []):
-                child_no_pass = child.rsplit(":", 1)[0]
-                if child_no_pass not in mbd["top_level_modules"]:
-                    mbd["top_level_modules"].append(child_no_pass)
-            continue
-        if module_no_pass not in mbd["top_level_modules"]:
-            mbd["top_level_modules"].append(module_no_pass)
-
-    for module_parent, module_children in mbd["module_pass_children"].items():
-        module_parent_nopass = module_parent.rsplit(":", 1)[0]
-        for module_child in module_children:
-            module_child_nopass = module_child.rsplit(":", 1)[0]
-            if module_child_nopass == module_parent_nopass:
-                continue
-            if module_child_nopass not in mbd["module_children"][module_parent_nopass]:
-                mbd["module_children"][module_parent_nopass].append(module_child_nopass)
+    _populate_top_level_modules(mbd)
+    _populate_module_children(mbd)
 
 
 # Fields in Op that contain raw labels needing rename.
