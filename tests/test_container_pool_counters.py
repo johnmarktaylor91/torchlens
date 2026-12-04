@@ -135,3 +135,14 @@ def test_pooling_releases_repeated_content_keys(monkeypatch: Any) -> None:
     assert rows is not None
     assert rows[0][0].__class__ is PooledCell
     assert all(row[0] is rows[0][0] for row in rows)
+
+
+def test_field_selector_visits_existing_sanctioned_columns_once() -> None:
+    """Repeated or absent field ids preserve the physical sweep of selected columns."""
+    store = _store([[["same"], ["keep"], ["last"]] for _ in range(3)])
+    op_mod._pool_container_cells([(store, iter((0, 0, -1, 99)))], {})
+    rows = store.rows_building()
+    assert rows is not None
+    assert isinstance(rows[0][0], PooledCell)
+    assert all(row[0] is rows[0][0] for row in rows)
+    assert all(row[1:] == [["keep"], ["last"]] for row in rows)

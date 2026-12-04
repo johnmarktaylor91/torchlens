@@ -127,7 +127,11 @@ def _container_rows(stores: list[tuple[Any, Any]]) -> Iterator[tuple[Any, int, l
         rows = store.rows_building()
         if not rows:
             continue
-        indices = _sweep_columns(rows, _SWEEP_CELL_CLASSES, _GET_CLASS) if fids is None else fids
+        indices = (
+            _sweep_columns(rows, _SWEEP_CELL_CLASSES, _GET_CLASS)
+            if fids is None
+            else [fid for fid in range(len(rows[0])) if fid in fids]
+        )
         kind_store = store if fids is None else None
         for row_idx, row in enumerate(rows):
             yield kind_store, row_idx, row, indices
