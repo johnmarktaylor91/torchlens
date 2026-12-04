@@ -41,7 +41,6 @@ from ._engine_geometry import (
     _join_axis_kinds,
     _Mapped,
     _select_full_axes,
-    _unknown_state as _build_unknown_state,
 )
 from ._engine_revision import _graph_revision, _operation_is_live
 from ._errors import ReceptiveFieldConfigurationError
@@ -471,7 +470,13 @@ def _unknown_state(
 ) -> _InputState:
     """Return an ``UNKNOWN`` tainted state using the active solve's note tracker."""
 
-    return _build_unknown_state(state, op_label, reason, rule_name, notes, _active_note_tracker())
+    return replace(
+        state,
+        axes=None,
+        taint=ReceptiveFieldStatus.UNKNOWN,
+        notes=_op_note(notes, op_label, reason),
+        rule=rule_name,
+    )
 
 
 class _geometry_memo:

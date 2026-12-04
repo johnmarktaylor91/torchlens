@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from fractions import Fraction
 from math import ceil, floor
 from typing import TYPE_CHECKING, Any, Literal, cast
@@ -11,15 +11,13 @@ from typing import TYPE_CHECKING, Any, Literal, cast
 from .._utils._display_bounded import short_dataclass_repr
 from ._errors import ReceptiveFieldConfigurationError
 from ._notes import (
-    _append_note,
     _NoteSequence,
-    _NoteTracker,
     _unique_notes as _unique_notes,
 )
-from ._types import ReceptiveFieldStatus
 
 if TYPE_CHECKING:
     from .._data_classes.op import Op
+    from ._types import ReceptiveFieldStatus
 
 
 @dataclass(frozen=True)
@@ -290,25 +288,6 @@ def _join_axis_kinds(
     if "windowed" in kinds:
         return "windowed"
     return "pointwise"
-
-
-def _unknown_state(
-    state: _InputState,
-    op_label: str,
-    reason: str,
-    rule_name: str,
-    notes: _NoteSequence,
-    tracker: _NoteTracker | None = None,
-) -> _InputState:
-    """Return an ``UNKNOWN`` tainted state with ``op_label: reason`` appended."""
-
-    return replace(
-        state,
-        axes=None,
-        taint=ReceptiveFieldStatus.UNKNOWN,
-        notes=_append_note(notes, f"{op_label}: {reason}", tracker),
-        rule=rule_name,
-    )
 
 
 __all__: list[str] = []

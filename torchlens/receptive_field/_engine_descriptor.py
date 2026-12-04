@@ -26,36 +26,9 @@ if TYPE_CHECKING:
     from .._data_classes.op import Op
 
 
-def _make_descriptor(
-    op: Op,
-    state: _InputState,
-    *,
-    axis_roles: GridLayout,
-    axes: tuple[ReceptiveFieldAxis, ...] | None,
-    status: ReceptiveFieldStatus,
-    alignment: ReceptiveFieldAlignment,
-    batch_coupled: bool,
-    notes: _NoteSequence,
-    direction: ReceptiveFieldDirection,
-    unit_shape: tuple[int, ...],
-) -> ReceptiveField:
-    """Build a :class:`ReceptiveField` keeping structurally shared notes unmaterialized."""
+def _with_notes(descriptor: ReceptiveField, notes: _NoteSequence) -> ReceptiveField:
+    """Attach shared solve notes without flattening them at construction time."""
 
-    descriptor = ReceptiveField(
-        op_label=op.label,
-        io_role=state.io_role,
-        input_op_label=state.input_op_label,
-        input_shape=state.input_shape,
-        axis_roles=axis_roles,
-        axes=axes,
-        status=status,
-        alignment=alignment,
-        batch_coupled=batch_coupled,
-        rule=state.rule,
-        notes=(),
-        direction=direction,
-        unit_shape=unit_shape,
-    )
     if (isinstance(notes, _NoteChain) and notes.length > 0) or (
         not isinstance(notes, _NoteChain) and bool(notes)
     ):
@@ -78,18 +51,22 @@ def _tainted_descriptor(
         source="derived",
         provenance=(op.label,) * len(state.input_shape),
     )
-    return _make_descriptor(
-        op,
-        state,
+    descriptor = ReceptiveField(
+        op_label=op.label,
+        io_role=state.io_role,
+        input_op_label=state.input_op_label,
+        input_shape=state.input_shape,
+        rule=state.rule,
         axis_roles=layout,
         axes=None,
         status=status,
         alignment=ReceptiveFieldAlignment.NOT_APPLICABLE,
         batch_coupled=False,
-        notes=state.notes,
+        notes=(),
         direction=direction,
         unit_shape=unit_shape,
     )
+    return _with_notes(descriptor, state.notes)
 
 
 def _descriptor(
@@ -129,18 +106,22 @@ def _descriptor(
     notes = state.notes
     if batch_coupled and status == ReceptiveFieldStatus.UPPER_BOUND:
         notes = _append_note(notes, f"{op.label}: batch coupling prevents an exact descriptor")
-    return _make_descriptor(
-        op,
-        state,
+    descriptor = ReceptiveField(
+        op_label=op.label,
+        io_role=state.io_role,
+        input_op_label=state.input_op_label,
+        input_shape=state.input_shape,
+        rule=state.rule,
         axis_roles=layout,
         axes=public_axes,
         status=status,
         alignment=alignment,
         batch_coupled=batch_coupled,
-        notes=notes,
+        notes=(),
         direction=direction,
         unit_shape=unit_shape,
     )
+    return _with_notes(descriptor, notes)
 
 
 def _public_axis(axis_index: int, extent: int, state: _AxisState, op: Op) -> ReceptiveFieldAxis:
