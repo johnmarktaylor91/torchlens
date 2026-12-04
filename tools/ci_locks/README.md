@@ -39,3 +39,18 @@ python tools/ci_locks/generate_locks.py resolve --all --jobs 4
 - `weekly.yml`'s `netron-latest-drift` pins its base test environment while
   excluding `netron` from its lock so the drift canary continues to track
   newest `netron`.
+
+## Daily refresh and failure handling
+
+Each day the scheduler runs `scripts/dispatch_latest_torch.sh`. It advances
+`wip/latest-torch` to the published main commit with a fast-forward push and
+dispatches `latest-torch.yml` there. This preserves a red status, the failed
+test logs, JUnit artifacts and executed-test floors for a failing canary.
+The scheduled failure monitor routes that run to the project lead the same day.
+
+The scheduler then runs `scripts/refresh_ci_locks.sh`. The resolver workflow
+produces a complete candidate lock archive from that same commit. When versions
+change, the coordinator tests the proposed files on a dedicated candidate branch
+using Nightly and both Weekly selections. A failed test goes to the project lead
+with its run ID. A successful candidate must also pass the regular pre-landing
+gate and still be based on current main before the landing command can promote it.
