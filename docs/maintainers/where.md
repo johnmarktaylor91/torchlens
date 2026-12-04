@@ -5,7 +5,7 @@ renaming a module and commit the result. Each row is a module's first docstring 
 so a wrong row is fixed in the module's docstring, not here. The index follows the tree:
 a package move shows up on the next run with no edit to the generator.
 
-90 packages, 1901 modules, 743448 lines, 0 modules without a docstring.
+90 packages, 1901 modules, 743455 lines, 0 modules without a docstring.
 
 ## Packages
 
@@ -64,7 +64,7 @@ a package move shows up on the next run with no edit to the generator.
 | `torchlens.backends.paddle` | Paddle backend. | 24 | 9037 |
 | `torchlens.backends.tf` | TensorFlow backend exports. | 28 | 11106 |
 | `torchlens.backends.tinygrad` | tinygrad backend. | 22 | 7039 |
-| `torchlens.backends.torch` | Torch backend implementation package for TorchLens capture. | 140 | 59559 |
+| `torchlens.backends.torch` | Torch backend implementation package for TorchLens capture. | 140 | 59566 |
 | `torchlens.bridge` | External-tool bridge namespace. | 28 | 8876 |
 | `torchlens.bridge.lit` | LIT (Google PAIR Language Interpretability Tool) bridge. | 6 | 2741 |
 | `torchlens.bundle` | Single Bundle type for intervention-ready TorchLens model logs. | 28 | 9426 |
@@ -1612,7 +1612,7 @@ tinygrad backend. (22 modules, 7039 lines)
 
 ### `torchlens.backends.torch`
 
-Torch backend implementation package for TorchLens capture. (140 modules, 59559 lines)
+Torch backend implementation package for TorchLens capture. (140 modules, 59566 lines)
 
 | Module | What it holds | Lines |
 | --- | --- | ---: |
@@ -1629,7 +1629,7 @@ Torch backend implementation package for TorchLens capture. (140 modules, 59559 
 | `_callable_location` | Lazy source location of the user callable a transform boundary op wraps. | 50 |
 | `_completeness_audited` | Audited expected-opaque boundaries of the aten-dispatch completeness witness. | 129 |
 | `_completeness_boundaries` | Audited wrapper boundaries and input sites. | 352 |
-| `_completeness_cross_thread` | Cross-thread and scalar escape observation. | 477 |
+| `_completeness_cross_thread` | Cross-thread and scalar escape observation. | 499 |
 | `_completeness_dispatch` | Dispatch census and runnable-ledger processing. | 771 |
 | `_completeness_dispatch_names` | Dispatch operator naming and callsite helpers. | 679 |
 | `_completeness_escape_state` | Host-escape state and caller authorization. | 416 |
@@ -1638,7 +1638,7 @@ Torch backend implementation package for TorchLens capture. (140 modules, 59559 
 | `_completeness_metadata` | Input and state metadata witness bookkeeping. | 774 |
 | `_completeness_origins` | Tensor-origin classification and propagation. | 524 |
 | `_completeness_patches` | Scoped tensor and metadata observer patches. | 751 |
-| `_completeness_storage` | Storage observation and scalar-escape helpers. | 866 |
+| `_completeness_storage` | Storage observation and scalar-escape helpers. | 851 |
 | `_completeness_types` | State and value types shared by completeness-witness slices. | 311 |
 | `_consumer_kind` | Raise-time branch-kind classification for a scalar escape. | 66 |
 | `_escape_detection_fields` | Field table copying escape/completeness diagnostics from a trace onto a fastlog recording. | 33 |
