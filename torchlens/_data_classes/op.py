@@ -101,7 +101,7 @@ from ._op_aten import OpAtenMixin
 from ._op_container_census import (  # noqa: F401  (re-exported for the pooling tests)
     _EMPTY_CONTAINER_POOL_KEYS,
     _census_container_cells,
-    _container_sites,
+    _container_rows,
     _count_container_ids,
 )
 from ._op_dedup import (  # noqa: F401  (re-exported for backends.torch importers)
@@ -631,27 +631,36 @@ def _pool_container_cells(
     # Only nonempty keys need an occurrence count. Cells themselves stay in
     # their stores throughout both walks, avoiding graph-sized lists of sites.
     counts: dict[Any, int] = {}
-    for _, _, row, fid in _container_sites(stores):
-        value = row[fid]
-        if value or value.__class__ is defaultdict:
-            key = _unaliased_pool_key(value, aliases)
-            if key is not None:
-                counts[key] = counts.get(key, 0) + 1
-    for store, index, row, fid in _container_sites(stores):
-        value = row[fid]
-        if id(value) in aliases:
-            continue
-        key = _unaliased_pool_key(value, aliases)
-        if key is not None and (not value or counts.get(key, 0) >= 3):
-            cell = container_pool.get(key)
-            if cell is None:
-                cell = container_pool[key] = PooledCell.from_value(value)
-            row[fid] = cell
-        elif store is not None and value.__class__ is list and len(value) == 1:
-            element = value[0]
-            if element.__class__ is str:
-                row[fid] = element
-                store.register_compacted_singleton(index, fid, element)
+    for _, _, row, indices in _container_rows(stores):
+        for fid in indices:
+            value = row[fid]
+            cls = value.__class__
+            if cls is defaultdict or ((cls is list or cls is set or cls is dict) and value):
+                key = _unaliased_pool_key(value, aliases)
+                if key is not None:
+                    counts[key] = counts.get(key, 0) + 1
+    for store, index, row, indices in _container_rows(stores):
+        for fid in indices:
+            value = row[fid]
+            cls = value.__class__
+            if cls is not dict and cls is not list and cls is not set and cls is not defaultdict:
+                continue
+            if id(value) in aliases:
+                continue
+            if not value and cls is not defaultdict:
+                key = _EMPTY_CONTAINER_POOL_KEYS[cls]
+            else:
+                key = _unaliased_pool_key(value, aliases)
+            if key is not None and (not value or counts.get(key, 0) >= 3):
+                cell = container_pool.get(key)
+                if cell is None:
+                    cell = container_pool[key] = PooledCell.from_value(value)
+                row[fid] = cell
+            elif store is not None and cls is list and len(value) == 1:
+                element = value[0]
+                if element.__class__ is str:
+                    row[fid] = element
+                    store.register_compacted_singleton(index, fid, element)
 
 
 def _unaliased_pool_key(value: Any, aliases: set[int]) -> Any:
@@ -659,8 +668,6 @@ def _unaliased_pool_key(value: Any, aliases: set[int]) -> Any:
 
     if id(value) in aliases:
         return None
-    if not value and value.__class__ is not defaultdict:
-        return _EMPTY_CONTAINER_POOL_KEYS[value.__class__]
     visited_ids: list[int] = []
     key = _container_pool_key(value, 0, visited_ids)
     return key if aliases.isdisjoint(visited_ids) else None

@@ -120,8 +120,8 @@ def _census_container_cells(stores: list[tuple[Any, Any]]) -> set[int]:
     return {oid for oid, count in id_counts.items() if count > 1}
 
 
-def _container_sites(stores: list[tuple[Any, Any]]) -> Iterator[tuple[Any, int, list[Any], int]]:
-    """Yield each eligible location, in store order, without retaining prior rows."""
+def _container_rows(stores: list[tuple[Any, Any]]) -> Iterator[tuple[Any, int, list[Any], Any]]:
+    """Yield each building row and its eligible columns once per walk."""
 
     for store, fids in stores:
         rows = store.rows_building()
@@ -130,7 +130,4 @@ def _container_sites(stores: list[tuple[Any, Any]]) -> Iterator[tuple[Any, int, 
         indices = _sweep_columns(rows, _SWEEP_CELL_CLASSES, _GET_CLASS) if fids is None else fids
         kind_store = store if fids is None else None
         for row_idx, row in enumerate(rows):
-            for fid in indices:
-                cls = row[fid].__class__
-                if cls is dict or cls is list or cls is set or cls is defaultdict:
-                    yield kind_store, row_idx, row, fid
+            yield kind_store, row_idx, row, indices
