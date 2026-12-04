@@ -69,3 +69,16 @@ def test_file_shards_execute_every_original_batch_once(tmp_path: Path, monkeypat
         )
     assert batches == files[::2] + files[1::2]
     assert sorted(batches) == files
+
+
+def test_allocator_settings_apply_only_to_named_singleton(monkeypatch) -> None:
+    runner = _load_runner()
+    node = "tests/test_model.py::test_large"
+    monkeypatch.setenv("PYTHONHASHSEED", "53")
+    env = runner.allocator_environment(node, (node,))
+    assert env["PYTHONHASHSEED"] == "53"
+    assert env["MALLOC_ARENA_MAX"] == "2"
+    assert env["MALLOC_MMAP_THRESHOLD_"] == env["MALLOC_TRIM_THRESHOLD_"] == "131072"
+    assert runner.allocator_environment(node, ("tests/test_other.py",)) is None
+    assert runner.allocator_environment(node, (node, "tests/test_other.py")) is None
+    assert runner.allocator_environment(None, (node,)) is None

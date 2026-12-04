@@ -33,6 +33,7 @@ Usage::
 from __future__ import annotations
 
 import argparse
+import os
 import subprocess
 import sys
 import xml.etree.ElementTree as ElementTree
@@ -224,6 +225,19 @@ def parse_file_batch_sizes(specs: list[str]) -> dict[str, int]:
     return overrides
 
 
+def allocator_environment(node_id: str | None, args: tuple[str, ...]) -> dict[str, str] | None:
+    """Release large freed allocations promptly for the selected isolated Linux test."""
+
+    if args != (node_id,):
+        return None
+    return {
+        **os.environ,
+        "MALLOC_ARENA_MAX": "2",
+        "MALLOC_TRIM_THRESHOLD_": "131072",
+        "MALLOC_MMAP_THRESHOLD_": "131072",
+    }
+
+
 def run_sharded(
     roots: list[str],
     markexpr: str,
@@ -233,6 +247,7 @@ def run_sharded(
     max_batch_size: int,
     file_batch_sizes: dict[str, int] | None = None,
     file_shard: tuple[int, int] = (1, 1),
+    trim_allocator_for: str | None = None,
 ) -> int:
     """Run the marker selection in small batches per file and merge the reports.
 
@@ -284,6 +299,7 @@ def run_sharded(
                 f"--junitxml={report_path}",
                 *extra_pytest_args,
             ],
+            env=allocator_environment(trim_allocator_for, unit.args),
             check=False,
         )
         if result.returncode != 0:
@@ -351,6 +367,11 @@ def main(argv: list[str]) -> int:
         metavar=("INDEX", "COUNT"),
         help="Run one disjoint shard of the sorted file list (1-based)",
     )
+    parser.add_argument(
+        "--trim-allocator-for",
+        metavar="NODEID",
+        help="Use eager glibc release for this singleton batch",
+    )
     args = parser.parse_args(argv)
     if args.max_batch_size < 1:
         parser.error("--max-batch-size must be >= 1")
@@ -367,6 +388,7 @@ def main(argv: list[str]) -> int:
         args.max_batch_size,
         file_batch_sizes,
         tuple(args.file_shard),
+        args.trim_allocator_for,
     )
 
 

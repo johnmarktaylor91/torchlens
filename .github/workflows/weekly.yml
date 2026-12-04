@@ -176,12 +176,15 @@ jobs:
           # Resource trace: when the host shuts the runner down mid-step, the last
           # lines show memory and disk headroom just before it happened.
           ( while true; do echo "[resources $(date -u +%H:%M:%S)] mem: $(free -m | awk '/^Mem:/{print $3 " used / " $7 " available MB"}') disk: $(df -h / | awk 'NR==2{print $4 " free"}')"; sleep 60; done ) &
+          # RetinaNet renders before validating the full two-image capture. Return
+          # freed render allocations to the OS before the automatic RAM probe.
           python scripts/run_pytest_per_file_sharded.py tests/ \
             --marker "slow and not rare and not big_memory" \
             --junit-dir "${{ runner.temp }}/weekly-slow-per-file" \
             --combined-junit "${{ runner.temp }}/junit/weekly-slow-${SHARD}.junit.xml" \
             --file-shard "$SHARD" 2 \
             --max-batch-size 20 \
+            --trim-allocator-for tests/test_real_world_models.py::test_retinanet_resnet50_eval \
             --file-batch-size tests/test_real_world_models.py=1
           echo "weekly-slow-${SHARD}.junit.xml 1" >> "${{ runner.temp }}/junit/legs.floor"
 
