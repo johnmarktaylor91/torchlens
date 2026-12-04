@@ -30,7 +30,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: "${{ github.workflow }}-${{ github.ref }}-${{ github.event.schedule }}"
+  group: "${{ github.workflow }}-${{ github.ref }}-${{ github.event.schedule }}-${{ inputs.large_graphs || false }}"
   cancel-in-progress: false
 
 jobs:
@@ -600,17 +600,7 @@ jobs:
           uv pip check
 
       - name: Run the large-graph ladder
-        # Serial on purpose: each case already needs most of the runner's
-        # memory, so parallel workers would only trade a slow pass for an OOM.
-        run: |
-          pytest tests/test_large_graphs.py -m rare -p no:randomly --tb=short \
-            --junitxml="${{ runner.temp }}/junit/large-graphs.junit.xml"
-
-      - name: Declare the executed-test floor (large-graph ladder)
-        # Eight opt-in cases (100k/250k/1M capture, 100k/250k validation,
-        # 100k/250k/1M rank layout) plus the ungated rare ladder below them;
-        # the floor catches the opt-in silently not taking effect.
-        run: echo "large-graphs.junit.xml 8" >> "${{ runner.temp }}/junit/legs.floor"
+        run: bash scripts/run_large_graph_ladder.sh hosted "${{ runner.temp }}/junit"
 
       - name: Upload junit and executed-test floors
         if: ${{ !cancelled() }}

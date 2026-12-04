@@ -160,6 +160,7 @@ class TestRandomGraphModel:
     @requires_large_graph_opt_in
     @pytest.mark.slow
     @pytest.mark.rare
+    @pytest.mark.big_memory
     def test_250k_nodes(self) -> None:
         """A 250k-node target lands near the requested scale."""
 
@@ -170,6 +171,7 @@ class TestRandomGraphModel:
     @requires_large_graph_opt_in
     @pytest.mark.slow
     @pytest.mark.rare
+    @pytest.mark.big_memory
     def test_1m_nodes(self) -> None:
         """A 1M-node target lands near the requested scale."""
 
@@ -200,6 +202,7 @@ class TestRandomGraphModel:
     @requires_large_graph_opt_in
     @pytest.mark.slow
     @pytest.mark.rare
+    @pytest.mark.big_memory
     def test_validation_100k(self) -> None:
         """Validation succeeds for a 100k-node random model."""
 
@@ -216,6 +219,7 @@ class TestRandomGraphModel:
     )
     @pytest.mark.slow
     @pytest.mark.rare
+    @pytest.mark.big_memory
     def test_validation_250k(self) -> None:
         """Validation for 250k-node random models is manual-only."""
 
