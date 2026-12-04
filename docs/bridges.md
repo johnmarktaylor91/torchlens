@@ -17,9 +17,11 @@ Two kinds of tool need no connector at all. Plain tensors and tables (every
 saved activation is a `torch.Tensor`; `tl.export.csv` and `tl.export.parquet`
 write tables) go straight into scikit-learn, pandas or numpy. Tools that are
 alternative ways into a network rather than consumers of its record, such as
-TransformerLens, nnsight's live tracer (its offline connector is listed below), pyvene and torchview, have no
-connector; TorchLens's `torchlens.mechinterp` kit is modelled on
-TransformerLens's and is documented in [the mech-interp reference](reference/mechinterp.md).
+TransformerLens, nnsight, pyvene and torchview, have no connector.
+TorchLens's `torchlens.mechinterp` kit is modelled on TransformerLens's and is
+documented in [the mech-interp reference](reference/mechinterp.md). For
+nnsight, [Coming from nnsight](migration/from_nnsight.md) shows the same tasks
+side by side and how to trace the module an nnsight wrapper holds.
 
 The examples below each run on a small model in a fresh interpreter. The
 `model`, `x` and `trace` names are shared across them:
@@ -270,17 +272,6 @@ TorchLens-captured activations exposed as embedding fields.
   LIT dataset and `tl.bridge.lit.layout()` a layout.
 - Extra: `lit`. Full guide: [LIT bridge](reference/lit_bridge.md).
 
-### nnsight
-
-[ndif-team/nnsight](https://github.com/ndif-team/nnsight). Normalises a
-cached nnsight-style trace (a mapping, an object with `to_dict()`, or an
-object with `nodes`) into a stable TorchLens payload for side-by-side
-inspection. A live nnsight tracer is refused with a `TypeError` naming the
-accepted shapes.
-
-- `tl.bridge.nnsight.from_trace(trace)`.
-- Extra: none (offline).
-
 ## Hugging Face, training loops and compiled code
 
 ### Hugging Face transformers and timm
@@ -306,7 +297,8 @@ resolving the tokenizer or processor for you.
 Watches a training run from inside the framework's own callback slot, with
 the framework's global step as the step source.
 
-- `torchlens.trackers.HFTrainerWatchCallback(to=...)` and
+- After `import torchlens.trackers` (`import torchlens` alone does not load
+  it), `torchlens.trackers.HFTrainerWatchCallback(to=...)` and
   `torchlens.trackers.LightningWatchCallback(to=...)` stream per-step
   statistics to a sink (`TensorBoardSink`, `WandbSink`, `MLflowSink`, `CometSink`, `JSONLSink`).
 - `tl.callbacks.lightning.LayerProfilerCallback` is a different tool: a
@@ -437,7 +429,7 @@ megabyte dump.
 [xwying/torchshow](https://github.com/xwying/torchshow). Familiar one-line
 tensor summaries and image plots over TorchLens objects.
 
-- `tl.compat.lovely(obj)` and `tl.compat.torchshow.show(obj)`.
+- `tl.compat.lovely.lovely(obj)` and `tl.compat.torchshow.show(obj)`.
 - Extra: `viz`.
 
 ### Hugging Face Hub
@@ -485,7 +477,7 @@ server never runs model code or writes files.
 
 Connectors on this page, by external tool: Captum, SAELens, SHAP,
 pytorch-grad-cam, inseq, rsatoolbox, Brain-Score, xarray, steering-vectors,
-repeng, dialz, pyreft, LIT, nnsight, Hugging Face transformers and timm, Hugging Face
+repeng, dialz, pyreft, LIT, Hugging Face transformers and timm, Hugging Face
 Trainer, PyTorch Lightning, torchextractor, depyf, the PyTorch profiler,
 Netron, Model Explorer, TensorBoard, Weights & Biases, MLflow, Aim,
 speedscope and the other profiler-trace viewers (Chrome tracing, Perfetto,

@@ -76,7 +76,7 @@ The lists below are in the order most people want them: see one site, edit it, t
 
 ## Connectors and migration
 
-- [Connectors to other tools](../bridges.md): SAELens, steering-vectors, repeng, dialz, nnsight, inseq, LIT, Captum, SHAP, treescope and the rest, one entry each.
+- [Connectors to other tools](../bridges.md): SAELens, steering-vectors, repeng, dialz, inseq, LIT, Captum, SHAP, treescope and the rest, one entry each.
 - Coming from [TransformerLens](../migration/from_transformerlens.md) (and the [migration notebook](https://github.com/johnmarktaylor91/torchlens/blob/main/examples/workflows/transformer_migration.ipynb)), [nnsight](../migration/from_nnsight.md), [pyvene](../migration/from_pyvene.md), [SAELens](../migration/saelens.md), [baukit](../migration/baukit.md), [AutoCircuit](../migration/autocircuit.md), [RepE](../migration/repe.md) or plain [forward hooks](../migration/from_hooks.md).
 - [Which tool for this job?](../migration/comparison.md) and [where to go instead](../migration/where_to_go_instead.md): the jobs another tool does better.
 - [Glossary](../reference/glossary.md): the definition of every public name used above.
