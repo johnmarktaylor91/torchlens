@@ -766,7 +766,10 @@ def test_graphviz_jobs_run_on_a_fixed_ubuntu_image() -> None:
         jobs = yaml.safe_load(path.read_text()).get("jobs", {})
         for job_id, job in jobs.items():
             steps = job.get("steps", [])
-            if any("apt-get install -y graphviz" in str(step.get("run", "")) for step in steps):
+            graphviz_setup = ("apt-get install -y graphviz", "scripts/ensure_ci_graphviz.sh")
+            if any(
+                marker in str(step.get("run", "")) for step in steps for marker in graphviz_setup
+            ):
                 runs_on = str(job.get("runs-on", ""))
                 if not runs_on.startswith("ubuntu-") or runs_on == "ubuntu-latest":
                     floating.append(f"{path.name}:{job_id} runs-on {runs_on!r}")
