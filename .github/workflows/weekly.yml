@@ -19,8 +19,13 @@ on:
         description: "arm shard I/N (only with family=arms)"
         required: false
         default: ""
+      hosted_large_graphs:
+        description: "run the graph cases sized for hosted runners"
+        type: boolean
+        required: false
+        default: false
       large_graphs:
-        description: "run only the large-graph suite"
+        description: "run the hosted monthly graph suite (legacy dispatch input)"
         type: boolean
         required: false
         default: false
@@ -30,12 +35,12 @@ permissions:
   contents: read
 
 concurrency:
-  group: "${{ github.workflow }}-${{ github.ref }}-${{ github.event.schedule }}-${{ inputs.large_graphs || false }}"
+  group: "${{ github.workflow }}-${{ github.ref }}-${{ github.event.schedule }}-${{ inputs.large_graphs || inputs.hosted_large_graphs || false }}"
   cancel-in-progress: false
 
 jobs:
   extended-tests:
-    if: github.event.schedule != '37 6 3 * *' && !inputs.large_graphs
+    if: github.event.schedule != '37 6 3 * *' && !inputs.large_graphs && !inputs.hosted_large_graphs
     name: Slow and rare tests
     # ubuntu-24.04, not ubuntu-latest (2026-10-20): ubuntu-latest became 26.04,
     # whose Graphviz 14.1 leaves neato (rank layout) out of the graphviz package
@@ -209,7 +214,7 @@ jobs:
           retention-days: 30
 
   mutation-margin:
-    if: github.event.schedule != '37 6 3 * *' && !inputs.large_graphs
+    if: github.event.schedule != '37 6 3 * *' && !inputs.large_graphs && !inputs.hosted_large_graphs
     # The mutation driver's zero-survivor criterion is R74's grind-level
     # convergence condition, but the driver was "wired into no CI leg — the
     # margin is measured only when invoked" (b9 round 5, S HIGH + F MED):
@@ -282,7 +287,7 @@ jobs:
           path: ${{ runner.temp }}/mutation-${{ matrix.family }}.log
 
   hook-pin-staleness:
-    if: github.event.schedule != '37 6 3 * *' && !inputs.large_graphs
+    if: github.event.schedule != '37 6 3 * *' && !inputs.large_graphs && !inputs.hosted_large_graphs
     # r7 R61 (opus LM + sol MED, converged): the pre-commit hook SHAs are
     # correctly frozen but had NO refresh signal -- Dependabot has no
     # pre-commit ecosystem, so gitleaks/detect-secrets could sit on an old
@@ -330,7 +335,7 @@ jobs:
           git checkout -- .pre-commit-config.yaml
 
   optimized-verdict-identity:
-    if: github.event.schedule != '37 6 3 * *' && !inputs.large_graphs
+    if: github.event.schedule != '37 6 3 * *' && !inputs.large_graphs && !inputs.hosted_large_graphs
     # r7 R24 (sol MED, 4th pass): 97 shipped asserts remain behind the
     # shrink-only S101 ceiling, validation strips assertion checks under
     # python -O (validation/_backward.py), and NO leg proved the verdict
@@ -382,7 +387,7 @@ jobs:
             -q --tb=short -p no:randomly
 
   netron-latest-drift:
-    if: github.event.schedule != '37 6 3 * *' && !inputs.large_graphs
+    if: github.event.schedule != '37 6 3 * *' && !inputs.large_graphs && !inputs.hosted_large_graphs
     # The daily candidate tests the newest Netron separately from the Nightly floor.
     name: Netron vendor compatibility
     runs-on: ubuntu-24.04
@@ -429,7 +434,7 @@ jobs:
 
 
   mutation:
-    if: github.event.schedule != '37 6 3 * *' && !inputs.large_graphs
+    if: github.event.schedule != '37 6 3 * *' && !inputs.large_graphs && !inputs.hosted_large_graphs
     name: Mutation shard
     runs-on: ubuntu-24.04
     timeout-minutes: 340
@@ -556,7 +561,7 @@ jobs:
 
 
   large-graphs:
-    if: github.event.schedule == '37 6 3 * *' || inputs.large_graphs
+    if: github.event.schedule == '37 6 3 * *' || inputs.large_graphs || inputs.hosted_large_graphs
     name: 100k+ node graphs (opt-in)
     # ubuntu-24.04, not ubuntu-latest (2026-10-20): ubuntu-latest became 26.04,
     # whose Graphviz 14.1 leaves neato (rank layout) out of the graphviz package
@@ -613,7 +618,7 @@ jobs:
 
 
   stress-full:
-    if: github.event.schedule != '37 6 3 * *' && !inputs.large_graphs
+    if: github.event.schedule != '37 6 3 * *' && !inputs.large_graphs && !inputs.hosted_large_graphs
     name: Stress matrix, full (shard ${{ matrix.shard }} of 4)
     # Every generated stress cell (TORCHLENS_STRESS_FULL=1), six oracles
     # each; nightly.yml's stress-subset runs the pre-merge subset. Same pinned
@@ -733,4 +738,18 @@ jobs:
           path: ${{ runner.temp }}/junit
 
       - name: Check every leg's executed-test floor
-        run: python3 scripts/check_ci_executed_tests.py --legs "${{ runner.temp }}/junit"
+        if: ${{ !cancelled() }}
+        env:
+          MONTHLY: ${{ github.event.schedule == '37 6 3 * *' || inputs.large_graphs || inputs.hosted_large_graphs }}
+          GRAPH_RESULT: ${{ needs.large-graphs.result }}
+          EXTENDED_RESULT: ${{ needs.extended-tests.result }}
+          STRESS_RESULT: ${{ needs.stress-full.result }}
+        run: |
+          if [[ "$MONTHLY" == true ]]; then
+            expected=(large-graphs.junit.xml)
+            echo "large-graphs job result: $GRAPH_RESULT"
+          else
+            expected=(bridge.junit.xml labelgeom.junit.xml weekly-slow.junit.xml weekly-rare.junit.xml stress-full-{1..4}.xml)
+            echo "extended-tests job result: $EXTENDED_RESULT, stress-full job result: $STRESS_RESULT"
+          fi
+          python3 scripts/check_ci_executed_tests.py --legs "${{ runner.temp }}/junit" "${expected[@]}"

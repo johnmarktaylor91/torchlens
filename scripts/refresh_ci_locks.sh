@@ -66,7 +66,7 @@ git worktree add -b "$ref" "$tree" "$base"
     verify_run weekly.yml "$weekly" "$ref" "$sha" || failed=1
     monthly=$(gh api -H 'X-GitHub-Api-Version: 2026-03-10' --method POST \
         "repos/$repo/actions/workflows/weekly.yml/dispatches" -f ref="$ref" \
-        -F 'inputs[large_graphs]=true' --jq .workflow_run_id)
+        -F 'inputs[hosted_large_graphs]=true' --jq .workflow_run_id)
     verify_run weekly.yml "$monthly" "$ref" "$sha" || failed=1
     test "$failed" = 0
     "$CI_LANDING_CHECK" "$tree" "$base" "$sha"

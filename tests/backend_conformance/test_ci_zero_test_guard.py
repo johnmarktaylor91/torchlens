@@ -226,3 +226,26 @@ def test_passed_ids_floor_accepts_path_spelled_node_ids(tmp_path: Path) -> None:
         check=False,
     )
     assert result.returncode == 0, result.stdout + result.stderr
+
+
+def test_missing_required_leg_is_named_when_other_artifacts_pass(tmp_path: Path) -> None:
+    """A sibling with a valid receipt cannot conceal an absent graph test artifact."""
+    (tmp_path / "legs.floor").write_text("sibling.xml 1\n")
+    (tmp_path / "sibling.xml").write_text(
+        '<testsuite tests="1"><testcase name="passed"/></testsuite>'
+    )
+    result = subprocess.run(
+        [
+            sys.executable,
+            str(_GUARD),
+            "--legs",
+            str(tmp_path),
+            "sibling.xml",
+            "large-graphs.junit.xml",
+        ],
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 1
+    assert "Missing executed-test leg: large-graphs.junit.xml" in result.stderr
+    assert "Missing executed-test leg: sibling.xml" not in result.stderr

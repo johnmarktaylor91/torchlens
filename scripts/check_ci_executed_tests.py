@@ -258,29 +258,33 @@ def main(argv: list[str]) -> int:
     return 0
 
 
-def check_legs(legs_dir: Path) -> int:
+def check_legs(legs_dir: Path, required: tuple[str, ...] = ()) -> int:
     """Check every leg declared by the ``*.floor`` files under ``legs_dir``."""
 
     floor_files = sorted(legs_dir.rglob("*.floor"))
-    if not floor_files:
+    if not floor_files and not required:
         print(f"executed-test check FAILED: no *.floor file under {legs_dir}.", file=sys.stderr)
         return 1
+    missing = set(required)
     failed = 0
     for floor_file in floor_files:
         for line in floor_file.read_text().splitlines():
             if not line.strip() or line.lstrip().startswith("#"):
                 continue
             leg = shlex.split(line)
+            if (floor_file.parent / leg[0]).is_file():
+                missing.discard(leg[0])
             leg[0] = str(floor_file.parent / leg[0])
             print(f"== {floor_file.relative_to(legs_dir)}: {line.strip()}")
             failed += main(leg) != 0
+    for name in sorted(missing):
+        print(f"Missing executed-test leg: {name} (JUnit or floor absent)", file=sys.stderr)
     if failed:
         print(f"executed-test check FAILED: {failed} leg(s) below floor.", file=sys.stderr)
-        return 1
-    return 0
+    return int(bool(failed or missing))
 
 
 if __name__ == "__main__":
-    if sys.argv[1:2] == ["--legs"] and len(sys.argv) == 3:
-        raise SystemExit(check_legs(Path(sys.argv[2])))
+    if sys.argv[1:2] == ["--legs"] and len(sys.argv) >= 3:
+        raise SystemExit(check_legs(Path(sys.argv[2]), tuple(sys.argv[3:])))
     raise SystemExit(main(sys.argv[1:]))
