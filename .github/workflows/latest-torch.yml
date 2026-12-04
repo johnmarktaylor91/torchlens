@@ -1,0 +1,163 @@
+name: Latest Torch canary
+on: workflow_dispatch
+
+permissions:
+  contents: read
+
+concurrency:
+  group: latest-torch-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  latest-canary:
+    name: Latest Torch canary
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          # No uv.lock: key the uv cache on the dependency declarations.
+          cache-dependency-glob: "pyproject.toml"
+
+      - name: Install Graphviz
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y graphviz
+          # Rank layout renders with neato -n; fail here if this Graphviz lacks it.
+          echo 'graph { a -- b }' | neato -Tsvg > /dev/null
+
+      - name: Install latest CPU test environment
+        run: |
+          # --index-strategy unsafe-best-match rationale (R61, reviewed): both indexes are reputable and the torch pins are exact `==X+cpu` local versions only the torch index serves, so cross-index confusion cannot select a different name/version; first-index would break resolving torch's +cpu artifacts alongside PyPI deps.
+          # torchvision is floored so torch and torchvision resolve as a PAIR: on
+          # a day the CPU index has a new torch before its matching torchvision,
+          # an unfloored request backtracks torchvision to the ancient 0.2.0
+          # (no torch pin, no torchvision.ops) instead of picking the newest
+          # torch that has a matching torchvision. The validate step prints the
+          # resolved pair.
+          uv pip install --system \
+            --index-url https://download.pytorch.org/whl/cpu \
+            --extra-index-url https://pypi.org/simple \
+            --index-strategy unsafe-best-match \
+            -e ".[dev,tabular,viz]" \
+            torch \
+            "torchvision>=0.18" \
+            transformers \
+            timm \
+            "pydot==4.0.1" \
+            "graphviz==0.21"
+
+      - name: Validate installed environment
+        run: |
+          uv pip check
+          python - <<'PY'
+          import timm
+          import torch
+          import torchvision
+          import transformers
+          from torchvision.ops import nms
+
+          boxes = torch.tensor([[0.0, 0.0, 1.0, 1.0]])
+          scores = torch.tensor([1.0])
+          assert nms(boxes, scores, 0.5).tolist() == [0]
+          print(
+              "torch", torch.__version__,
+              "torchvision", torchvision.__version__,
+              "transformers", transformers.__version__,
+              "timm", timm.__version__,
+          )
+          PY
+
+      - name: Run smoke tests and compatibility coverage
+        env:
+          # One torch thread per xdist worker (see tests.yml smoke step).
+          OMP_NUM_THREADS: "1"
+        run: |
+          pytest tests/ -m smoke -n 4 --tb=short -q \
+            --junitxml="${{ runner.temp }}/junit/canary-smoke.junit.xml"
+          # `serial` tests run without xdist (see tests.yml smoke step).
+          mapfile -t serial_files < <(grep -rlE --include="test_*.py" "mark\.serial" tests)
+          pytest "${serial_files[@]}" -m "serial and not slow and not rare and not heavy" --tb=short -q
+          # The compat file's smoke tests ran in the selection above.
+          pytest tests/test_torch_compat.py -m "not smoke" --tb=short -q
+
+      - name: Declare the executed-test floor (canary suite)
+        # Same executed-floor attestation as every tests.yml smoke row: an
+        # unattended leg where a new torch mass-skips or hollows collection
+        # must go red, not green (grind r3, R82). The floor is half the smoke
+        # count recorded in tests/tiers/collection.json (`tier:smoke`); the
+        # canary runs an UNADMITTED torch, so no skip-fraction bound — extra
+        # per-version skips are exactly what it exists to surface loudly.
+        run: |
+          echo "canary-smoke.junit.xml tier:smoke" >> "${{ runner.temp }}/junit/legs.floor"
+
+      - name: R0 real-model sweep on latest transformers (PASSED-count attested)
+        # Testing MEMO A6: the 14-family config-built sweep runs against the
+        # UNPINNED latest transformers. A fingerprint/op-count/facet drift is
+        # exactly what this leg exists to surface -- it fails the run and
+        # feeds the canary-break triage, never a PR gate.
+        run: |
+          pytest tests/real_model/r0 -p no:randomly --tb=short -q \
+            --junitxml="${{ runner.temp }}/junit/canary-r0.junit.xml"
+          echo "canary-r0.junit.xml 0 --min-passed 71" >> "${{ runner.temp }}/junit/legs.floor"
+
+      - name: Restore the pinned artifact cache (exact key, no prefix fallback)
+        id: artifact-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .artifact-cache
+          key: ${{ hashFiles('tests/real_model/artifact_registry.jsonl') }}-canary-v1
+
+      - name: Preflight-fetch the canary R1 arm (DistilGPT2 core)
+        # The ONLY networked model step; every blob is sha256-verified, cache
+        # hits are rehashed (verify-on-hit), and the byte cap is linted with
+        # lstat. A missing artifact fails HERE, loudly -- never a test skip.
+        run: |
+          python scripts/preflight_fetch_artifacts.py fetch --venue canary --cache-dir .artifact-cache
+
+      - name: DistilGPT2 R1 core, offline, exact-passed-ID floor
+        run: |
+          eval "$(python scripts/preflight_fetch_artifacts.py print-env --cache-dir .artifact-cache | sed 's/^/export /')"
+          pytest tests/real_model/r1 -k distilgpt2 -p no:randomly --tb=short -q \
+            --junitxml="${{ runner.temp }}/junit/canary-r1.junit.xml"
+          echo "canary-r1.junit.xml 0 --min-passed 1 --passed-ids tests/real_model/r1/canary_passed_ids.txt" >> "${{ runner.temp }}/junit/legs.floor"
+
+      - name: Upload junit and executed-test floors
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: junit-${{ github.job }}-${{ strategy.job-index }}
+          path: ${{ runner.temp }}/junit/
+          if-no-files-found: error
+          retention-days: 30
+
+
+  attest:
+    name: Executed-test floors (every leg)
+    # One check for the whole workflow: every test job above declares its
+    # legs' floors in a legs.floor file beside its junit; this job checks all
+    # of them, so a leg whose suite silently skipped or hollowed out is red.
+    needs: [latest-canary]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: junit-*
+          path: ${{ runner.temp }}/junit
+
+      - name: Check every leg's executed-test floor
+        run: python3 scripts/check_ci_executed_tests.py --legs "${{ runner.temp }}/junit"
