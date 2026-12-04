@@ -297,7 +297,8 @@ resolving the tokenizer or processor for you.
 Watches a training run from inside the framework's own callback slot, with
 the framework's global step as the step source.
 
-- `torchlens.trackers.HFTrainerWatchCallback(to=...)` and
+- After `import torchlens.trackers` (`import torchlens` alone does not load
+  it), `torchlens.trackers.HFTrainerWatchCallback(to=...)` and
   `torchlens.trackers.LightningWatchCallback(to=...)` stream per-step
   statistics to a sink (`TensorBoardSink`, `WandbSink`, `MLflowSink`, `CometSink`, `JSONLSink`).
 - `tl.callbacks.lightning.LayerProfilerCallback` is a different tool: a
