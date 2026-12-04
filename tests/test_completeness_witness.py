@@ -29,7 +29,7 @@ from torchlens._utils._torch_compat import (
 )
 from torchlens._utils.introspection import INPUT_SEARCH_DEPTH_LIMIT
 from torchlens.backends.torch import completeness_witness as cw, rescue
-from torchlens.backends.torch._completeness_types import _DispatchEvent
+from torchlens.backends.torch._completeness_types import _DispatchEvent, _WitnessState
 from torchlens.backends.torch.completeness_witness import (
     AUDITED_COMPLETENESS_BOUNDARIES,
     MAX_AUDITED_COMPLETENESS_BOUNDARIES,
@@ -1300,3 +1300,24 @@ def test_descriptor_compat_property_construction_never_raises_without_a_docstrin
     getter_and_setter.__objclass__ = object
     getter_and_setter.__name__ = "getter_and_setter"
     assert getter_and_setter.__name__ == "getter_and_setter"
+
+
+def test_nonowner_operand_keeps_its_trace_during_release(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A streaming writer already inspecting an operand still marks its original capture."""
+    observer = torchlens.backends.torch._completeness_cross_thread
+    operand = torch.zeros(1)
+    trace = nn.Identity()
+    trace._param_storage_addresses = {operand.data_ptr()}
+    state = _WitnessState(trace, owner_thread_id=-1, guard_pass_index=0, belt_armed=True)
+    monkeypatch.setattr(cw, "_ACTIVE_WITNESS_STATE", state)
+    monkeypatch.setattr(_state, "_active_trace", trace)
+
+    def release_while_scanning(container: object) -> Iterator[torch.Tensor]:
+        """Place owner teardown between the observer's entry check and its storage lookup."""
+        state.release()
+        yield operand
+
+    monkeypatch.setattr(observer, "_iter_tensors_deep", release_while_scanning)
+    observer.observe_nonowner_operands((operand,), None)
+    assert state.trace is None
+    assert trace in cw._HOST_ESCAPE_CROSS_THREAD_CAPTURED
