@@ -5,7 +5,7 @@ renaming a module and commit the result. Each row is a module's first docstring 
 so a wrong row is fixed in the module's docstring, not here. The index follows the tree:
 a package move shows up on the next run with no edit to the generator.
 
-90 packages, 1901 modules, 743424 lines, 0 modules without a docstring.
+90 packages, 1902 modules, 743998 lines, 0 modules without a docstring.
 
 ## Packages
 
@@ -18,7 +18,7 @@ a package move shows up on the next run with no edit to the generator.
 | `torchlens._capture` | Real-time tensor operation capture: logging source/output tensors, tracking families, and orchestrating the forward pass. | 56 | 26853 |
 | `torchlens._capture.finalize` | FINALIZE stage of torch capture: outputs, exit arms, settlement and the epilogue. | 4 | 1504 |
 | `torchlens._capture.prepare` | PREPARE stage of torch capture: request resolution, cache and dispatch. | 9 | 4798 |
-| `torchlens._data_classes` | Core data structures for representing a logged forward pass. | 125 | 43137 |
+| `torchlens._data_classes` | Core data structures for representing a logged forward pass. | 125 | 43165 |
 | `torchlens._data_substrate` | Extraction data substrates: digest primitives, artifact v2 and model identity. | 4 | 1263 |
 | `torchlens._distributed` | Honest detection of distributed (DTensor / device-mesh / TP / PP) model state. | 5 | 3101 |
 | `torchlens._ecosystem` | TorchLens ecosystem runtime: provider discovery. | 2 | 602 |
@@ -68,7 +68,7 @@ a package move shows up on the next run with no edit to the generator.
 | `torchlens.bridge` | External-tool bridge namespace. | 28 | 8876 |
 | `torchlens.bridge.lit` | LIT (Google PAIR Language Interpretability Tool) bridge. | 6 | 2741 |
 | `torchlens.bundle` | Single Bundle type for intervention-ready TorchLens model logs. | 28 | 9426 |
-| `torchlens.callbacks` | Callback integration namespace with lazy Lightning support. | 2 | 705 |
+| `torchlens.callbacks` | Callback integration namespace with lazy Lightning support. | 2 | 706 |
 | `torchlens.compat` | Compatibility adapters for TorchLens 2.37 and earlier. | 5 | 2035 |
 | `torchlens.debug` | Debugging tools for completed TorchLens traces, grouped by the symptom they answer. | 40 | 13664 |
 | `torchlens.debug._checks` | Training sanity checks -- the torcheck niche, honestly redefined. | 12 | 4286 |
@@ -88,7 +88,7 @@ a package move shows up on the next run with no edit to the generator.
 | `torchlens.neuro` | The seam between a captured network and neuroscience tooling: hands per-site representations to rsatoolbox and Brain-Score with provenanc... | 7 | 4050 |
 | `torchlens.postprocessing` | Output decoding provenance: the public home of custom output detectors. | 1 | 61 |
 | `torchlens.preprocessing` | Preprocessing provenance + verification (NeuroAI audience). | 9 | 2811 |
-| `torchlens.receptive_field` | Lazy public namespace for TorchLens receptive-field analysis. | 36 | 14930 |
+| `torchlens.receptive_field` | Lazy public namespace for TorchLens receptive-field analysis. | 37 | 15475 |
 | `torchlens.receptive_field._builtin_rules` | Built-in receptive-field rules and idempotent pack registration. | 10 | 2015 |
 | `torchlens.receptive_field._unit_vjp` | Per-backend cone replay for gradient influence probes on non-torch traces. | 6 | 925 |
 | `torchlens.recording` | Lightweight predicate-recording namespace for TorchLens. | 31 | 8574 |
@@ -319,7 +319,7 @@ PREPARE stage of torch capture: request resolution, cache and dispatch. (9 modul
 
 ### `torchlens._data_classes`
 
-Core data structures for representing a logged forward pass. (125 modules, 43137 lines)
+Core data structures for representing a logged forward pass. (125 modules, 43165 lines)
 
 | Module | What it holds | Lines |
 | --- | --- | ---: |
@@ -364,7 +364,7 @@ Core data structures for representing a logged forward pass. (125 modules, 43137
 | `_op_aten` | Per-op ATen-operation accessor for ''Op'' (''CaptureOptions(aten_ops=True)''). | 46 |
 | `_op_bytes` | Theoretical read-once/write-once byte traffic of one operation record. | 197 |
 | `_op_columns` | Private row-indexed column view over the ''Op'' row store. | 298 |
-| `_op_container_census` | Alias census and streaming row visits for container-cell pooling. | 136 |
+| `_op_container_census` | Alias census and streaming row visits for container-cell pooling. | 172 |
 | `_op_cost` | Cost derivations for ''Op'': compute record, MACs, FLOPs, arithmetic intensity. | 124 |
 | `_op_dedup` | Saved-activation dedup helpers for retained payload copies. | 324 |
 | `_op_grad_stream` | Grad-blob streaming for ''Op._log_tensor_grad''. | 41 |
@@ -444,7 +444,7 @@ Core data structures for representing a logged forward pass. (125 modules, 43137
 | `internal_types` | Internal dataclasses for parameter bundles passed between functions. | 60 |
 | `layer` | Layer: aggregate per-layer metadata (accessors live in ''_layer_accessors.py''). | 1663 |
 | `module` | Structured per-module metadata: ModuleCall, Module, ModuleAccessor. | 2586 |
-| `op` | Op: per-operation metadata for a single invocation of a layer. | 3293 |
+| `op` | Op: per-operation metadata for a single invocation of a layer. | 3285 |
 | `param` | Param and ParamAccessor: per-parameter metadata and dict-like accessor for model parameters. | 1084 |
 | `prehook` | Public value objects for module forward-pre-hook input provenance. | 223 |
 | `trace` | Trace: the top-level container for a fully logged forward pass. | 3415 |
@@ -1842,12 +1842,12 @@ Single Bundle type for intervention-ready TorchLens model logs. (28 modules, 942
 
 ### `torchlens.callbacks`
 
-Callback integration namespace with lazy Lightning support. (2 modules, 705 lines)
+Callback integration namespace with lazy Lightning support. (2 modules, 706 lines)
 
 | Module | What it holds | Lines |
 | --- | --- | ---: |
 | `__init__` | Callback integration namespace with lazy Lightning support. | 66 |
-| `lightning` | Lightning callback integrations. | 639 |
+| `lightning` | Lightning callback integrations. | 640 |
 
 ### `torchlens.compat`
 
@@ -2244,7 +2244,7 @@ Preprocessing provenance + verification (NeuroAI audience). (9 modules, 2811 lin
 
 ### `torchlens.receptive_field`
 
-Lazy public namespace for TorchLens receptive-field analysis. (36 modules, 14930 lines)
+Lazy public namespace for TorchLens receptive-field analysis. (37 modules, 15475 lines)
 
 | Module | What it holds | Lines |
 | --- | --- | ---: |
@@ -2252,11 +2252,11 @@ Lazy public namespace for TorchLens receptive-field analysis. (36 modules, 14930
 | `_alias_geometry` | Coordinate grids for reads of aliases relabeled by scalar pointwise writes. | 124 |
 | `_causal` | Structural causal-mask detection for attention receptive-field rules. | 175 |
 | `_display` | Bounded choices for receptive-field endpoint refusals. | 34 |
-| `_engine` | Whole-graph geometric receptive-field solver. | 1560 |
-| `_engine_causal` | Engine support for per-parent rule results and causal sequence windows. | 264 |
-| `_engine_descriptor` | Public descriptor materialization for geometric receptive-field states. | 182 |
-| `_engine_forward` | Target-anchored projective-field descriptor solver. | 816 |
-| `_engine_geometry` | Internal rational geometry primitives for the receptive-field engine. | 295 |
+| `_engine` | Whole-graph geometric receptive-field solver. | 1556 |
+| `_engine_causal` | Engine support for per-parent rule results and causal sequence windows. | 271 |
+| `_engine_descriptor` | Public descriptor materialization for geometric receptive-field states. | 235 |
+| `_engine_forward` | Target-anchored projective-field descriptor solver. | 805 |
+| `_engine_geometry` | Internal rational geometry primitives for the receptive-field engine. | 314 |
 | `_engine_revision` | Structural fingerprint of a trace for the receptive-field solution caches. | 109 |
 | `_errors` | Exception types for receptive-field queries and validation. | 175 |
 | `_forward_query` | Exact per-unit projective queries via membership transposition. | 642 |
@@ -2269,6 +2269,7 @@ Lazy public namespace for TorchLens receptive-field analysis. (36 modules, 14930
 | `_index_set` | Index sets of the per-unit receptive-field walks. | 232 |
 | `_influence` | Unit-level influence as a selection: the ENGINE behind the field views' ''.of''. | 602 |
 | `_layer_fields` | Layer receptive-field functions reached from the records through ''_data_classes._doors.receptive_field''. | 46 |
+| `_notes` | Structurally shared provenance notes for receptive-field directional solvers. | 473 |
 | `_op_fields` | Receptive and projective field views for ''Op''. | 52 |
 | `_path` | Executed-DAG endpoint resolution and directed path slicing. | 466 |
 | `_query` | Exact per-unit receptive-field queries over the captured operation DAG. | 899 |
@@ -2280,7 +2281,7 @@ Lazy public namespace for TorchLens receptive-field analysis. (36 modules, 14930
 | `_set_query` | Index-set seeded geometric queries: one walk for a whole block of units. | 224 |
 | `_table` | Tabular summaries of trace-wide receptive-field solutions. | 381 |
 | `_trace_tables` | Trace receptive-field functions reached from the records through ''_data_classes._doors.receptive_field''. | 65 |
-| `_types` | Public immutable data types for receptive-field analysis. | 914 |
+| `_types` | Public immutable data types for receptive-field analysis. | 922 |
 | `_validation` | Exact gradient-inside-geometric receptive-field validation. | 1408 |
 | `_view` | Entity-level receptive-field query view. | 808 |
 | `_viz` | PIL and graph visualization helpers for receptive-field queries. | 692 |

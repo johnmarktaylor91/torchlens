@@ -10512,6 +10512,14 @@
   "via_getattr": false
  },
  {
+  "ambiguous": true,
+  "field": "seq",
+  "file": "torchlens/receptive_field/_notes.py",
+  "has_default": false,
+  "sites": 1,
+  "via_getattr": false
+ },
+ {
   "ambiguous": false,
   "field": "source_trace",
   "file": "torchlens/receptive_field/_op_fields.py",

@@ -14441,7 +14441,7 @@
         "tests/test_rf_ext_forward_walk.py",
         "tests/test_rf_ext_projective_desc.py",
         "tests/test_rf_geometric.py",
-        "tests/test_rf_schema_slots_cache.py"
+        "tests/test_rf_notes_sharing.py"
       ],
       "torchlens/receptive_field/_builtin_rules/__init__.py": [
         "tests/test_capture_without_graphviz.py",
@@ -14544,9 +14544,9 @@
         "tests/test_rf_channel_mixing_rules.py",
         "tests/test_rf_ext_path.py",
         "tests/test_rf_geometric.py",
+        "tests/test_rf_notes_sharing.py",
         "tests/test_rf_preview_multi_output_parent.py",
         "tests/test_rf_schema_slots_cache.py",
-        "tests/test_rf_transposed_conv_channels.py",
         "tests/test_w3_structural_hardening.py"
       ],
       "torchlens/receptive_field/_engine_causal.py": [
@@ -14555,9 +14555,9 @@
         "tests/test_rf_ext_forward_walk.py",
         "tests/test_rf_ext_projective_desc.py",
         "tests/test_rf_geometric.py",
+        "tests/test_rf_notes_sharing.py",
         "tests/test_rf_schema_slots_cache.py",
-        "tests/test_rf_transposed_conv_channels.py",
-        "tests/test_w3_structural_hardening.py"
+        "tests/test_rf_transposed_conv_channels.py"
       ],
       "torchlens/receptive_field/_engine_descriptor.py": [
         "tests/test_perf5_rf_invariant_cost.py",
@@ -14565,19 +14565,19 @@
         "tests/test_rf_ext_forward_walk.py",
         "tests/test_rf_ext_projective_desc.py",
         "tests/test_rf_geometric.py",
+        "tests/test_rf_notes_sharing.py",
         "tests/test_rf_schema_slots_cache.py",
-        "tests/test_rf_transposed_conv_channels.py",
-        "tests/test_w3_structural_hardening.py"
+        "tests/test_rf_transposed_conv_channels.py"
       ],
       "torchlens/receptive_field/_engine_forward.py": [
         "tests/test_perf5_rf_invariant_cost.py",
         "tests/test_rf_ext_api.py",
         "tests/test_rf_ext_forward_walk.py",
         "tests/test_rf_ext_projective_desc.py",
+        "tests/test_rf_notes_sharing.py",
         "tests/test_rf_remediation_rules.py",
         "tests/test_rf_rules.py",
-        "tests/test_rf_transposed_conv_channels.py",
-        "tests/test_rf_zero_extent_window.py"
+        "tests/test_rf_transposed_conv_channels.py"
       ],
       "torchlens/receptive_field/_engine_geometry.py": [
         "tests/test_parity_b_influence_jax.py",
@@ -14595,8 +14595,8 @@
         "tests/test_rf_ext_forward_walk.py",
         "tests/test_rf_ext_projective_desc.py",
         "tests/test_rf_geometric.py",
+        "tests/test_rf_notes_sharing.py",
         "tests/test_rf_schema_slots_cache.py",
-        "tests/test_rf_transposed_conv_channels.py",
         "tests/test_w3_structural_hardening.py"
       ],
       "torchlens/receptive_field/_errors.py": [
@@ -14701,6 +14701,16 @@
       ],
       "torchlens/receptive_field/_layer_fields.py": [
         "tests/test_repr_fix_contracts.py"
+      ],
+      "torchlens/receptive_field/_notes.py": [
+        "tests/test_header_reuse_note.py",
+        "tests/test_hon_crash_notes.py",
+        "tests/test_rf_ext_projective_desc.py",
+        "tests/test_rf_ext_types.py",
+        "tests/test_rf_notes_sharing.py",
+        "tests/test_rf_remediation_rules.py",
+        "tests/test_rf_schema_slots_cache.py",
+        "tests/test_rf_viz.py"
       ],
       "torchlens/receptive_field/_op_fields.py": [
         "tests/test_repr_fix_contracts.py"
