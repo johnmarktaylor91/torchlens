@@ -46,25 +46,6 @@ __all__ = (
 )
 
 
-def _nonowner_storage_observe(state: _WitnessState, storage: Any) -> None:
-    """Ceiling the capture when a NON-owner thread touches a CAPTURED storage handle."""
-
-    trace = state.trace
-    if trace is None:
-        return
-    try:
-        backing = (
-            storage
-            if isinstance(storage, torch.UntypedStorage)
-            else getattr(storage, "_untyped_storage", None)
-        )
-        ptr = _ORIG_UNTYPED_STORAGE_DATA_PTR(backing) if backing is not None else None
-    except (RuntimeError, TypeError, NotImplementedError, AttributeError):
-        ptr = None
-    if isinstance(ptr, int) and ptr and _nonowner_ptr_is_captured(trace, ptr):
-        _HOST_ESCAPE_CROSS_THREAD_CAPTURED.add(trace)
-
-
 def _record_state_value_escape(trace: Any, addresses: set[str]) -> None:
     """Join a storage-spelling VALUE read into the state digest witness."""
 
@@ -823,6 +804,7 @@ from ._completeness_cross_thread import (  # noqa: E402
     _internal_read_active,
     _nonowner_escape_observe,
     _nonowner_ptr_is_captured,
+    _nonowner_storage_observe,
 )
 from ._completeness_dispatch_names import (  # noqa: E402
     _external_warning_stacklevel,
@@ -852,7 +834,6 @@ from .completeness_witness import (  # noqa: E402
     _HOST_ESCAPE_STATE_SOURCE_NAMES,
     _HOST_ESCAPE_UNATTRIBUTABLE_OPAQUE,
     _INPUT_METADATA_VIEW_READ,
-    _ORIG_UNTYPED_STORAGE_DATA_PTR,
     _STORAGE_ACCESSOR_FAIL_CLOSED,
     _STORAGE_ACCESSOR_MUTATOR,
     _STORAGE_ACCESSOR_NBYTES,

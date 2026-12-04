@@ -24,6 +24,7 @@ from ._completeness_types import _WitnessState
 
 __all__ = (
     "_nonowner_ptr_is_captured",
+    "_nonowner_storage_observe",
     "_nonowner_touch_is_captured",
     "_nonowner_escape_observe",
     "observe_nonowner_operands",
@@ -60,6 +61,25 @@ def _nonowner_ptr_is_captured(trace: Any, ptr: int) -> bool:
             if producer is not None and _raw_storage_ptr_no_observe(producer) == ptr:
                 return True
     return False
+
+
+def _nonowner_storage_observe(state: _WitnessState, storage: Any) -> None:
+    """Ceiling the capture when a NON-owner thread touches a CAPTURED storage handle."""
+
+    trace = state.trace
+    if trace is None:
+        return
+    try:
+        backing = (
+            storage
+            if isinstance(storage, torch.UntypedStorage)
+            else getattr(storage, "_untyped_storage", None)
+        )
+        ptr = _ORIG_UNTYPED_STORAGE_DATA_PTR(backing) if backing is not None else None
+    except (RuntimeError, TypeError, NotImplementedError, AttributeError):
+        ptr = None
+    if isinstance(ptr, int) and ptr and _nonowner_ptr_is_captured(trace, ptr):
+        _HOST_ESCAPE_CROSS_THREAD_CAPTURED.add(trace)
 
 
 def _nonowner_touch_is_captured(trace: Any, tensor: Any) -> bool:
@@ -473,6 +493,7 @@ from .completeness_witness import (  # noqa: E402
     _DISPATCH_TENSOR_ORIGINS,
     _HOST_ESCAPE_CROSS_THREAD_CAPTURED,
     _HOST_ESCAPE_OBSERVER_FAILED,
+    _ORIG_UNTYPED_STORAGE_DATA_PTR,
     _RUNNABLE_INPUT_STORAGE_SITES,
     _internal_read_state,
 )
