@@ -35,3 +35,37 @@ def test_malformed_file_batch_size_refuses(spec: str) -> None:
     runner = _load_runner()
     with pytest.raises(ValueError):
         runner.parse_file_batch_sizes([spec])
+
+
+def test_file_shards_execute_every_original_batch_once(tmp_path: Path, monkeypatch) -> None:
+    runner = _load_runner()
+    files = [f"tests/test_{letter}.py" for letter in "abcde"]
+    monkeypatch.setattr(runner, "discover_test_files", lambda marker, roots: files)
+    batches = []
+    monkeypatch.setattr(
+        runner,
+        "plan_run_units",
+        lambda marker, path, size: [runner._RunUnit(path, (path,))],
+    )
+
+    def run(argv, **kwargs):
+        batches.append(argv[3])
+        return runner.subprocess.CompletedProcess(argv, 0)
+
+    monkeypatch.setattr(runner.subprocess, "run", run)
+    for index in (1, 2):
+        assert (
+            runner.run_sharded(
+                ["tests"],
+                "slow",
+                tmp_path,
+                tmp_path / "merged.xml",
+                [],
+                20,
+                {files[0]: 1},
+                (index, 2),
+            )
+            == 0
+        )
+    assert batches == files[::2] + files[1::2]
+    assert sorted(batches) == files

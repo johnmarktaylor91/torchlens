@@ -41,7 +41,14 @@ concurrency:
 jobs:
   extended-tests:
     if: github.event.schedule != '37 6 3 * *' && !inputs.large_graphs && !inputs.hosted_large_graphs
-    name: Slow and rare tests
+    name: ${{ matrix.label }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { shard: 1, label: "Slow tests (1 of 2)" }
+          - { shard: 2, label: "Slow tests (2 of 2)" }
+          - { shard: 0, label: "Rare tests and bridge adapters" }
     # ubuntu-24.04, not ubuntu-latest (2026-10-20): ubuntu-latest became 26.04,
     # whose Graphviz 14.1 leaves neato (rank layout) out of the graphviz package
     # and writes different SVG bytes than the Graphviz 2.42 that the committed
@@ -121,6 +128,7 @@ jobs:
           python -c 'import lightning, timm, torchvision.ops; print("bridge env imports OK")'
 
       - name: Bridge adapters and cairosvg collision gate (executed floor)
+        if: matrix.shard == 0
         # The whole point is that these STOP skipping here. Floors are
         # additionally pinned by node ID for every bridge test (the launch suite
         # and direct real-Captum oracle), plus the 4 label-geometry tests,
@@ -135,6 +143,9 @@ jobs:
           echo "labelgeom.junit.xml 4" >> "${{ runner.temp }}/junit/legs.floor"
 
       - name: Run slow tests
+        if: matrix.shard != 0
+        env:
+          SHARD: ${{ matrix.shard }}
         # `not rare`: a command-line -m replaces pyproject's `-m 'not rare'`, so a
         # bare `-m slow` also ran every rare+slow test (the 20k-50k node graphs)
         # here and again in the rare step.
@@ -173,11 +184,14 @@ jobs:
           python scripts/run_pytest_per_file_sharded.py tests/ \
             --marker "slow and not rare and not big_memory" \
             --junit-dir "${{ runner.temp }}/weekly-slow-per-file" \
-            --combined-junit "${{ runner.temp }}/junit/weekly-slow.junit.xml" \
+            --combined-junit "${{ runner.temp }}/junit/weekly-slow-${SHARD}.junit.xml" \
+            --file-shard "$SHARD" 2 \
             --max-batch-size 20 \
             --file-batch-size tests/test_real_world_models.py=1
+          echo "weekly-slow-${SHARD}.junit.xml 1" >> "${{ runner.temp }}/junit/legs.floor"
 
       - name: Run rare tests
+        if: matrix.shard == 0
         # The small-capture perf gate compares millisecond trace floors against
         # a baseline recorded on one box (32 cores, torch 2.7.1); its context
         # guard fails on any other box by design ("baseline nproc=32 but this
@@ -189,19 +203,6 @@ jobs:
             --deselect tests/test_perf_capture_ab.py::test_small_capture_overhead_within_gate \
             --junitxml="${{ runner.temp }}/junit/weekly-rare.junit.xml"
 
-      - name: Declare the executed-test floor (slow or rare tier)
-        # Executed-floor attestation for the ONLY leg that ever runs these
-        # tiers (grind r3, R82): a marker drift or importorskip cascade that
-        # hollows them out must go red, not green. Floors are roughly half
-        # the current selections (295 slow / 16 rare, counted 2026-08-15;
-        # unchanged by the 14-test big_memory exclusion above -- the floor
-        # already has ~140 tests of headroom). The rare floor is 7, the count
-        # that executes on this runner (2026-10-04): 9 executed before
-        # test_validation_50k moved to big_memory and the same-box
-        # test_small_capture_overhead_within_gate was deselected above; every
-        # other selected rare test skips here (opt-in sizes, CUDA, DDP).
-        run: |
-          echo "weekly-slow.junit.xml 145" >> "${{ runner.temp }}/junit/legs.floor"
           echo "weekly-rare.junit.xml 7" >> "${{ runner.temp }}/junit/legs.floor"
 
       - name: Upload junit and executed-test floors
@@ -737,6 +738,26 @@ jobs:
           pattern: junit-*
           path: ${{ runner.temp }}/junit
 
+      - name: Combine both slow shards for the original executed-test floor
+        if: github.event.schedule != '37 6 3 * *' && !inputs.large_graphs && !inputs.hosted_large_graphs
+        env:
+          JUNIT_ROOT: ${{ runner.temp }}/junit
+        run: |
+          python3 - <<'PYTHON'
+          import os
+          from pathlib import Path
+          from scripts.run_pytest_per_file_sharded import merge_junit_reports
+
+          root = Path(os.environ["JUNIT_ROOT"])
+          reports = []
+          for shard in (1, 2):
+              [report] = root.rglob(f"weekly-slow-{shard}.junit.xml")
+              reports.append(report)
+          combined = root / "combined"
+          merge_junit_reports(reports, combined / "weekly-slow.junit.xml")
+          (combined / "legs.floor").write_text("weekly-slow.junit.xml 145\n")
+          PYTHON
+
       - name: Check every leg's executed-test floor
         if: ${{ !cancelled() }}
         env:
@@ -749,7 +770,7 @@ jobs:
             expected=(large-graphs.junit.xml)
             echo "large-graphs job result: $GRAPH_RESULT"
           else
-            expected=(bridge.junit.xml labelgeom.junit.xml weekly-slow.junit.xml weekly-rare.junit.xml stress-full-{1..4}.xml)
+            expected=(bridge.junit.xml labelgeom.junit.xml weekly-slow-{1..2}.junit.xml weekly-slow.junit.xml weekly-rare.junit.xml stress-full-{1..4}.xml)
             echo "extended-tests job result: $EXTENDED_RESULT, stress-full job result: $STRESS_RESULT"
           fi
           python3 scripts/check_ci_executed_tests.py --legs "${{ runner.temp }}/junit" "${expected[@]}"

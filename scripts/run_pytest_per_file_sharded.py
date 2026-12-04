@@ -232,6 +232,7 @@ def run_sharded(
     extra_pytest_args: list[str],
     max_batch_size: int,
     file_batch_sizes: dict[str, int] | None = None,
+    file_shard: tuple[int, int] = (1, 1),
 ) -> int:
     """Run the marker selection in small batches per file and merge the reports.
 
@@ -253,6 +254,11 @@ def run_sharded(
     if unknown:
         print(f"--file-batch-size names files with no selected tests: {unknown}", file=sys.stderr)
         return 1
+    shard, total = file_shard
+    if not 1 <= shard <= total <= len(files):
+        raise ValueError(f"invalid file shard {shard}/{total} for {len(files)} files")
+    # The file list is sorted and unique before any per-file pytest collection.
+    files = files[shard - 1 :: total]
     for file_path in files:
         units.extend(plan_run_units(markexpr, file_path, overrides.get(file_path, max_batch_size)))
 
@@ -337,6 +343,14 @@ def main(argv: list[str]) -> int:
         default=[],
         help="Extra argument forwarded to each per-unit pytest run (repeatable)",
     )
+    parser.add_argument(
+        "--file-shard",
+        nargs=2,
+        type=int,
+        default=(1, 1),
+        metavar=("INDEX", "COUNT"),
+        help="Run one disjoint shard of the sorted file list (1-based)",
+    )
     args = parser.parse_args(argv)
     if args.max_batch_size < 1:
         parser.error("--max-batch-size must be >= 1")
@@ -352,6 +366,7 @@ def main(argv: list[str]) -> int:
         args.pytest_args,
         args.max_batch_size,
         file_batch_sizes,
+        tuple(args.file_shard),
     )
 
 
