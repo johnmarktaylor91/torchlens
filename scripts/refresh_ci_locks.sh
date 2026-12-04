@@ -77,6 +77,8 @@ git worktree add -b "$ref" "$tree" "$base"
 )
 git worktree remove "$tree"
 # The branch either has no delta or its tested commit is reachable from main.
-git fetch --no-tags "$remote" refs/heads/main
-git merge-base --is-ancestor "$ref" FETCH_HEAD
-git branch -D "$ref"
+published=$(gh api "repos/$repo/git/ref/heads/main" --jq .object.sha)
+git fetch --no-tags --no-write-fetch-head "$remote" "$published"
+tip=$(git rev-parse "refs/heads/$ref")
+git merge-base --is-ancestor "$tip" "$published"
+git update-ref -d "refs/heads/$ref" "$tip"
