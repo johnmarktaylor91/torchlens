@@ -38,6 +38,7 @@ from ._engine_geometry import (
     _Full,
     _identity_map,
     _InputState,
+    _is_input_seed,
     _join_axis_kinds,
     _Mapped,
     _select_full_axes,
@@ -144,12 +145,6 @@ _SCHEMA_METADATA_ONLY_BASE_TYPES = frozenset(
         "Stream",
     }
 )
-
-
-def _is_input_seed(op: Op) -> bool:
-    """Return whether an operation is a default model-input seed."""
-
-    return op.is_input
 
 
 def solve(trace: Trace) -> _ReceptiveFieldSolution:

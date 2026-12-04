@@ -90,6 +90,12 @@ class _InputState:
     merge_seen: bool = False
 
 
+def _is_input_seed(op: Op) -> bool:
+    """Return whether an operation is a default model-input seed."""
+
+    return op.is_input
+
+
 def _has_no_units(op: Op) -> bool:
     """Return whether ``op``'s captured tensor has a zero-length axis.
 
