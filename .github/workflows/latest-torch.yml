@@ -29,8 +29,7 @@ jobs:
 
       - name: Install Graphviz
         run: |
-          sudo apt-get update
-          sudo apt-get install -y graphviz
+          bash scripts/ensure_ci_graphviz.sh
           # Rank layout renders with neato -n; fail here if this Graphviz lacks it.
           echo 'graph { a -- b }' | neato -Tsvg > /dev/null
 

@@ -165,8 +165,7 @@ jobs:
 
       - name: Install Graphviz
         run: |
-          sudo apt-get update
-          sudo apt-get install -y graphviz
+          bash scripts/ensure_ci_graphviz.sh
           # Rank layout renders with neato -n; fail here if this Graphviz lacks it.
           echo 'graph { a -- b }' | neato -Tsvg > /dev/null
 
@@ -348,8 +347,7 @@ jobs:
       # with dot). The collapse gallery is recorded against this apt Graphviz.
       - name: Install Graphviz
         run: |
-          sudo apt-get update
-          sudo apt-get install -y graphviz
+          bash scripts/ensure_ci_graphviz.sh
           dot -V
 
       - name: Install dependencies
@@ -492,8 +490,7 @@ jobs:
       - name: Install Graphviz
         if: steps.changes.outputs.run == 'true'
         run: |
-          sudo apt-get update
-          sudo apt-get install -y graphviz
+          bash scripts/ensure_ci_graphviz.sh
           # Rank layout renders with neato -n; fail here if this Graphviz lacks it.
           echo 'graph { a -- b }' | neato -Tsvg > /dev/null
 
