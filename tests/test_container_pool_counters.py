@@ -97,3 +97,41 @@ def test_kind_table_singleton_compaction_unchanged() -> None:
     assert rows[0][0] == "only" and rows[1][0] == "other"
     assert store.compacted_singleton(0, 0, rows[0][0])
     assert rows[0][1] is rows[1][1] and rows[0][1].__class__ is PooledCell
+
+
+def test_pooling_releases_repeated_content_keys(monkeypatch: Any) -> None:
+    """The pooling sweep retains one key per distinct content while visiting duplicate rows."""
+    import gc
+    import weakref
+
+    count = 80
+    store = _store([[["a", "b"], _MISSING, _MISSING] for _ in range(count)])
+    original = op_mod._container_pool_key
+    refs: list[Any] = []
+    samples: list[int] = []
+
+    class TrackedKey:
+        def __init__(self, content: Any) -> None:
+            self.content = content
+
+        def __hash__(self) -> int:
+            return hash(self.content)
+
+        def __eq__(self, other: object) -> bool:
+            return isinstance(other, TrackedKey) and self.content == other.content
+
+    def observed(*args: Any) -> Any:
+        key = TrackedKey(original(*args))
+        if len(refs) == count - 1:
+            gc.collect()
+            samples.append(sum(ref() is not None for ref in refs))
+        refs.append(weakref.ref(key))
+        return key
+
+    monkeypatch.setattr(op_mod, "_container_pool_key", observed)
+    op_mod._pool_container_cells([(store, (0,))], {})
+    assert samples and samples[0] <= 2
+    rows = store.rows_building()
+    assert rows is not None
+    assert rows[0][0].__class__ is PooledCell
+    assert all(row[0] is rows[0][0] for row in rows)

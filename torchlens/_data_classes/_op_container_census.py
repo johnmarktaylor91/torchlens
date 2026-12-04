@@ -1,24 +1,18 @@
-"""Alias census for container-cell pooling (the single scan over swept cells).
+"""Alias census and streaming row visits for container-cell pooling.
 
 Container pooling may replace a mutable container cell with a shared pooled
 cell only when no other swept cell reaches the same container object;
 replacing an aliased appearance would break the alias for later in-place
-mutation. :func:`_census_container_cells` runs the one row-major scan that
-counts every reachable exact builtin mutable container id and collects the
-pool and singleton-compaction sites; ``op.py``'s ``_pool_container_cells``
-then keys and pools them. Standard library only.
+mutation. :func:`_census_container_cells` identifies mutable containers reached more than once. Subsequent
+passes visit eligible cells in store order and retain only distinct content keys. Standard library only.
 """
 
 from __future__ import annotations
 
 import operator
 from collections import defaultdict
+from collections.abc import Iterator
 from typing import Any
-
-#: ``(row_cells, fid, value, precomputed_key_or_None)`` pool candidate site.
-_CellSite = tuple[Any, int, Any, Any]
-#: ``(store, row_idx, fid, row_cells, value)`` kind-table list cell site.
-_SingletonSite = tuple[Any, int, int, Any, Any]
 
 
 def _count_container_ids(
@@ -100,59 +94,43 @@ _EMPTY_CONTAINER_POOL_KEYS: dict[type, Any] = {
 }
 
 
-def _census_container_cells(
-    stores: list[tuple[Any, Any]],
-) -> tuple[dict[int, int], list[_CellSite], list[_SingletonSite]] | None:
-    """Run container pooling's single scan over every swept cell.
-
-    The alias census recurses only into cells whose class can hold a
-    container; the same scan collects the pool candidates (container cells at
-    sanctioned fids, carrying the constant key of an empty exact
-    ``dict``/``list``/``set``, else ``None``) and the singleton-compaction
-    sites (kind-table list cells), so no later pass re-walks rows x fields.
-    An empty exact container counts its own id only (nothing to expand); an
-    empty tuple holds no container. Columns with no tuple or swept container
-    cell are skipped (same cells, same order).
-
-    Returns
-    -------
-    tuple | None
-        ``(id_counts, cell_sites, singleton_sites)``, or ``None`` when no
-        store is in its building phase.
-    """
+def _census_container_cells(stores: list[tuple[Any, Any]]) -> set[int]:
+    """Find mutable objects reached more than once anywhere in the building stores."""
 
     id_counts: dict[int, int] = {}
     expanded_ids: set[int] = set()
-    cell_sites: list[_CellSite] = []
-    singleton_sites: list[_SingletonSite] = []
-    empty_keys = _EMPTY_CONTAINER_POOL_KEYS
-    any_swept = False
-    for store, fids in stores:
+    for store, _ in stores:
         rows = store.rows_building()
         if rows is None:
             continue
-        any_swept = True
-        fid_set = None if fids is None else frozenset(fids)
         sweep_fids = _sweep_columns(rows, _SWEEP_CELL_CLASSES, _GET_CLASS)
-        for row_idx, row_cells in enumerate(rows):
+        for row in rows:
             for fid in sweep_fids:
-                value = row_cells[fid]
+                value = row[fid]
                 cls = value.__class__
                 if cls is tuple:
                     if value:
                         _count_container_ids(value, id_counts, expanded_ids, 0)
-                    continue
-                if not (cls is dict or cls is list or cls is set or cls is defaultdict):
-                    continue
-                if not value and cls is not defaultdict:
-                    oid = id(value)
-                    id_counts[oid] = id_counts.get(oid, 0) + 1
-                    if fid_set is None or fid in fid_set:
-                        cell_sites.append((row_cells, fid, value, empty_keys[cls]))
-                    continue
-                _count_container_ids(value, id_counts, expanded_ids, 0)
-                if fid_set is None or fid in fid_set:
-                    cell_sites.append((row_cells, fid, value, None))
-                if fid_set is None and cls is list:
-                    singleton_sites.append((store, row_idx, fid, row_cells, value))
-    return (id_counts, cell_sites, singleton_sites) if any_swept else None
+                elif cls is dict or cls is list or cls is set or cls is defaultdict:
+                    if value or cls is defaultdict:
+                        _count_container_ids(value, id_counts, expanded_ids, 0)
+                    else:
+                        oid = id(value)
+                        id_counts[oid] = id_counts.get(oid, 0) + 1
+    return {oid for oid, count in id_counts.items() if count > 1}
+
+
+def _container_sites(stores: list[tuple[Any, Any]]) -> Iterator[tuple[Any, int, list[Any], int]]:
+    """Yield each eligible location, in store order, without retaining prior rows."""
+
+    for store, fids in stores:
+        rows = store.rows_building()
+        if not rows:
+            continue
+        indices = _sweep_columns(rows, _SWEEP_CELL_CLASSES, _GET_CLASS) if fids is None else fids
+        kind_store = store if fids is None else None
+        for row_idx, row in enumerate(rows):
+            for fid in indices:
+                cls = row[fid].__class__
+                if cls is dict or cls is list or cls is set or cls is defaultdict:
+                    yield kind_store, row_idx, row, fid

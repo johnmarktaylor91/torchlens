@@ -99,7 +99,9 @@ from ._backend_capability_guards import raise_if_no_backward_capture
 from ._layer_accessors import OpAccessor
 from ._op_aten import OpAtenMixin
 from ._op_container_census import (  # noqa: F401  (re-exported for the pooling tests)
+    _EMPTY_CONTAINER_POOL_KEYS,
     _census_container_cells,
+    _container_sites,
     _count_container_ids,
 )
 from ._op_dedup import (  # noqa: F401  (re-exported for backends.torch importers)
@@ -624,55 +626,43 @@ def _pool_container_cells(
         so equal content pools trace-wide.
     """
 
-    census = _census_container_cells(stores)
-    if census is None:
-        return
-    id_counts, cell_sites, singleton_sites = census
-    # A cell whose own id is aliased is skipped before its key is built: that
-    # id is the first one the key walk visits, so the alias guard would refuse
-    # it anyway. Empty exact dict/list/set cells arrive with their key.
-    candidates: list[tuple[Any, int, Any, Any]] = []
-    key_counts: dict[Any, int] = {}
-    for row_cells, fid, value, key in cell_sites:
-        if id_counts[id(value)] > 1:
+    aliases = _census_container_cells(stores)
+    # Only nonempty keys need an occurrence count. Cells themselves stay in
+    # their stores throughout both walks, avoiding graph-sized lists of sites.
+    counts: dict[Any, int] = {}
+    for _, _, row, fid in _container_sites(stores):
+        value = row[fid]
+        if value or value.__class__ is defaultdict:
+            key = _unaliased_pool_key(value, aliases)
+            if key is not None:
+                counts[key] = counts.get(key, 0) + 1
+    for store, index, row, fid in _container_sites(stores):
+        value = row[fid]
+        if id(value) in aliases:
             continue
-        if key is None:
-            visited_ids: list[int] = []
-            key = _container_pool_key(value, 0, visited_ids)
-            if key is None:
-                continue
-            if any(id_counts[oid] > 1 for oid in visited_ids):
-                continue
-        candidates.append((row_cells, fid, value, key))
-        key_counts[key] = key_counts.get(key, 0) + 1
-    for row_cells, fid, value, key in candidates:
-        # Empty containers always pool (all empties of a class share ONE
-        # cell+prototype). Non-empty content needs >= 3 occurrences: a pooled
-        # key retains 2 objects (cell + detached prototype), so pooling a
-        # pair is object-neutral before any read and negative after.
-        if value and key_counts[key] < 3:
-            continue
-        cell = container_pool.get(key)
-        if cell is None:
-            cell = container_pool[key] = PooledCell.from_value(value)
-        row_cells[fid] = cell
-    # Singleton-label compaction (kind tables only): a
-    # one-element list holding exactly one str (per-record label/address
-    # lists — distinct content per row, so PooledCell's >= 3 threshold never
-    # reaches them) stores the bare element, registered on the store so
-    # decode fires only for the exact registered object. Same alias census
-    # as pooling: a list reachable from more than one swept cell never
-    # compacts (breaking its mutation coupling is not sanctioned).
-    for store, row_idx, fid, row_cells, value in singleton_sites:
-        if (
-            row_cells[fid] is value  # not already pooled above
-            and len(value) == 1
-            and value[0].__class__ is str
-            and id_counts[id(value)] == 1
-        ):
+        key = _unaliased_pool_key(value, aliases)
+        if key is not None and (not value or counts.get(key, 0) >= 3):
+            cell = container_pool.get(key)
+            if cell is None:
+                cell = container_pool[key] = PooledCell.from_value(value)
+            row[fid] = cell
+        elif store is not None and value.__class__ is list and len(value) == 1:
             element = value[0]
-            row_cells[fid] = element
-            store.register_compacted_singleton(row_idx, fid, element)
+            if element.__class__ is str:
+                row[fid] = element
+                store.register_compacted_singleton(index, fid, element)
+
+
+def _unaliased_pool_key(value: Any, aliases: set[int]) -> Any:
+    """Return a content key only when replacing this cell preserves every alias."""
+
+    if id(value) in aliases:
+        return None
+    if not value and value.__class__ is not defaultdict:
+        return _EMPTY_CONTAINER_POOL_KEYS[value.__class__]
+    visited_ids: list[int] = []
+    key = _container_pool_key(value, 0, visited_ids)
+    return key if aliases.isdisjoint(visited_ids) else None
 
 
 def _pool_key(value: Any) -> Any:
