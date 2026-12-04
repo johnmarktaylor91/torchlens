@@ -39,9 +39,15 @@ def pytest_runtest_setup(item: pytest.Item) -> None:
 @pytest.hookimpl(wrapper=True, tryfirst=True)
 def pytest_runtest_teardown(item: pytest.Item) -> Iterator[None]:
     """Attribute removed or rebound modules to their owner after fixture cleanup."""
-    yield
     before = item.stash.get(_MODULES_BEFORE_TEST, {})
-    changed = sorted(name for name, module in before.items() if sys.modules.get(name) is not module)
+    if _MODULES_BEFORE_TEST in item.stash:
+        del item.stash[_MODULES_BEFORE_TEST]
+    yield
+    changed = sorted(
+        name
+        for name, module in before.items()
+        if name not in sys.modules or sys.modules[name] is not module
+    )
     if changed:
         pytest.fail("Test removed or replaced loaded TorchLens modules: " + ", ".join(changed))
 
