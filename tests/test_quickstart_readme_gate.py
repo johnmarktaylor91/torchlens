@@ -32,7 +32,11 @@ import os
 import re
 import subprocess
 import sys
+import tempfile
+import time
+import urllib.error
 import urllib.request
+from email.utils import parsedate_to_datetime
 from pathlib import Path
 
 import pytest
@@ -133,6 +137,41 @@ def _first_readme_python_block() -> str:
     return match.group(1)
 
 
+def _retry_delay(retry_after: str | None, attempt: int) -> float:
+    """Honor both HTTP Retry-After formats and back off on consecutive failures."""
+    delay = float(2**attempt)
+    if retry_after is None:
+        return delay
+    if retry_after.isdecimal():
+        return max(delay, float(retry_after))
+    try:
+        return max(delay, parsedate_to_datetime(retry_after).timestamp() - time.time())
+    except (ValueError, OverflowError, TypeError):
+        return delay
+
+
+def _fetch_screen_image() -> bytes:
+    """Fetch the fixed Commons URL with bounded retries on transient HTTP errors."""
+    request = urllib.request.Request(
+        _SCREEN_IMAGE_URL,
+        headers={
+            "User-Agent": "TorchLens-README-tests/1.0 (+https://github.com/johnmarktaylor91/torchlens)"
+        },
+    )
+    for attempt in range(5):
+        try:
+            with urllib.request.urlopen(request, timeout=120) as response:  # noqa: S310 - pinned HTTPS
+                return response.read()
+        except urllib.error.HTTPError as error:
+            if attempt == 4 or not (error.code == 429 or 500 <= error.code < 600):
+                raise
+            delay = _retry_delay(error.headers.get("Retry-After"), attempt)
+            if delay > 120:
+                raise  # Never retry earlier than the server permits.
+            time.sleep(delay)
+    raise AssertionError("unreachable")
+
+
 def _pinned_screen_image() -> bytes:
     """Return the README's ``cat.jpg``, fetched once into the user cache and checksum-pinned.
 
@@ -144,19 +183,17 @@ def _pinned_screen_image() -> bytes:
 
     cache_root = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache")
     cached = cache_root / "torchlens-tests" / _SCREEN_IMAGE_SHA256[:16] / _SCREEN_IMAGE_NAME
-    if not cached.exists():
-        request = urllib.request.Request(
-            _SCREEN_IMAGE_URL, headers={"User-Agent": "torchlens-tests (README first-screen gate)"}
-        )
-        with urllib.request.urlopen(request, timeout=120) as response:  # noqa: S310 - pinned https URL
-            fetched = response.read()
-        cached.parent.mkdir(parents=True, exist_ok=True)
-        cached.write_bytes(fetched)
-    data = cached.read_bytes()
+    found = cached.is_file()
+    data = cached.read_bytes() if found else _fetch_screen_image()
     assert len(data) == _SCREEN_IMAGE_BYTES, f"{cached}: {len(data)} bytes, not the pinned image"
     assert hashlib.sha256(data).hexdigest() == _SCREEN_IMAGE_SHA256, (
         f"{cached} is not the pinned README image (sha256 mismatch); delete it to refetch"
     )
+    if not found:
+        cached.parent.mkdir(parents=True, exist_ok=True)
+        with tempfile.NamedTemporaryFile(dir=cached.parent, delete=False) as temp:
+            temp.write(data)
+        Path(temp.name).replace(cached)
     return data
 
 

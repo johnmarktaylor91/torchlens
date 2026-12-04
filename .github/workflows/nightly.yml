@@ -393,6 +393,12 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Cache the checksum-pinned README photo
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/torchlens-tests/7f6a70ce301d8c22/cat.jpg
+          key: readme-photo-7f6a70ce301d8c2260fd81c440bc135262f989d9b4191eda5b4f9eb8b1f1dc8e
+
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.10"
