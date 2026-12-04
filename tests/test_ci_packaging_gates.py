@@ -166,7 +166,7 @@ def test_every_smoke_step_collects_tests_through_the_smoke_skip() -> None:
     """
 
     seen = {}
-    for workflow in ("pr.yml", "nightly.yml", "weekly.yml"):
+    for workflow in ("pr.yml", "nightly.yml", "weekly.yml", "latest-torch.yml"):
         for job_name, job in _load_yaml(_WORKFLOWS / workflow)["jobs"].items():
             for step in job.get("steps", []):
                 for line in step.get("run", "").splitlines():
@@ -175,7 +175,7 @@ def test_every_smoke_step_collects_tests_through_the_smoke_skip() -> None:
                             f"{workflow} {job_name}: {line.strip()}"
                         )
                         seen[workflow] = seen.get(workflow, 0) + 1
-    assert seen == {"pr.yml": 1, "nightly.yml": 3}, seen
+    assert seen == {"pr.yml": 1, "nightly.yml": 2, "latest-torch.yml": 1}, seen
     parity = (_PROJECT_ROOT / "scripts" / "smoke_ci_parity.py").read_text()
     assert '[*pytest, "tests/", "-m", "smoke",' in parity
 

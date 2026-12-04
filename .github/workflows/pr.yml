@@ -361,6 +361,9 @@ jobs:
             "torchvision==0.28.0+cpu"
           uv pip check
 
+      - name: Validate scheduled workflow dependency locks
+        run: python tools/ci_locks/generate_locks.py check
+
       - name: Run the repository checks
         # Strict: the dev extra declares import-linter, so a skipped check here
         # means the environment lost a tool and must fail, not pass silently.
