@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import operator
 from collections import defaultdict
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from typing import Any
 
 
@@ -135,3 +135,38 @@ def _container_rows(stores: list[tuple[Any, Any]]) -> Iterator[tuple[Any, int, l
         kind_store = store if fids is None else None
         for row_idx, row in enumerate(rows):
             yield kind_store, row_idx, row, indices
+
+
+def _pool_occurrence_buckets(
+    stores: list[tuple[Any, Any]], aliases: set[int], encode: Callable[..., Any]
+) -> list[list[Any] | None]:
+    """Record each nonempty cell's shared content key and final occurrence count."""
+
+    # Only nonempty keys need an occurrence count. Cells themselves stay in
+    # their stores throughout both walks, avoiding graph-sized lists of sites.
+    occurrences: list[list[Any] | None] = []
+    buckets: dict[Any, list[Any]] = {}
+    for _, _, row, indices in _container_rows(stores):
+        for fid in indices:
+            value = row[fid]
+            cls = value.__class__
+            if cls is defaultdict or ((cls is list or cls is set or cls is dict) and value):
+                key = _unaliased_pool_key(value, aliases, encode)
+                bucket = None
+                if key is not None:
+                    bucket = buckets.get(key)
+                    if bucket is None:
+                        bucket = buckets[key] = [key, 0]
+                    bucket[1] += 1
+                occurrences.append(bucket)
+    return occurrences
+
+
+def _unaliased_pool_key(value: Any, aliases: set[int], encode: Callable[..., Any]) -> Any:
+    """Return a content key only when replacing this cell preserves every alias."""
+
+    if id(value) in aliases:
+        return None
+    visited_ids: list[int] = []
+    key = encode(value, 0, visited_ids)
+    return key if aliases.isdisjoint(visited_ids) else None
