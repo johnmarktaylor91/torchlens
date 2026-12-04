@@ -1,0 +1,33 @@
+name: Resolve upstream CI dependencies
+on: workflow_dispatch
+
+permissions:
+  contents: read
+
+jobs:
+  resolve:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          cache-dependency-glob: tools/ci_locks/manifest.toml
+      - name: Resolve every supported environment
+        run: python tools/ci_locks/generate_locks.py resolve --all --jobs 4
+      - name: Check generated constraints and their consumers
+        run: python tools/ci_locks/generate_locks.py check
+      - name: Record affected environments
+        run: python tools/ci_locks/generate_locks.py diff --git-base HEAD --json >> "$GITHUB_STEP_SUMMARY"
+      - name: Return the complete candidate lock set
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ci-locks
+          path: tools/ci_locks/locks/*.txt
+          if-no-files-found: error
+          retention-days: 7
