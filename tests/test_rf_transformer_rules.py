@@ -676,10 +676,13 @@ def test_gpt2_at_without_target_answers_the_logits() -> None:
     from torchlens.errors import AmbiguousTargetError
 
     model, ids = _gpt2("eager")
+    with torch.no_grad():
+        output = model(ids)
+    (cache_field,) = [name for name, value in output.items() if value is output.past_key_values]
     trace = tl.trace(model, ids)
     try:
         view = _only_output(trace, "transformer.h.0.mlp").projective_field
-        caches = [role for role in view.per_input if "past_key_values" in role]
+        caches = [role for role in view.per_input if role.startswith(f"output.{cache_field}.")]
         assert "output.logits" in view.per_input and caches
         default = _outcome(lambda: view.at((3, 0)))
         assert default[0] != AmbiguousTargetError.__name__
