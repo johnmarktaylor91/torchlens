@@ -10,6 +10,7 @@ phase-local peaks.
 from __future__ import annotations
 
 import gc
+import mmap
 from pathlib import Path
 from typing import Any
 
@@ -371,6 +372,15 @@ def test_run_memory_reports_phase_local_peaks() -> None:
         assert metrics["uss_peak_delta_mb_memory_pass"] >= metrics["uss_delta_mb_memory_pass"]
 
 
+def _resident_mapping(size: int) -> mmap.mmap:
+    """Touch fresh OS pages so a reused Python allocator arena cannot hide the RSS change."""
+
+    pages = mmap.mmap(-1, size)
+    for offset in range(0, size, mmap.PAGESIZE):
+        pages[offset] = 1
+    return pages
+
+
 # ``serial``: the phase-local peak is the process RSS high-water mark. The
 # transient is a fresh mapping, so only another process's memory pressure can
 # hide it: under xdist the kernel can reclaim this worker's cold pages during
@@ -388,22 +398,14 @@ def test_run_memory_detects_transient_inside_measured_call() -> None:
     advertised phase-local peak field.
     """
 
-    def _touch(buffer: bytearray) -> None:
-        for index in range(0, len(buffer), 4096):
-            buffer[index] = 1
-
     # Prime the process-lifetime high water ABOVE anything the measured
     # phase will reach, so lifetime-subtract semantics read 0.0.
-    primer = bytearray(256 * 1024 * 1024)
-    _touch(primer)
-    del primer
+    _resident_mapping(256 * 1024 * 1024).close()
 
     transient_mb = 128
 
     def _transient() -> None:
-        buffer = bytearray(transient_mb * 1024 * 1024)
-        _touch(buffer)
-        del buffer
+        _resident_mapping(transient_mb * 1024 * 1024).close()
 
     metrics = _run_memory(_transient, "cpu", memory_runs=3)
 
@@ -421,9 +423,7 @@ class _Cycle:
 
     def __init__(self, size: int) -> None:
         self.me = self
-        self.buffer = bytearray(size)
-        for index in range(0, size, 4096):
-            self.buffer[index] = 1
+        self.buffer = _resident_mapping(size)
 
 
 @pytest.mark.serial
@@ -464,9 +464,6 @@ def _run_memory_after_cyclic_garbage(transient_mb: int) -> dict[str, Any]:
 
     def _collect_then_transient() -> None:
         gc.collect()
-        buffer = bytearray(transient_mb * 1024 * 1024)
-        for index in range(0, len(buffer), 4096):
-            buffer[index] = 1
-        del buffer
+        _resident_mapping(transient_mb * 1024 * 1024).close()
 
     return _run_memory(_collect_then_transient, "cpu", memory_runs=1)
