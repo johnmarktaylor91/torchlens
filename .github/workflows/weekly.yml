@@ -61,8 +61,7 @@ jobs:
         # libcairo2 is cairosvg's native half; without it the pixel layers
         # of the SVG golden families import-fail (r7 R79).
         run: |
-          sudo apt-get update
-          sudo apt-get install -y graphviz libcairo2
+          bash scripts/ensure_ci_graphviz.sh libcairo2
           # Rank layout renders with neato -n; fail here if this Graphviz lacks it.
           echo 'graph { a -- b }' | neato -Tsvg > /dev/null
 
@@ -80,6 +79,7 @@ jobs:
           EOF
           # --index-strategy unsafe-best-match rationale (R61, reviewed): both indexes are reputable and the torch pins are exact `==X+cpu` local versions only the torch index serves, so cross-index confusion cannot select a different name/version; first-index would break resolving torch's +cpu artifacts alongside PyPI deps.
           uv pip install --system -c "${{ runner.temp }}/torch-2.7-constraints.txt" \
+            -c tools/ci_locks/locks/weekly-extended-tests-py311.txt \
             --index-url https://download.pytorch.org/whl/cpu \
             --extra-index-url https://pypi.org/simple \
             --index-strategy unsafe-best-match \
@@ -107,6 +107,7 @@ jobs:
         # families it names.
         run: |
           uv pip install --system -c "${{ runner.temp }}/torch-2.7-constraints.txt" \
+            -c tools/ci_locks/locks/weekly-extended-tests-py311.txt \
             --index-url https://download.pytorch.org/whl/cpu \
             --extra-index-url https://pypi.org/simple \
             --index-strategy unsafe-best-match \
@@ -249,14 +250,14 @@ jobs:
 
       - name: Install graphviz
         run: |
-          sudo apt-get update
-          sudo apt-get install -y graphviz
+          bash scripts/ensure_ci_graphviz.sh
           # Rank layout renders with neato -n; fail here if this Graphviz lacks it.
           echo 'graph { a -- b }' | neato -Tsvg > /dev/null
 
       - name: Install canonical CPU test environment
         run: |
           uv pip install --system \
+            -c tools/ci_locks/locks/weekly-mutation-margin-py311.txt \
             --index-url https://download.pytorch.org/whl/cpu \
             --extra-index-url https://pypi.org/simple \
             --index-strategy unsafe-best-match \
@@ -307,7 +308,7 @@ jobs:
           # No uv.lock: key the uv cache on the dependency declarations.
           cache-dependency-glob: "pyproject.toml"
 
-      - run: uv pip install --system "pre-commit==4.6.2"
+      - run: uv pip install --system -c tools/ci_locks/locks/weekly-hook-pin-staleness-py311.txt "pre-commit==4.6.2"
 
       - name: Report stale pre-commit hook pins
         run: |
@@ -356,14 +357,14 @@ jobs:
 
       - name: Install graphviz
         run: |
-          sudo apt-get update
-          sudo apt-get install -y graphviz
+          bash scripts/ensure_ci_graphviz.sh
           # Rank layout renders with neato -n; fail here if this Graphviz lacks it.
           echo 'graph { a -- b }' | neato -Tsvg > /dev/null
 
       - name: Install canonical CPU test environment
         run: |
           uv pip install --system \
+            -c tools/ci_locks/locks/weekly-mutation-margin-py311.txt \
             --index-url https://download.pytorch.org/whl/cpu \
             --extra-index-url https://pypi.org/simple \
             --index-strategy unsafe-best-match \
@@ -413,6 +414,7 @@ jobs:
           EOF2
           # --index-strategy unsafe-best-match rationale (R61, reviewed): both indexes are reputable and the torch pins are exact `==X+cpu` local versions only the torch index serves, so cross-index confusion cannot select a different name/version; first-index would break resolving torch's +cpu artifacts alongside PyPI deps.
           uv pip install --system -c "${{ runner.temp }}/torch-2.7-constraints.txt" \
+            -c tools/ci_locks/locks/weekly-netron-drift-base-py311.txt \
             --index-url https://download.pytorch.org/whl/cpu \
             --extra-index-url https://pypi.org/simple \
             --index-strategy unsafe-best-match \
@@ -452,8 +454,7 @@ jobs:
 
       - name: Install Graphviz
         run: |
-          sudo apt-get update
-          sudo apt-get install -y graphviz
+          bash scripts/ensure_ci_graphviz.sh
           # Rank layout renders with neato -n; fail here if this Graphviz lacks it.
           echo 'graph { a -- b }' | neato -Tsvg > /dev/null
 
@@ -471,6 +472,7 @@ jobs:
         # enforces. Same extras as the weekly mutation-margin job now.
         run: |
           uv pip install --system \
+            -c tools/ci_locks/locks/weekly-mutation-py311.txt \
             --index-url https://download.pytorch.org/whl/cpu \
             --extra-index-url https://pypi.org/simple \
             --index-strategy unsafe-best-match \
@@ -586,8 +588,7 @@ jobs:
 
       - name: Install graphviz
         run: |
-          sudo apt-get update
-          sudo apt-get install -y graphviz
+          bash scripts/ensure_ci_graphviz.sh
           # Rank layout renders with neato -n; fail here if this Graphviz lacks it.
           echo 'graph { a -- b }' | neato -Tsvg > /dev/null
 
@@ -595,6 +596,7 @@ jobs:
         run: |
           # --index-strategy unsafe-best-match rationale (R61, reviewed): both indexes are reputable and the torch pins are exact `==X+cpu` local versions only the torch index serves, so cross-index confusion cannot select a different name/version; first-index would break resolving torch's +cpu artifacts alongside PyPI deps.
           uv pip install --system \
+            -c tools/ci_locks/locks/weekly-large-graphs-py311.txt \
             --index-url https://download.pytorch.org/whl/cpu \
             --extra-index-url https://pypi.org/simple \
             --index-strategy unsafe-best-match \
@@ -657,8 +659,7 @@ jobs:
 
       - name: Install graphviz
         run: |
-          sudo apt-get update
-          sudo apt-get install -y graphviz
+          bash scripts/ensure_ci_graphviz.sh
           # Rank layout renders with neato -n; fail here if this Graphviz lacks it.
           echo 'graph { a -- b }' | neato -Tsvg > /dev/null
 
@@ -670,6 +671,7 @@ jobs:
           EOF2
           # --index-strategy unsafe-best-match rationale (R61, reviewed): both indexes are reputable and the torch pins are exact `==X+cpu` local versions only the torch index serves, so cross-index confusion cannot select a different name/version; first-index would break resolving torch's +cpu artifacts alongside PyPI deps.
           uv pip install --system -c "${{ runner.temp }}/torch-2.13-constraints.txt" \
+            -c tools/ci_locks/locks/tier-stress-py310.txt \
             --index-url https://download.pytorch.org/whl/cpu \
             --extra-index-url https://pypi.org/simple \
             --index-strategy unsafe-best-match \

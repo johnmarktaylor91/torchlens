@@ -220,9 +220,9 @@ def test_clean_install(
     subprocess.run([base_python, "-m", "venv", str(venv)], check=True, env=_clean_env())
     python = str(venv / "bin" / "python")
     constraints = [GENERATOR.CONSTRAINTS_DIR / f"{set_name}.txt"]
-    lock_dir = os.environ.get("TORCHLENS_PACKAGING_LOCK_DIR")
-    if lock_dir and entry.expect == "install":
-        constraints.append(Path(lock_dir) / f"packaging-ext-{set_name}.txt")
+    lock_file = os.environ.get("TORCHLENS_PACKAGING_LOCK_FILE")
+    if lock_file and entry.expect == "install":
+        constraints.append(Path(lock_file))
     installed = _install(python, _requirement(artifacts[kind], entry.extras), *constraints)
 
     if entry.expect == "install_fails":

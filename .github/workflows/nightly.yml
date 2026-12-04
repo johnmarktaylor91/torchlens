@@ -36,7 +36,7 @@ jobs:
       matrix:
         # Every supported-version row except the pinned one, which runs on
         # every pull request (pr.yml). Exact admitted CPU pairs; ecosystem
-        # drift is isolated to the latest-canary job below.
+        # drift is checked by the separate latest-torch workflow.
         include:
           - track: floor
             python: "3.10"
@@ -44,6 +44,7 @@ jobs:
             torchvision: "0.16.2+cpu"
             numpy: "numpy==1.26.4"
             constraints: .github/workflows/numpy1-constraints.txt
+            lock: tools/ci_locks/locks/smoke-floor-py310.txt
             scope: smoke
           - track: floor
             python: "3.11"
@@ -51,6 +52,7 @@ jobs:
             torchvision: "0.16.2+cpu"
             numpy: "numpy==1.26.4"
             constraints: .github/workflows/numpy1-constraints.txt
+            lock: tools/ci_locks/locks/smoke-floor-py311.txt
             scope: smoke
           # r7 R85-1: pyproject declares THREE python-conditioned torch
           # floors (>=2.1 for py<3.12, >=2.2 for py3.12, >=2.6 for py3.13)
@@ -64,6 +66,7 @@ jobs:
             torchvision: "0.17.2+cpu"
             numpy: "numpy==1.26.4"
             constraints: .github/workflows/numpy1-constraints.txt
+            lock: tools/ci_locks/locks/smoke-floor-py312.txt
             scope: smoke
           # NumPy 2 boundary (walk late.6): torch 2.3 is the first torch built
           # against NumPy 2. torch 2.1 and 2.2 import under NumPy 2, but every
@@ -78,6 +81,7 @@ jobs:
             torch: "2.3.1+cpu"
             torchvision: "0.18.1+cpu"
             numpy: numpy
+            lock: tools/ci_locks/locks/smoke-numpy2-boundary-py311.txt
             scope: smoke
           - track: floor
             python: "3.13"
@@ -85,6 +89,7 @@ jobs:
             torchvision: "0.21.0+cpu"
             transformers: "5.18.0"
             numpy: numpy
+            lock: tools/ci_locks/locks/smoke-floor-py313.txt
             scope: smoke
           # NumPy 2 bridge fallback (walk late.6): torch 2.1 and 2.2 import
           # under NumPy 2, but every torch<->NumPy exchange inside torch raises
@@ -98,6 +103,7 @@ jobs:
             torch: "2.1.2+cpu"
             torchvision: "0.16.2+cpu"
             numpy: "numpy==2.2.6"
+            lock: tools/ci_locks/locks/smoke-numpy2-bridge-fallback-py310.txt
             scope: numpy-bridge
           - track: canonical
             python: "3.10"
@@ -105,6 +111,7 @@ jobs:
             torchvision: "0.23.0+cpu"
             transformers: "5.18.0"
             numpy: numpy
+            lock: tools/ci_locks/locks/smoke-canonical-py310.txt
             scope: smoke
           - track: canonical
             python: "3.11"
@@ -112,6 +119,7 @@ jobs:
             torchvision: "0.23.0+cpu"
             transformers: "5.18.0"
             numpy: numpy
+            lock: tools/ci_locks/locks/smoke-canonical-py311-randomized.txt
             scope: smoke
             # ONE gating row runs with pytest-randomly installed (grind r4,
             # reopened R76/3.16.4: the plugin was declared in the [test]
@@ -128,6 +136,7 @@ jobs:
             torchvision: "0.28.0+cpu"
             transformers: "5.18.0"
             numpy: numpy
+            lock: tools/ci_locks/locks/smoke-newest-admitted-py311.txt
             scope: smoke
           - track: newest-admitted
             python: "3.12"
@@ -135,6 +144,7 @@ jobs:
             torchvision: "0.28.0+cpu"
             transformers: "5.18.0"
             numpy: numpy
+            lock: tools/ci_locks/locks/smoke-newest-admitted-py312.txt
             scope: smoke
             # Python >= 3.12 is advertised support AND selects the
             # sys.monitoring escape-detection path, which no 3.10/3.11 row can
@@ -146,6 +156,7 @@ jobs:
             torchvision: "0.28.0+cpu"
             transformers: "5.18.0"
             numpy: numpy
+            lock: tools/ci_locks/locks/smoke-newest-admitted-py313.txt
             scope: smoke
             # Python 3.13 was the last classifier-advertised interpreter with
             # ZERO test execution anywhere in CI — its only appearance was
@@ -171,6 +182,7 @@ jobs:
             torchvision: ""
             transformers: ""
             numpy: numpy
+            lock: tools/ci_locks/locks/smoke-forward-py311.txt
             scope: smoke
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -188,8 +200,7 @@ jobs:
 
       - name: Install Graphviz
         run: |
-          sudo apt-get update
-          sudo apt-get install -y graphviz
+          bash scripts/ensure_ci_graphviz.sh
           # Rank layout renders with neato -n; fail here if this Graphviz lacks it.
           echo 'graph { a -- b }' | neato -Tsvg > /dev/null
 
@@ -199,11 +210,12 @@ jobs:
           TORCHVISION_VERSION: ${{ matrix.torchvision }}
           NUMPY_SPEC: ${{ matrix.numpy }}
           CONSTRAINTS: ${{ matrix.constraints }}
+          LOCK_FILE: ${{ matrix.lock }}
         run: |
           # Rows that pin numpy 1.x carry a constraints file for packages that
           # need numpy 2 without declaring it (see the file's header).
-          constraint_args=()
-          if [ -n "${CONSTRAINTS}" ]; then constraint_args=(-c "${CONSTRAINTS}"); fi
+          constraint_args=(-c "${LOCK_FILE}")
+          if [ -n "${CONSTRAINTS}" ]; then constraint_args+=(-c "${CONSTRAINTS}"); fi
           # A row with no torchvision pin installs none (see the forward row).
           vision_args=()
           if [ -n "${TORCHVISION_VERSION}" ]; then vision_args=("torchvision==${TORCHVISION_VERSION}"); fi
@@ -229,14 +241,19 @@ jobs:
         # in tests/real_model/r0/conftest.py names this split -- until the
         # HF_FLOOR version leg (B2) lands per-version expectations.
         if: matrix.transformers != ''
-        run: uv pip install --system "transformers==${{ matrix.transformers }}"
+        env:
+          LOCK_FILE: ${{ matrix.lock }}
+          TRANSFORMERS_VERSION: ${{ matrix.transformers }}
+        run: uv pip install --system -c "${LOCK_FILE}" "transformers==${TRANSFORMERS_VERSION}"
 
       - name: Arm randomized test ordering (order-isolation gate row)
         if: matrix.randomized == '1'
         # Exact pin, matching the release-gating pin discipline; the [test]
         # extra declares the plugin unpinned for contributors, and the
         # scheduled .[test] legs resolve it freely.
-        run: uv pip install --system "pytest-randomly==4.1.0"
+        env:
+          LOCK_FILE: ${{ matrix.lock }}
+        run: uv pip install --system -c "${LOCK_FILE}" "pytest-randomly==4.1.0"
 
       - name: Validate installed environment
         env:
@@ -386,8 +403,7 @@ jobs:
 
       - name: Install graphviz
         run: |
-          sudo apt-get update
-          sudo apt-get install -y graphviz
+          bash scripts/ensure_ci_graphviz.sh
           echo 'graph { a -- b }' | neato -Tsvg > /dev/null
 
       - name: Install torch and TorchLens
@@ -397,6 +413,7 @@ jobs:
           torchvision==0.28.0+cpu
           EOF2
           uv pip install --system -c "${{ runner.temp }}/torch-2.13-constraints.txt" \
+            -c tools/ci_locks/locks/tier-stress-py310.txt \
             --index-url https://download.pytorch.org/whl/cpu \
             --extra-index-url https://pypi.org/simple \
             --index-strategy unsafe-best-match \
@@ -469,8 +486,7 @@ jobs:
 
       - name: Install graphviz
         run: |
-          sudo apt-get update
-          sudo apt-get install -y graphviz
+          bash scripts/ensure_ci_graphviz.sh
           echo 'graph { a -- b }' | neato -Tsvg > /dev/null
 
       - name: Install torch and TorchLens
@@ -480,6 +496,7 @@ jobs:
           torchvision==0.28.0+cpu
           EOF2
           uv pip install --system -c "${{ runner.temp }}/torch-2.13-constraints.txt" \
+            -c tools/ci_locks/locks/tier-stress-py310.txt \
             --index-url https://download.pytorch.org/whl/cpu \
             --extra-index-url https://pypi.org/simple \
             --index-strategy unsafe-best-match \
@@ -515,137 +532,6 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-  latest-canary:
-    name: Latest Torch canary
-    runs-on: ubuntu-24.04
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: "3.11"
-
-      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
-        with:
-          # No uv.lock: key the uv cache on the dependency declarations.
-          cache-dependency-glob: "pyproject.toml"
-
-      - name: Install Graphviz
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y graphviz
-          # Rank layout renders with neato -n; fail here if this Graphviz lacks it.
-          echo 'graph { a -- b }' | neato -Tsvg > /dev/null
-
-      - name: Install latest CPU test environment
-        run: |
-          # --index-strategy unsafe-best-match rationale (R61, reviewed): both indexes are reputable and the torch pins are exact `==X+cpu` local versions only the torch index serves, so cross-index confusion cannot select a different name/version; first-index would break resolving torch's +cpu artifacts alongside PyPI deps.
-          # torchvision is floored so torch and torchvision resolve as a PAIR: on
-          # a day the CPU index has a new torch before its matching torchvision,
-          # an unfloored request backtracks torchvision to the ancient 0.2.0
-          # (no torch pin, no torchvision.ops) instead of picking the newest
-          # torch that has a matching torchvision. The validate step prints the
-          # resolved pair.
-          uv pip install --system \
-            --index-url https://download.pytorch.org/whl/cpu \
-            --extra-index-url https://pypi.org/simple \
-            --index-strategy unsafe-best-match \
-            -e ".[dev,tabular,viz]" \
-            torch \
-            "torchvision>=0.18" \
-            transformers \
-            timm \
-            "pydot==4.0.1" \
-            "graphviz==0.21"
-
-      - name: Validate installed environment
-        run: |
-          uv pip check
-          python - <<'PY'
-          import timm
-          import torch
-          import torchvision
-          import transformers
-          from torchvision.ops import nms
-
-          boxes = torch.tensor([[0.0, 0.0, 1.0, 1.0]])
-          scores = torch.tensor([1.0])
-          assert nms(boxes, scores, 0.5).tolist() == [0]
-          print(
-              "torch", torch.__version__,
-              "torchvision", torchvision.__version__,
-              "transformers", transformers.__version__,
-              "timm", timm.__version__,
-          )
-          PY
-
-      - name: Run smoke tests and compatibility coverage
-        env:
-          # One torch thread per xdist worker (see tests.yml smoke step).
-          OMP_NUM_THREADS: "1"
-        run: |
-          pytest tests/ -m smoke -n 4 --tb=short -q \
-            --junitxml="${{ runner.temp }}/junit/canary-smoke.junit.xml"
-          # `serial` tests run without xdist (see tests.yml smoke step).
-          mapfile -t serial_files < <(grep -rlE --include="test_*.py" "mark\.serial" tests)
-          pytest "${serial_files[@]}" -m "serial and not slow and not rare and not heavy" --tb=short -q
-          # The compat file's smoke tests ran in the selection above.
-          pytest tests/test_torch_compat.py -m "not smoke" --tb=short -q
-
-      - name: Declare the executed-test floor (canary suite)
-        # Same executed-floor attestation as every tests.yml smoke row: an
-        # unattended leg where a new torch mass-skips or hollows collection
-        # must go red, not green (grind r3, R82). The floor is half the smoke
-        # count recorded in tests/tiers/collection.json (`tier:smoke`); the
-        # canary runs an UNADMITTED torch, so no skip-fraction bound — extra
-        # per-version skips are exactly what it exists to surface loudly.
-        run: |
-          echo "canary-smoke.junit.xml tier:smoke" >> "${{ runner.temp }}/junit/legs.floor"
-
-      - name: R0 real-model sweep on latest transformers (PASSED-count attested)
-        # Testing MEMO A6: the 14-family config-built sweep runs against the
-        # UNPINNED latest transformers. A fingerprint/op-count/facet drift is
-        # exactly what this leg exists to surface -- it fails the run and
-        # feeds the canary-break triage, never a PR gate.
-        run: |
-          pytest tests/real_model/r0 -p no:randomly --tb=short -q \
-            --junitxml="${{ runner.temp }}/junit/canary-r0.junit.xml"
-          echo "canary-r0.junit.xml 0 --min-passed 71" >> "${{ runner.temp }}/junit/legs.floor"
-
-      - name: Restore the pinned artifact cache (exact key, no prefix fallback)
-        id: artifact-cache
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: .artifact-cache
-          key: ${{ hashFiles('tests/real_model/artifact_registry.jsonl') }}-canary-v1
-
-      - name: Preflight-fetch the canary R1 arm (DistilGPT2 core)
-        # The ONLY networked model step; every blob is sha256-verified, cache
-        # hits are rehashed (verify-on-hit), and the byte cap is linted with
-        # lstat. A missing artifact fails HERE, loudly -- never a test skip.
-        run: |
-          python scripts/preflight_fetch_artifacts.py fetch --venue canary --cache-dir .artifact-cache
-
-      - name: DistilGPT2 R1 core, offline, exact-passed-ID floor
-        run: |
-          eval "$(python scripts/preflight_fetch_artifacts.py print-env --cache-dir .artifact-cache | sed 's/^/export /')"
-          pytest tests/real_model/r1 -k distilgpt2 -p no:randomly --tb=short -q \
-            --junitxml="${{ runner.temp }}/junit/canary-r1.junit.xml"
-          echo "canary-r1.junit.xml 0 --min-passed 1 --passed-ids tests/real_model/r1/canary_passed_ids.txt" >> "${{ runner.temp }}/junit/legs.floor"
-
-      - name: Upload junit and executed-test floors
-        if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: junit-${{ github.job }}-${{ strategy.job-index }}
-          path: ${{ runner.temp }}/junit/
-          if-no-files-found: error
-          retention-days: 30
-
-
   perf-gate:
     name: Same-run performance regression gate
     runs-on: ubuntu-24.04
@@ -676,6 +562,7 @@ jobs:
           uv venv "${{ runner.temp }}/perf-venv" --python 3.11
           # --index-strategy unsafe-best-match rationale (R61, reviewed): both indexes are reputable and the torch pins are exact `==X+cpu` local versions only the torch index serves, so cross-index confusion cannot select a different name/version; first-index would break resolving torch's +cpu artifacts alongside PyPI deps.
           uv pip install --python "${{ runner.temp }}/perf-venv/bin/python" \
+            -c tools/ci_locks/locks/perf-gate-py311.txt \
             --index-url https://download.pytorch.org/whl/cpu \
             --extra-index-url https://pypi.org/simple \
             --index-strategy unsafe-best-match \
@@ -767,8 +654,7 @@ jobs:
 
       - name: Install graphviz
         run: |
-          sudo apt-get update
-          sudo apt-get install -y graphviz
+          bash scripts/ensure_ci_graphviz.sh
           # Rank layout renders with neato -n; fail here if this Graphviz lacks it.
           echo 'graph { a -- b }' | neato -Tsvg > /dev/null
 
@@ -787,6 +673,7 @@ jobs:
           # are the open F1 follow-up (round 2).
           # --index-strategy unsafe-best-match rationale (R61, reviewed): both indexes are reputable and the torch pins are exact `==X+cpu` local versions only the torch index serves, so cross-index confusion cannot select a different name/version; first-index would break resolving torch's +cpu artifacts alongside PyPI deps.
           uv pip install --system \
+            -c tools/ci_locks/locks/coverage-py311.txt \
             --index-url https://download.pytorch.org/whl/cpu \
             --extra-index-url https://pypi.org/simple \
             --index-strategy unsafe-best-match \
@@ -876,8 +763,7 @@ jobs:
 
       - name: Install graphviz
         run: |
-          sudo apt-get update
-          sudo apt-get install -y graphviz
+          bash scripts/ensure_ci_graphviz.sh
           echo 'graph { a -- b }' | neato -Tsvg > /dev/null
 
       - name: Install canonical CPU test environment
@@ -885,6 +771,7 @@ jobs:
           # The coverage job's stack, so both coverage gates measure the same
           # environment (torch 2.13.0; see the coverage job for why).
           uv pip install --system \
+            -c tools/ci_locks/locks/coverage-py311.txt \
             --index-url https://download.pytorch.org/whl/cpu \
             --extra-index-url https://pypi.org/simple \
             --index-strategy unsafe-best-match \
@@ -952,6 +839,7 @@ jobs:
           # The shards' install, so `coverage combine` reads their data with
           # the same coverage version.
           uv pip install --system \
+            -c tools/ci_locks/locks/coverage-py311.txt \
             --index-url https://download.pytorch.org/whl/cpu \
             --extra-index-url https://pypi.org/simple \
             --index-strategy unsafe-best-match \
@@ -1035,6 +923,7 @@ jobs:
         run: |
           # --index-strategy unsafe-best-match rationale (R61, reviewed): both indexes are reputable and the torch pins are exact `==X+cpu` local versions only the torch index serves, so cross-index confusion cannot select a different name/version; first-index would break resolving torch's +cpu artifacts alongside PyPI deps.
           uv pip install --system \
+            -c tools/ci_locks/locks/capture-byte-oracle-py310.txt \
             --index-url https://download.pytorch.org/whl/cpu \
             --extra-index-url https://pypi.org/simple \
             --index-strategy unsafe-best-match \
@@ -1100,11 +989,14 @@ jobs:
           - backend: tf
             install: '"tensorflow>=2.16"'
             ecosystem_install: '"tensorflow>=2.16" "keras-hub>=0.21,<1"'
+            lock: tools/ci_locks/locks/preview-tf-py311.txt
+            ecosystem_lock: tools/ci_locks/locks/preview-tf-ecosystem-py311.txt
             marker: tf_backend
             import_check: "import tensorflow, keras"
             executed_floor: 18
           - backend: jax
             install: '"jax[cpu]>=0.4.30" equinox flax'
+            lock: tools/ci_locks/locks/preview-jax-py311.txt
             marker: backend_jax
             import_check: "import jax, jax.numpy, equinox, flax"
             executed_floor: 60
@@ -1112,6 +1004,7 @@ jobs:
             # Pinned to the exact version the backend runtime asserts. The
             # replay/derived-grad oracles require the PYTHON device.
             install: '"tinygrad==0.13.0"'
+            lock: tools/ci_locks/locks/preview-tinygrad-py311.txt
             marker: backend_tinygrad
             dev: PYTHON
             import_check: "import tinygrad"
@@ -1120,6 +1013,7 @@ jobs:
             # markers (tests/test_backends_finalize_cert10.py) and run as a
             # second selection here, after MLX (the mlx leg's pin) is added.
             pair_install: '"mlx==0.26.3"'
+            pair_lock: tools/ci_locks/locks/preview-tinygrad-pair-py311.txt
             pair_marker: backend_mlx and backend_tinygrad
             pair_import_check: "import mlx.core, mlx.nn, tinygrad"
             pair_floor: 4
@@ -1129,6 +1023,7 @@ jobs:
             # historically shifted C-extension/co-import behavior, so new
             # minors join the matrix deliberately, not by drift.
             install: '"paddlepaddle>=3.3,<3.4"'
+            lock: tools/ci_locks/locks/preview-paddle-py311.txt
             marker: backend_paddle
             import_check: "import paddle"
             executed_floor: 22
@@ -1139,6 +1034,7 @@ jobs:
             # mlx-lm: test-only, loads the ecosystem roster's mlx-lm
             # checkpoints (MLX_ECOSYSTEM_TEST_REQUIREMENTS); this leg only.
             install: '"mlx==0.26.3" "mlx-lm>=0.26,<0.27"'
+            lock: tools/ci_locks/locks/preview-mlx-py311.txt
             marker: backend_mlx
             import_check: "import mlx.core, mlx.nn"
             executed_floor: 40
@@ -1160,15 +1056,16 @@ jobs:
         # draw() paths in this job need the dot binary (GraphvizUnavailableError
         # otherwise); every other rendering job installs it the same way.
         run: |
-          sudo apt-get update
-          sudo apt-get install -y graphviz
+          bash scripts/ensure_ci_graphviz.sh
           # Rank layout renders with neato -n; fail here if this Graphviz lacks it.
           echo 'graph { a -- b }' | neato -Tsvg > /dev/null
 
       - name: Install TorchLens and the ${{ matrix.backend }} preview backend
+        env:
+          LOCK_FILE: ${{ matrix.lock }}
         run: |
-          uv pip install --system -e ".[dev,test,tabular]"
-          uv pip install --system ${{ matrix.install }}
+          uv pip install --system -c "${LOCK_FILE}" -e ".[dev,test,tabular]"
+          uv pip install --system -c "${LOCK_FILE}" ${{ matrix.install }}
 
       - name: Verify the ${{ matrix.backend }} runtime imports
         # A missing or import-broken framework must fail the leg here, not
@@ -1219,10 +1116,12 @@ jobs:
         if: matrix.backend == 'tf'
         # tensorflow-text constrains tensorflow. Resolve the ecosystem together
         # without replacing the newest runtime exercised by the preview tests.
+        env:
+          ECOSYSTEM_LOCK: ${{ matrix.ecosystem_lock }}
         run: |
           venv="$RUNNER_TEMP/tf-ecosystem"
           uv venv "$venv" --python "$(command -v python)"
-          uv pip install --python "$venv/bin/python" -e ".[dev,test,tabular]" ${{ matrix.ecosystem_install }}
+          uv pip install --python "$venv/bin/python" -c "${ECOSYSTEM_LOCK}" -e ".[dev,test,tabular]" ${{ matrix.ecosystem_install }}
           uv pip check --python "$venv/bin/python"
           echo "$venv/bin" >> "$GITHUB_PATH"
 
@@ -1281,8 +1180,9 @@ jobs:
           MLX_DISABLE_COMPILE: "1"
           TORCHLENS_RUN_UNSTABLE_MLX_TESTS: "1"
           DEV: ${{ matrix.dev || '' }}
+          PAIR_LOCK: ${{ matrix.pair_lock }}
         run: |
-          uv pip install --system ${{ matrix.pair_install }}
+          uv pip install --system -c "${PAIR_LOCK}" ${{ matrix.pair_install }}
           python -c '${{ matrix.pair_import_check }}'
           pytest tests/ -m "${{ matrix.pair_marker }} and not slow" --tb=short \
             --junitxml="${{ runner.temp }}/junit/preview-${{ matrix.backend }}-pair.junit.xml"
@@ -1328,8 +1228,7 @@ jobs:
         # draw() paths in this job need the dot binary (GraphvizUnavailableError
         # otherwise); every other rendering job installs it the same way.
         run: |
-          sudo apt-get update
-          sudo apt-get install -y graphviz
+          bash scripts/ensure_ci_graphviz.sh
           # Rank layout renders with neato -n; fail here if this Graphviz lacks it.
           echo 'graph { a -- b }' | neato -Tsvg > /dev/null
 
@@ -1396,6 +1295,7 @@ jobs:
           uv venv "${{ runner.temp }}/floor-venv" --python 3.10
           # --index-strategy unsafe-best-match rationale (R61, reviewed): both indexes are reputable and the torch pins are exact `==X+cpu` local versions only the torch index serves, so cross-index confusion cannot select a different name/version; first-index would break resolving torch's +cpu artifacts alongside PyPI deps.
           uv pip install --python "${{ runner.temp }}/floor-venv/bin/python" \
+            -c tools/ci_locks/locks/metadata-floor-py310.txt \
             --index-url https://download.pytorch.org/whl/cpu \
             --extra-index-url https://pypi.org/simple \
             --index-strategy unsafe-best-match \
@@ -1527,8 +1427,8 @@ jobs:
       - name: Install wheel in a clean venv
         run: |
           python -m venv "${{ runner.temp }}/wheel-venv"
-          "${{ runner.temp }}/wheel-venv/bin/python" -m pip install --upgrade pip
-          "${{ runner.temp }}/wheel-venv/bin/python" -m pip install "${{ runner.temp }}"/dist/torchlens-*.whl
+          "${{ runner.temp }}/wheel-venv/bin/python" -m pip install -c tools/ci_locks/locks/wheel-smoke-py311.txt --upgrade pip
+          "${{ runner.temp }}/wheel-venv/bin/python" -m pip install -c tools/ci_locks/locks/wheel-smoke-py311.txt "${{ runner.temp }}"/dist/torchlens-*.whl
 
       - name: Round-trip packaged tlspec
         working-directory: ${{ runner.temp }}
@@ -1544,7 +1444,7 @@ jobs:
         # keeps third-party stub noise inside torchlens out of the verdict.
         working-directory: ${{ runner.temp }}
         run: |
-          wheel-venv/bin/python -m pip install "mypy==2.4.1"
+          wheel-venv/bin/python -m pip install -c "$GITHUB_WORKSPACE/tools/ci_locks/locks/wheel-smoke-py311.txt" "mypy==2.4.1"
           printf 'import torchlens as tl\nx: str = tl.__version__\n' > consumer_good.py
           printf 'import torchlens as tl\ny: int = tl.__version__\n' > consumer_bad.py
           wheel-venv/bin/python -m mypy --follow-imports=silent consumer_good.py
@@ -1573,8 +1473,10 @@ jobs:
         # note, like every other pin in this repo.
         include:
           - os: macos-15
+            lock: tools/ci_locks/locks/platform-macos15-py311.txt
             torch-install: torch==2.13.0 torchvision==0.28.0
           - os: windows-2025
+            lock: tools/ci_locks/locks/platform-windows2025-py311.txt
             torch-install: >-
               --index-url https://download.pytorch.org/whl/cpu
               --extra-index-url https://pypi.org/simple
@@ -1596,7 +1498,9 @@ jobs:
 
       - name: Install torchlens + torch
         shell: bash
-        run: uv pip install --system -e . ${{ matrix.torch-install }}
+        env:
+          LOCK_FILE: ${{ matrix.lock }}
+        run: uv pip install --system -c "${LOCK_FILE}" -e . ${{ matrix.torch-install }}
 
       - name: Import, capture, and round-trip a trace
         shell: bash
@@ -1678,10 +1582,13 @@ jobs:
         include:
           - leg: hf_floor
             python: "3.10"
+            lock: tools/ci_locks/locks/hf-band-floor-py310.txt
           - leg: hf_4_current
             python: "3.11"
+            lock: tools/ci_locks/locks/hf-band-4-current-py311.txt
           - leg: hf_5_candidate
             python: "3.11"
+            lock: tools/ci_locks/locks/hf-band-5-candidate-py311.txt
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -1698,12 +1605,13 @@ jobs:
 
       - name: Install Graphviz
         run: |
-          sudo apt-get update
-          sudo apt-get install -y graphviz
+          bash scripts/ensure_ci_graphviz.sh
           # Rank layout renders with neato -n; fail here if this Graphviz lacks it.
           echo 'graph { a -- b }' | neato -Tsvg > /dev/null
 
       - name: Install the leg's reviewed pins
+        env:
+          LOCK_FILE: ${{ matrix.lock }}
         run: |
           # --index-strategy unsafe-best-match rationale (R61, reviewed): both indexes are reputable and the torch pins are exact `==X+cpu` local versions only the torch index serves, so cross-index confusion cannot select a different name/version; first-index would break resolving torch's +cpu artifacts alongside PyPI deps.
           uv pip install --system \
@@ -1711,6 +1619,7 @@ jobs:
             --extra-index-url https://pypi.org/simple \
             --index-strategy unsafe-best-match \
             -c "tests/support/proofnet/constraints/${{ matrix.leg }}.txt" \
+            -c "${LOCK_FILE}" \
             -e ".[dev,test,tabular,hf]" \
             "torch==2.13.0+cpu" \
             "torchvision==0.28.0+cpu"
@@ -1837,6 +1746,7 @@ jobs:
         run: |
           # --index-strategy unsafe-best-match rationale (R61, reviewed): both indexes are reputable and the torch pins are exact `==X+cpu` local versions only the torch index serves, so cross-index confusion cannot select a different name/version; first-index would break resolving torch's +cpu artifacts alongside PyPI deps.
           uv pip install --system -c .github/workflows/numpy1-constraints.txt \
+            -c tools/ci_locks/locks/lit-real-py312.txt \
             --index-url https://download.pytorch.org/whl/cpu \
             --extra-index-url https://pypi.org/simple \
             --index-strategy unsafe-best-match \
@@ -1894,6 +1804,7 @@ jobs:
           - leg: vision
             extras: "dev,gradcam,shap,captum"
             pkgs: "torchvision"
+            lock: tools/ci_locks/locks/bridges-vision-py311.txt
             files: "tests/test_bridge_real_gradcam.py tests/test_bridge_real_captum.py tests/test_bridge_real_shap.py tests/test_bridge_real_profiler.py tests/test_docstring_examples.py::test_optional_examples_run"
             # 14 test-file ids +2: the captum and pytorch_grad_cam
             # docstring-example cells.
@@ -1901,12 +1812,14 @@ jobs:
           - leg: steer
             extras: "dev,steering,dialz"
             pkgs: "transformers"
+            lock: tools/ci_locks/locks/bridges-steer-py311.txt
             files: "tests/test_bridge_real_steering_vectors.py tests/test_bridge_real_dialz.py tests/test_docstring_examples.py::test_optional_examples_run"
             # +2: the steering_vectors and dialz docstring-example cells.
             floor: "15"
           - leg: repeng
             extras: "dev,repeng"
             pkgs: "transformers"
+            lock: tools/ci_locks/locks/bridges-repeng-py311.txt
             files: "tests/test_bridge_real_repeng.py tests/test_docstring_examples.py::test_optional_examples_run"
             # Floor = every row in the file (3 converter rows + 1 layer/model-type row).
             # The former 6 counted the control_vector() trainer rows, removed when the
@@ -1916,6 +1829,7 @@ jobs:
           - leg: interop
             extras: "dev,depyf,inseq"
             pkgs: "transformers"
+            lock: tools/ci_locks/locks/bridges-interop-py311.txt
             files: "tests/test_bridge_real_depyf.py tests/test_bridge_real_inseq.py tests/test_b2_bridge_inseq.py tests/test_docstring_examples.py::test_optional_examples_run"
             # Floor = every row in the three files (depyf 2 + inseq 3 + b2 inseq 4).
             # The former 7 counted the nnsight file's 2 rows, deleted with its
@@ -1925,6 +1839,7 @@ jobs:
           - leg: track
             extras: "dev,trackers-relay-test"
             pkgs: "mlflow pandas"
+            lock: tools/ci_locks/locks/bridges-track-py311.txt
             files: "tests/test_export_real_mlflow.py tests/test_trackers_real_wandb_sink.py tests/test_trackers_sinks_relay_pins.py tests/test_docstring_examples.py::test_optional_examples_run"
             # +2: the wandb and tensorboard docstring-example cells.
             floor: "7"
@@ -1935,18 +1850,21 @@ jobs:
           - leg: examples-neuro
             extras: "dev,neuro,treescope,mcp,lightning"
             pkgs: ""
+            lock: tools/ci_locks/locks/bridges-examples-neuro-py311.txt
             files: "tests/test_docstring_examples.py::test_optional_examples_run"
             # rsatoolbox, xarray, treescope, mcp and lightning.
             floor: "5"
           - leg: examples-compat
             extras: "dev,compat-shims"
             pkgs: "timm"
+            lock: tools/ci_locks/locks/bridges-examples-compat-py311.txt
             files: "tests/test_docstring_examples.py::test_optional_examples_run"
             # torchextractor, sentence_transformers and timm.
             floor: "3"
           - leg: examples-sae
             extras: "dev,sae"
             pkgs: ""
+            lock: tools/ci_locks/locks/bridges-examples-sae-py311.txt
             files: "tests/test_docstring_examples.py::test_optional_examples_run"
             # sae_lens.
             floor: "1"
@@ -1956,6 +1874,7 @@ jobs:
             extras: "dev,brainscore"
             pkgs: ""
             constraints: .github/workflows/brainscore-constraints.txt
+            lock: tools/ci_locks/locks/bridges-brainscore-py311.txt
             files: "tests/test_docstring_examples.py::test_optional_examples_run"
             # brainscore_vision and brainscore_core (which bundles brainio).
             floor: "2"
@@ -1978,10 +1897,11 @@ jobs:
           EXTRAS: ${{ matrix.extras }}
           PKGS: ${{ matrix.pkgs }}
           CONSTRAINTS: ${{ matrix.constraints }}
+          LOCK_FILE: ${{ matrix.lock }}
         run: |
           # A row whose resolution needs a reviewed constraint names its file.
-          constraint_args=()
-          if [ -n "${CONSTRAINTS}" ]; then constraint_args=(-c "${CONSTRAINTS}"); fi
+          constraint_args=(-c "${LOCK_FILE}")
+          if [ -n "${CONSTRAINTS}" ]; then constraint_args+=(-c "${CONSTRAINTS}"); fi
           # --index-strategy unsafe-best-match rationale (R61, reviewed): both indexes are reputable and the torch pins are exact `==X+cpu` local versions only the torch index serves, so cross-index confusion cannot select a different name/version; first-index would break resolving torch's +cpu artifacts alongside PyPI deps.
           # shellcheck disable=SC2086
           uv pip install --system "${constraint_args[@]}" \
@@ -2053,8 +1973,7 @@ jobs:
 
       - name: Install graphviz
         run: |
-          sudo apt-get update
-          sudo apt-get install -y graphviz
+          bash scripts/ensure_ci_graphviz.sh
           # Rank layout renders with neato -n; fail here if this Graphviz lacks it.
           echo 'graph { a -- b }' | neato -Tsvg > /dev/null
 
@@ -2063,6 +1982,7 @@ jobs:
           uv venv "$RUNNER_TEMP/peer-venv" --python 3.10
           # --index-strategy unsafe-best-match rationale: both indexes are reputable and the torch pins are exact `==X+cpu` local versions only the torch index serves, so cross-index confusion cannot select a different name/version; first-index would break resolving torch's +cpu artifacts alongside PyPI deps.
           uv pip install --python "$RUNNER_TEMP/peer-venv/bin/python" \
+            -c tools/ci_locks/locks/peer-recipes-base-py310.txt \
             --index-url https://download.pytorch.org/whl/cpu \
             --extra-index-url https://pypi.org/simple \
             --index-strategy unsafe-best-match \
@@ -2081,6 +2001,10 @@ jobs:
           TF=$("$PY" -c 'import transformers; print(transformers.__version__)')
           TVV=$("$PY" -c 'import torchvision; print(torchvision.__version__.split("+")[0])')
           uv pip install --python "$PY" \
+            -c tools/ci_locks/locks/peer-recipes-peers-py310.txt \
+            --index-url https://download.pytorch.org/whl/cpu \
+            --extra-index-url https://pypi.org/simple \
+            --index-strategy unsafe-best-match \
             weightwatcher==0.7.7 powerlaw==2.0.0 quantus==0.6.0 \
             opencv-python==5.0.0.93 scikit-image==0.25.2 cachetools==7.2.1 \
             himalaya==0.4.11 scikit-learn==1.7.2 scipy==1.15.3 \
@@ -2135,6 +2059,10 @@ jobs:
           TF=$("$PY" -c 'import transformers; print(transformers.__version__)')
           TVV=$("$PY" -c 'import torchvision; print(torchvision.__version__.split("+")[0])')
           uv pip install --python "$PY" \
+            -c tools/ci_locks/locks/peer-recipes-consumers-py310.txt \
+            --index-url https://download.pytorch.org/whl/cpu \
+            --extra-index-url https://pypi.org/simple \
+            --index-strategy unsafe-best-match \
             "dataclasses-json>=0.6.4,<0.7" "eindex-callum>=0.1.0,<0.2" \
             matplotlib "typer<0.13" orjson fire blobfile faiss-cpu sentence-transformers \
             asyncer aiofiles "anyio>=4.8.0" \
@@ -2205,6 +2133,7 @@ jobs:
         run: |
           # --index-strategy unsafe-best-match rationale (R61, reviewed): both indexes are reputable and the torch pins are exact `==X+cpu` local versions only the torch index serves, so cross-index confusion cannot select a different name/version; first-index would break resolving torch's +cpu artifacts alongside PyPI deps.
           uv pip install --system -c .github/workflows/numpy1-constraints.txt \
+            -c tools/ci_locks/locks/brainscore-live-py312.txt \
             --index-url https://download.pytorch.org/whl/cpu \
             --extra-index-url https://pypi.org/simple \
             --index-strategy unsafe-best-match \
@@ -2259,6 +2188,7 @@ jobs:
         run: |
           # --index-strategy unsafe-best-match rationale (R61, reviewed): both indexes are reputable and the torch pins are exact `==X+cpu` local versions only the torch index serves, so cross-index confusion cannot select a different name/version; first-index would break resolving torch's +cpu artifacts alongside PyPI deps.
           uv pip install --system \
+            -c tools/ci_locks/locks/tlens-oracle-py311.txt \
             --index-url https://download.pytorch.org/whl/cpu \
             --extra-index-url https://pypi.org/simple \
             --index-strategy unsafe-best-match \
@@ -2313,6 +2243,7 @@ jobs:
         run: |
           # --index-strategy unsafe-best-match rationale (R61, reviewed): both indexes are reputable and the torch pins are exact `==X+cpu` local versions only the torch index serves, so cross-index confusion cannot select a different name/version; first-index would break resolving torch's +cpu artifacts alongside PyPI deps.
           uv pip install --system \
+            -c tools/ci_locks/locks/netron-vendor-py311.txt \
             --index-url https://download.pytorch.org/whl/cpu \
             --extra-index-url https://pypi.org/simple \
             --index-strategy unsafe-best-match \
@@ -2370,6 +2301,7 @@ jobs:
         run: |
           # --index-strategy unsafe-best-match rationale (R61, reviewed): both indexes are reputable and the torch pins are exact `==X+cpu` local versions only the torch index serves, so cross-index confusion cannot select a different name/version; first-index would break resolving torch's +cpu artifacts alongside PyPI deps.
           uv pip install --system \
+            -c tools/ci_locks/locks/model-explorer-py311.txt \
             --index-url https://download.pytorch.org/whl/cpu \
             --extra-index-url https://pypi.org/simple \
             --index-strategy unsafe-best-match \
@@ -2383,7 +2315,7 @@ jobs:
           # Install exactly those light runtime deps; the native
           # ai-edge-model-explorer-adapter stays out (imported lazily, not part
           # of the contract).
-          uv pip install --system flask portpicker ipython termcolor watchdog dacite
+          uv pip install --system -c tools/ci_locks/locks/model-explorer-py311.txt flask portpicker ipython termcolor watchdog dacite
           node --version
           python -c 'import model_explorer; print("model_explorer imported")'
 
@@ -2450,6 +2382,7 @@ jobs:
         run: |
           # --index-strategy unsafe-best-match rationale (R61, reviewed): both indexes are reputable and the torch pins are exact `==X+cpu` local versions only the torch index serves, so cross-index confusion cannot select a different name/version; first-index would break resolving torch's +cpu artifacts alongside PyPI deps.
           uv pip install --system \
+            -c tools/ci_locks/locks/dep-audit-py311.txt \
             --index-url https://download.pytorch.org/whl/cpu \
             --extra-index-url https://pypi.org/simple \
             --index-strategy unsafe-best-match \
@@ -2503,6 +2436,7 @@ jobs:
       - name: Install dependencies with test extras
         run: |
           uv pip install --system \
+            -c tools/ci_locks/locks/dep-audit-extras-py311.txt \
             --index-url https://download.pytorch.org/whl/cpu \
             --extra-index-url https://pypi.org/simple \
             --index-strategy unsafe-best-match \
@@ -2586,8 +2520,7 @@ jobs:
 
       - name: Install graphviz
         run: |
-          sudo apt-get update
-          sudo apt-get install -y graphviz
+          bash scripts/ensure_ci_graphviz.sh
           echo 'graph { a -- b }' | neato -Tsvg > /dev/null
 
       - name: Install torch, TorchLens and the notebook kernel
@@ -2597,6 +2530,7 @@ jobs:
           # the pinned transformer_lens that
           # examples/methods/attribution_graph_transcoders_recipe.ipynb imports.
           uv pip install --system \
+            -c tools/ci_locks/locks/notebooks-py310.txt \
             --index-url https://download.pytorch.org/whl/cpu \
             --extra-index-url https://pypi.org/simple \
             --index-strategy unsafe-best-match \
@@ -2679,11 +2613,20 @@ jobs:
       - name: Install the test runner
         # The runner environment only builds and drives the venvs; torchlens
         # and its extras install inside each fresh venv, never here.
-        run: uv pip install --system "pytest>=8,<10" "build>=1.2" "tomli>=2; python_version < '3.11'"
+        env:
+          RUNNER_PYTHON: ${{ matrix.python }}
+        run: |
+          case "$RUNNER_PYTHON" in
+            3.10) lock=tools/ci_locks/locks/packaging-runner-py310.txt ;;
+            3.11) lock=tools/ci_locks/locks/packaging-runner-py311.txt ;;
+            *) echo "No packaging runner lock for $RUNNER_PYTHON" >&2; exit 1 ;;
+          esac
+          uv pip install --system -c "$lock" "pytest>=8,<10" "build>=1.2" "tomli>=2; python_version < '3.11'"
 
       - name: Run the clean-install tests for this set (PASSED-count attested)
         env:
           TORCHLENS_PACKAGING_SETS: ${{ matrix.set }}
+          TORCHLENS_PACKAGING_LOCK_FILE: tools/ci_locks/locks/packaging-ext-${{ matrix.set }}.txt
         # --noconftest: tests/conftest.py imports torch and torchlens, which
         # this runner environment deliberately lacks. One set is two install
         # cases (wheel and sdist), so both must pass.
@@ -2707,7 +2650,7 @@ jobs:
     # One check for the whole workflow: every test job above declares its
     # legs' floors in a legs.floor file beside its junit; this job checks all
     # of them, so a leg whose suite silently skipped or hollowed out is red.
-    needs: [smoke-matrix, tier, stress-subset, latest-canary, capture-byte-oracle, preview-backends, hf-band-legs, lit-real, bridges-real, peer-recipes, brainscore-live, tlens-oracle-canary, netron-vendor, model-explorer-contract, packaging-extended-install]
+    needs: [smoke-matrix, tier, stress-subset, capture-byte-oracle, preview-backends, hf-band-legs, lit-real, bridges-real, peer-recipes, brainscore-live, tlens-oracle-canary, netron-vendor, model-explorer-contract, packaging-extended-install]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
