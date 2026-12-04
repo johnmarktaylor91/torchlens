@@ -129,7 +129,7 @@ def test_pooling_releases_repeated_content_keys(monkeypatch: Any) -> None:
         return key
 
     monkeypatch.setattr(op_mod, "_container_pool_key", observed)
-    op_mod._pool_container_cells([(store, (0,))], {})
+    op_mod._pool_container_cells([(store, iter((0,)))], {})
     assert samples and samples[0] <= 2
     rows = store.rows_building()
     assert rows is not None

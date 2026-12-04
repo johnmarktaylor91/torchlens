@@ -626,6 +626,7 @@ def _pool_container_cells(
         so equal content pools trace-wide.
     """
 
+    stores = [(store, None if fids is None else tuple(fids)) for store, fids in stores]
     aliases = _census_container_cells(stores)
     # Only nonempty keys need an occurrence count. Cells themselves stay in
     # their stores throughout both walks, avoiding graph-sized lists of sites.
