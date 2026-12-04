@@ -110,7 +110,7 @@ def artifacts(tmp_path_factory: pytest.TempPathFactory) -> dict[str, Path]:
     return {"wheel": wheels[0], "sdist": sdists[0]}
 
 
-def _install(python: str, requirement: str, constraints: Path) -> subprocess.CompletedProcess[str]:
+def _install(python: str, requirement: str, *constraints: Path) -> subprocess.CompletedProcess[str]:
     defaults = MATRIX["defaults"]
     indexes = [
         "--index-url",
@@ -120,9 +120,12 @@ def _install(python: str, requirement: str, constraints: Path) -> subprocess.Com
     ]
     if shutil.which("uv") is not None:
         command = ["uv", "pip", "install", "--python", python, *indexes]
-        command += ["--index-strategy", "unsafe-best-match", "-c", str(constraints), requirement]
+        command += ["--index-strategy", "unsafe-best-match"]
     else:
-        command = [python, "-m", "pip", "install", *indexes, "-c", str(constraints), requirement]
+        command = [python, "-m", "pip", "install", *indexes]
+    for path in constraints:
+        command.extend(["-c", str(path)])
+    command.append(requirement)
     return subprocess.run(
         command,
         capture_output=True,
@@ -216,8 +219,11 @@ def test_clean_install(
     venv = venv_dir
     subprocess.run([base_python, "-m", "venv", str(venv)], check=True, env=_clean_env())
     python = str(venv / "bin" / "python")
-    constraints = GENERATOR.CONSTRAINTS_DIR / f"{set_name}.txt"
-    installed = _install(python, _requirement(artifacts[kind], entry.extras), constraints)
+    constraints = [GENERATOR.CONSTRAINTS_DIR / f"{set_name}.txt"]
+    lock_dir = os.environ.get("TORCHLENS_PACKAGING_LOCK_DIR")
+    if lock_dir and entry.expect == "install":
+        constraints.append(Path(lock_dir) / f"packaging-ext-{set_name}.txt")
+    installed = _install(python, _requirement(artifacts[kind], entry.extras), *constraints)
 
     if entry.expect == "install_fails":
         assert installed.returncode != 0, f"{set_name} is declared incompatible but installed"
