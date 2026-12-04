@@ -5,7 +5,7 @@ renaming a module and commit the result. Each row is a module's first docstring 
 so a wrong row is fixed in the module's docstring, not here. The index follows the tree:
 a package move shows up on the next run with no edit to the generator.
 
-90 packages, 1902 modules, 743998 lines, 0 modules without a docstring.
+90 packages, 1902 modules, 743964 lines, 0 modules without a docstring.
 
 ## Packages
 
@@ -88,7 +88,7 @@ a package move shows up on the next run with no edit to the generator.
 | `torchlens.neuro` | The seam between a captured network and neuroscience tooling: hands per-site representations to rsatoolbox and Brain-Score with provenanc... | 7 | 4050 |
 | `torchlens.postprocessing` | Output decoding provenance: the public home of custom output detectors. | 1 | 61 |
 | `torchlens.preprocessing` | Preprocessing provenance + verification (NeuroAI audience). | 9 | 2811 |
-| `torchlens.receptive_field` | Lazy public namespace for TorchLens receptive-field analysis. | 37 | 15475 |
+| `torchlens.receptive_field` | Lazy public namespace for TorchLens receptive-field analysis. | 37 | 15441 |
 | `torchlens.receptive_field._builtin_rules` | Built-in receptive-field rules and idempotent pack registration. | 10 | 2015 |
 | `torchlens.receptive_field._unit_vjp` | Per-backend cone replay for gradient influence probes on non-torch traces. | 6 | 925 |
 | `torchlens.recording` | Lightweight predicate-recording namespace for TorchLens. | 31 | 8574 |
@@ -2244,7 +2244,7 @@ Preprocessing provenance + verification (NeuroAI audience). (9 modules, 2811 lin
 
 ### `torchlens.receptive_field`
 
-Lazy public namespace for TorchLens receptive-field analysis. (37 modules, 15475 lines)
+Lazy public namespace for TorchLens receptive-field analysis. (37 modules, 15441 lines)
 
 | Module | What it holds | Lines |
 | --- | --- | ---: |
@@ -2254,9 +2254,9 @@ Lazy public namespace for TorchLens receptive-field analysis. (37 modules, 15475
 | `_display` | Bounded choices for receptive-field endpoint refusals. | 34 |
 | `_engine` | Whole-graph geometric receptive-field solver. | 1556 |
 | `_engine_causal` | Engine support for per-parent rule results and causal sequence windows. | 271 |
-| `_engine_descriptor` | Public descriptor materialization for geometric receptive-field states. | 235 |
+| `_engine_descriptor` | Public descriptor materialization for geometric receptive-field states. | 216 |
 | `_engine_forward` | Target-anchored projective-field descriptor solver. | 805 |
-| `_engine_geometry` | Internal rational geometry primitives for the receptive-field engine. | 314 |
+| `_engine_geometry` | Internal rational geometry primitives for the receptive-field engine. | 299 |
 | `_engine_revision` | Structural fingerprint of a trace for the receptive-field solution caches. | 109 |
 | `_errors` | Exception types for receptive-field queries and validation. | 175 |
 | `_forward_query` | Exact per-unit projective queries via membership transposition. | 642 |
