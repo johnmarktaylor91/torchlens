@@ -683,6 +683,8 @@ Taylor, J., & Kriegeskorte, N. (2023). Extracting and visualizing hidden activat
 }
 ```
 
+Courses, papers and projects that use TorchLens are listed on [Who uses TorchLens](docs/used_by.md); if yours is missing, let me know by [contacting me](#contact) or opening an [issue](https://github.com/johnmarktaylor91/torchlens/issues).
+
 ## Acknowledgments
 
 The development of TorchLens benefitted greatly from discussions with Nikolaus

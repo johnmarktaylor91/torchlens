@@ -772,6 +772,10 @@ pages:
   - path: stochastic_edits.md
     section: concepts
     publish: true
+  - path: used_by.md
+    section: project
+    publish: true
+    note: courses, papers and code that use TorchLens; the README's Citing section links here
   - path: visibility.md
     section: concepts
     publish: true

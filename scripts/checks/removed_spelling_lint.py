@@ -342,6 +342,10 @@ _ALLOWED: dict[str, tuple[frozenset[str], str]] = {
         frozenset({"tl_moved"}),
         "removal-record prose: names the former tl.batched_extract alias as removed",
     ),
+    "docs/used_by.md": (
+        frozenset({"paper_era"}),
+        "usage record: names the call third-party course and research code makes, as written there",
+    ),
     "notebooks/audit/07_intervention.ipynb": (
         frozenset({"tl_moved"}),
         "audit checklist/prose records the former replay-family spellings as removed",
