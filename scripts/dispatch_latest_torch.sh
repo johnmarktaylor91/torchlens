@@ -6,8 +6,8 @@ repo=johnmarktaylor91/torchlens
 main_sha=$(gh api "repos/$repo/git/ref/heads/main" --jq .object.sha)
 # The remote branch is dedicated to this canary. A diverged branch fails the
 # normal fast-forward update and requires investigation.
-git fetch --no-tags "https://github.com/$repo.git" refs/heads/main
-test "$(git rev-parse FETCH_HEAD)" = "$main_sha"
+git fetch --no-tags --no-write-fetch-head "https://github.com/$repo.git" "$main_sha"
+git cat-file -e "$main_sha^{commit}"
 git push "https://github.com/$repo.git" "$main_sha:refs/heads/$candidate"
 actual=$(gh api "repos/$repo/git/ref/heads/$candidate" --jq .object.sha)
 test "$actual" = "$main_sha"

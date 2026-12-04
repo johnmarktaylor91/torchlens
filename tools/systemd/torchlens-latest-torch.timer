@@ -1,0 +1,9 @@
+[Unit]
+Description=Test the latest Torch release daily
+
+[Timer]
+OnCalendar=*-*-* 06:10:00 America/New_York
+Persistent=true
+
+[Install]
+WantedBy=timers.target
