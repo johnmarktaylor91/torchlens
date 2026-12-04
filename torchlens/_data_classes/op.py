@@ -628,23 +628,7 @@ def _pool_container_cells(
 
     stores = [(store, None if fids is None else frozenset(fids)) for store, fids in stores]
     aliases = _census_container_cells(stores)
-    # Only nonempty keys need an occurrence count. Cells themselves stay in
-    # their stores throughout both walks, avoiding graph-sized lists of sites.
-    occurrences: list[list[Any] | None] = []
-    buckets: dict[Any, list[Any]] = {}
-    for _, _, row, indices in _container_rows(stores):
-        for fid in indices:
-            value = row[fid]
-            cls = value.__class__
-            if cls is defaultdict or ((cls is list or cls is set or cls is dict) and value):
-                key = _unaliased_pool_key(value, aliases)
-                bucket = None
-                if key is not None:
-                    bucket = buckets.get(key)
-                    if bucket is None:
-                        bucket = buckets[key] = [key, 0]
-                    bucket[1] += 1
-                occurrences.append(bucket)
+    occurrences = _pool_occurrence_buckets(stores, aliases)
     # Each nonempty cell retains one pointer to its shared count and canonical
     # key. Re-encoding every nested key here doubles container construction.
     recorded = iter(occurrences)
@@ -671,6 +655,31 @@ def _pool_container_cells(
                 if element.__class__ is str:
                     row[fid] = element
                     store.register_compacted_singleton(index, fid, element)
+
+
+def _pool_occurrence_buckets(
+    stores: list[tuple[Any, Any]], aliases: set[int]
+) -> list[list[Any] | None]:
+    """Record each nonempty cell's shared content key and final occurrence count."""
+
+    # Only nonempty keys need an occurrence count. Cells themselves stay in
+    # their stores throughout both walks, avoiding graph-sized lists of sites.
+    occurrences: list[list[Any] | None] = []
+    buckets: dict[Any, list[Any]] = {}
+    for _, _, row, indices in _container_rows(stores):
+        for fid in indices:
+            value = row[fid]
+            cls = value.__class__
+            if cls is defaultdict or ((cls is list or cls is set or cls is dict) and value):
+                key = _unaliased_pool_key(value, aliases)
+                bucket = None
+                if key is not None:
+                    bucket = buckets.get(key)
+                    if bucket is None:
+                        bucket = buckets[key] = [key, 0]
+                    bucket[1] += 1
+                occurrences.append(bucket)
+    return occurrences
 
 
 def _unaliased_pool_key(value: Any, aliases: set[int]) -> Any:
