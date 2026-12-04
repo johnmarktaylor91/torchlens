@@ -33,6 +33,7 @@ Usage::
 from __future__ import annotations
 
 import argparse
+import contextlib
 import hashlib
 import os
 import re
@@ -40,7 +41,13 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from collections.abc import Iterator
 from pathlib import Path
+
+try:
+    import fcntl
+except ImportError:  # pragma: no cover - non-POSIX platforms
+    fcntl = None  # type: ignore[assignment]
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
@@ -105,6 +112,23 @@ def _pyproject_digest() -> str:
     return f"pyproject {digest}\n"
 
 
+@contextlib.contextmanager
+def _venv_lock(venv: Path) -> Iterator[None]:
+    """Serialize concurrent builds of the same pinned venv directory."""
+
+    if fcntl is None:  # pragma: no cover - non-POSIX platforms
+        yield
+        return
+    key = hashlib.sha256(str(venv.resolve()).encode("utf-8")).hexdigest()[:16]
+    lock_path = Path(tempfile.gettempdir()) / f"torchlens-ci-smoke-{key}.lock"
+    with lock_path.open("a", encoding="utf-8") as handle:
+        fcntl.flock(handle.fileno(), fcntl.LOCK_EX)
+        try:
+            yield
+        finally:
+            fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
+
+
 def ensure_venv(venv: Path, reinstall: bool) -> Path:
     """Create or refresh the pinned venv; return its interpreter.
 
@@ -125,30 +149,31 @@ def ensure_venv(venv: Path, reinstall: bool) -> Path:
         raise SystemExit("smoke_ci_parity: uv is required (CI installs with uv)")
     stamp_text = f"python {PYTHON}\n" + "\n".join(install_spec()) + "\n" + _pyproject_digest()
     stamp = venv / _STAMP_NAME
-    if not reinstall and stamp.exists() and stamp.read_text() == stamp_text:
-        return _venv_python(venv)
-    subprocess.run(["uv", "venv", "--clear", "-p", PYTHON, str(venv)], check=True)
-    python = _venv_python(venv)
-    subprocess.run(
-        [
-            "uv",
-            "pip",
-            "install",
-            "--python",
-            str(python),
-            "--index-url",
-            TORCH_INDEX,
-            "--extra-index-url",
-            PYPI_INDEX,
-            "--index-strategy",
-            "unsafe-best-match",
-            *install_spec(),
-        ],
-        cwd=PROJECT_ROOT,
-        check=True,
-    )
-    stamp.write_text(stamp_text)
-    return python
+    with _venv_lock(venv):
+        if not reinstall and stamp.exists() and stamp.read_text() == stamp_text:
+            return _venv_python(venv)
+        subprocess.run(["uv", "venv", "--clear", "-p", PYTHON, str(venv)], check=True)
+        python = _venv_python(venv)
+        subprocess.run(
+            [
+                "uv",
+                "pip",
+                "install",
+                "--python",
+                str(python),
+                "--index-url",
+                TORCH_INDEX,
+                "--extra-index-url",
+                PYPI_INDEX,
+                "--index-strategy",
+                "unsafe-best-match",
+                *install_spec(),
+            ],
+            cwd=PROJECT_ROOT,
+            check=True,
+        )
+        stamp.write_text(stamp_text)
+        return python
 
 
 def serial_test_files() -> list[str]:
@@ -231,12 +256,25 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("-n", "--workers", type=int, default=4, help="xdist workers (CI: 4)")
     parser.add_argument("--venv", type=Path, default=DEFAULT_VENV, help="pinned venv directory")
     parser.add_argument("--reinstall", action="store_true", help="rebuild the venv")
+    parser.add_argument(
+        "--prelanding",
+        action="store_true",
+        help="also run scripts/prelanding_gate.py in the same pinned venv after smoke passes",
+    )
     parser.add_argument("pytest_args", nargs="*", help="extra args for the main smoke run")
     args = parser.parse_args(argv)
     if shutil.which("dot") is None:
         raise SystemExit("smoke_ci_parity: Graphviz `dot` is required (CI apt-installs it)")
     python = ensure_venv(args.venv.resolve(), args.reinstall)
-    return run_gate(python, args.workers, args.pytest_args)
+    status = run_gate(python, args.workers, args.pytest_args)
+    if status != 0 or not args.prelanding:
+        return status
+    scripts_dir = str(Path(__file__).resolve().parent)
+    if scripts_dir not in sys.path:
+        sys.path.insert(0, scripts_dir)
+    import prelanding_gate
+
+    return prelanding_gate.run_prelanding(python, workers=args.workers).exit_code
 
 
 if __name__ == "__main__":
