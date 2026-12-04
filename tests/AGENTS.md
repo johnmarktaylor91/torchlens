@@ -186,3 +186,10 @@ exported as `TORCHLENS_TEST_OUTPUTS_DIR`):
   new comparison, boolean operator or `not` becomes an operator mutant in the weekly mutation
   campaign. A survivor needs a test in the family's suite that kills it, or a reason in
   `EQUIVALENT_OPERATOR_MUTANTS` naming the code path that makes the change unobservable.
+
+## Verifying a landing
+
+Run the Nightly-only checks against the exact candidate commit before pushing it
+to main. Use worker jobs for iterative verification. Any GitHub verification
+dispatch must target the candidate branch. After landing, dispatch the requested
+acceptance workflows on main and check that their head SHA is the landed commit.
