@@ -53,3 +53,9 @@ change, the coordinator tests the proposed files on a dedicated candidate branch
 using Nightly and both Weekly selections. A failed test goes to the project lead
 with its run ID. A successful candidate must also pass the regular pre-landing
 gate and still be based on current main before the landing command can promote it.
+
+The released-Torch canary and the advisory upstream nightly CPU canary run
+the same suite and executed-test floors on the candidate branch. The advisory
+dispatch sets the `advisory` workflow input and records the actual torch and
+torchvision build dates. Its result alerts the project owner independently
+of lock promotion.
