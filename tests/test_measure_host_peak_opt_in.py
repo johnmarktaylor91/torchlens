@@ -13,8 +13,10 @@ drops under the opt-in, so the detector sees a reset when one happens.
 
 from __future__ import annotations
 
+import multiprocessing
 import os
 import resource
+from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 from typing import Any
 
@@ -127,7 +129,18 @@ def test_the_untouched_mark_detector_sees_the_opt_in_reset() -> None:
 
 @needs_vmhwm_reset
 def test_opt_in_measures_the_planted_buffer_as_before() -> None:
-    """The arm of the negative: the opt-in reports the plant in both passes."""
+    """Measure both planted peaks in a process with no earlier test allocations."""
+
+    # An unrelated release during capture subtracts from the net resident
+    # growth even when every page of our plant is newly mapped and written.
+    with ProcessPoolExecutor(
+        max_workers=1, mp_context=multiprocessing.get_context("spawn")
+    ) as pool:
+        pool.submit(_assert_planted_peaks).result()
+
+
+def _assert_planted_peaks() -> None:
+    """Exercise real forward and backward brackets and propagate either assertion."""
 
     trace = _capture_with_backward(HOST, plant=True)
     try:
