@@ -193,3 +193,31 @@ Run the Nightly-only checks against the exact candidate commit before pushing it
 to main. Use worker jobs for iterative verification. Any GitHub verification
 dispatch must target the candidate branch. After landing, dispatch the requested
 acceptance workflows on main and check that their head SHA is the landed commit.
+
+## Running the million-operation case on demand
+
+The monthly cluster job runs the 250k capture. The million-operation capture
+runs only on explicit request. Use a staged checkout of the requested commit
+with its locked weekly-large-graphs Python environment in `.venv`. Put this
+batch script in the checkout as `million.sbatch`:
+
+```bash
+#!/usr/bin/env bash
+#SBATCH --job-name=ngreen-million
+set -euo pipefail
+ulimit -c 0
+export OMP_NUM_THREADS=1 TORCHLENS_RUN_LARGE_GRAPHS=1
+.venv/bin/python -m pytest -n 0 -p no:randomly -m rare \
+  tests/test_large_graphs.py::TestRandomGraphModel::test_1m_nodes \
+  --junitxml="million-${SLURM_JOB_ID}.xml"
+```
+
+Set `CHECKOUT` to the absolute path of that checkout on the cluster. From
+the submission host, review the plan and then submit the same request:
+
+```bash
+args=(--project torchlens --script "$CHECKOUT/million.sbatch" --chdir "$CHECKOUT"
+      --output "$CHECKOUT/ngreen-%j.log" --cpus 8 --memory-gib 64 --minutes 120)
+axon-submit "${args[@]}"
+axon-submit "${args[@]}" --submit
+```

@@ -61,4 +61,6 @@ checks and fails; it never rewrites files.
 - Conventional commits: `fix(scope):`, `feat(scope):`, `chore(scope):`,
   `docs:`, `ci:`, `test:`. Commit types do not drive versions.
 
-The monthly large-graph suite runs every rare case in a fresh process on a high-memory worker. The hosted Weekly job runs the rungs that fit its 16 GB runner. Both use the weekly large-graph lock and `scripts/run_large_graph_ladder.sh`. A changed large-graph lock must also pass the full worker suite before promotion.
+The hosted monthly job runs the graph cases that fit its 16 GB runner. The monthly
+cluster job and the large-graph lock promotion gate run the 250k capture. The
+million-operation case runs on demand. See the command in tests/AGENTS.md.
