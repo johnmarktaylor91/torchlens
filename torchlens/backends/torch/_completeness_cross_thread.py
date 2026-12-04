@@ -40,10 +40,9 @@ __all__ = (
 )
 
 
-def _nonowner_ptr_is_captured(state: _WitnessState, ptr: int) -> bool:
+def _nonowner_ptr_is_captured(trace: Any, ptr: int) -> bool:
     """Return whether a storage pointer belongs to a captured input / param / activation."""
 
-    trace = state.trace
     param_addresses = getattr(trace, "_param_storage_addresses", None)
     if param_addresses and ptr in param_addresses:
         return True
@@ -63,7 +62,7 @@ def _nonowner_ptr_is_captured(state: _WitnessState, ptr: int) -> bool:
     return False
 
 
-def _nonowner_touch_is_captured(state: _WitnessState, tensor: Any) -> bool:
+def _nonowner_touch_is_captured(trace: Any, tensor: Any) -> bool:
     """Return whether a non-owner thread's touched tensor is a CAPTURED tensor.
 
     Captured membership (all reads GIL-atomic; NO torch op, NO ``pause_logging``, NO observer
@@ -76,7 +75,6 @@ def _nonowner_touch_is_captured(state: _WitnessState, tensor: Any) -> bool:
 
     if not isinstance(tensor, torch.Tensor):
         return False
-    trace = state.trace
     meta = get_tensor_meta(tensor)
     # This path must remain observer-free: get_tensor_label() also validates the
     # live storage, which calls the patched untyped_storage() host-escape surface.
@@ -94,7 +92,7 @@ def _nonowner_touch_is_captured(state: _WitnessState, tensor: Any) -> bool:
     if registry is not None and registry.get(tensor) is not None:
         return True
     ptr = _raw_storage_ptr_no_observe(tensor)
-    return bool(ptr is not None and _nonowner_ptr_is_captured(state, ptr))
+    return bool(ptr is not None and _nonowner_ptr_is_captured(trace, ptr))
 
 
 def _nonowner_escape_observe(state: _WitnessState, tensor: Any) -> None:
@@ -106,8 +104,9 @@ def _nonowner_escape_observe(state: _WitnessState, tensor: Any) -> None:
     confirmed ``not owner`` and ``state.belt_armed``.
     """
 
-    if _nonowner_touch_is_captured(state, tensor):
-        _HOST_ESCAPE_CROSS_THREAD_CAPTURED.add(state.trace)
+    trace = state.trace
+    if trace is not None and _nonowner_touch_is_captured(trace, tensor):
+        _HOST_ESCAPE_CROSS_THREAD_CAPTURED.add(trace)
 
 
 def observe_nonowner_operands(args: tuple[Any, ...], kwargs: dict[str, Any] | None) -> None:
@@ -148,7 +147,9 @@ def observe_nonowner_operands(args: tuple[Any, ...], kwargs: dict[str, Any] | No
     state = _hub._ACTIVE_WITNESS_STATE
     if state is None or not state.belt_armed:
         return
-    if _state._active_trace is not state.trace:
+    # Teardown may release the witness on the owner thread during operand inspection.
+    trace = state.trace
+    if trace is None or _state._active_trace is not trace:
         return
     if threading.get_ident() == state.owner_thread_id:
         return
@@ -157,13 +158,13 @@ def observe_nonowner_operands(args: tuple[Any, ...], kwargs: dict[str, Any] | No
             if container is None:
                 continue
             for operand in _iter_tensors_deep(container):
-                if _nonowner_touch_is_captured(state, operand):
-                    _HOST_ESCAPE_CROSS_THREAD_CAPTURED.add(state.trace)
+                if _nonowner_touch_is_captured(trace, operand):
+                    _HOST_ESCAPE_CROSS_THREAD_CAPTURED.add(trace)
                     return
     except Exception:
         # An operand-inspection failure on a non-owner op during an armed capture cannot prove
         # "no captured touch": fail closed (ceiling), never silently pass.
-        _HOST_ESCAPE_CROSS_THREAD_CAPTURED.add(state.trace)
+        _HOST_ESCAPE_CROSS_THREAD_CAPTURED.add(trace)
 
 
 def _torch_ops_call_classes() -> tuple[type, ...]:

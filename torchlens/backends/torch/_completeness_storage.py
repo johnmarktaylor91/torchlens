@@ -49,6 +49,9 @@ __all__ = (
 def _nonowner_storage_observe(state: _WitnessState, storage: Any) -> None:
     """Ceiling the capture when a NON-owner thread touches a CAPTURED storage handle."""
 
+    trace = state.trace
+    if trace is None:
+        return
     try:
         backing = (
             storage
@@ -58,8 +61,8 @@ def _nonowner_storage_observe(state: _WitnessState, storage: Any) -> None:
         ptr = _ORIG_UNTYPED_STORAGE_DATA_PTR(backing) if backing is not None else None
     except (RuntimeError, TypeError, NotImplementedError, AttributeError):
         ptr = None
-    if isinstance(ptr, int) and ptr and _nonowner_ptr_is_captured(state, ptr):
-        _HOST_ESCAPE_CROSS_THREAD_CAPTURED.add(state.trace)
+    if isinstance(ptr, int) and ptr and _nonowner_ptr_is_captured(trace, ptr):
+        _HOST_ESCAPE_CROSS_THREAD_CAPTURED.add(trace)
 
 
 def _record_state_value_escape(trace: Any, addresses: set[str]) -> None:
@@ -263,17 +266,18 @@ def _make_storage_raw_pointer_wrapper(original: Any, state: _WitnessState) -> An
         Any
             Raw pointer result from ``original``.
         """
-        if _state._active_trace is state.trace:
+        trace = state.trace
+        if trace is not None and _state._active_trace is trace:
             if threading.get_ident() == state.owner_thread_id:
                 if _state._logging_enabled and not _internal_read_active():
-                    _HOST_ESCAPE_RAW_POINTER.add(state.trace)
+                    _HOST_ESCAPE_RAW_POINTER.add(trace)
             elif state.belt_armed:
                 try:
                     ptr = original(self, *args, **kwargs)
                 except (RuntimeError, TypeError, NotImplementedError):
                     ptr = None
-                if isinstance(ptr, int) and ptr and _nonowner_ptr_is_captured(state, ptr):
-                    _HOST_ESCAPE_CROSS_THREAD_CAPTURED.add(state.trace)
+                if isinstance(ptr, int) and ptr and _nonowner_ptr_is_captured(trace, ptr):
+                    _HOST_ESCAPE_CROSS_THREAD_CAPTURED.add(trace)
         return original(self, *args, **kwargs)
 
     return wrapper
