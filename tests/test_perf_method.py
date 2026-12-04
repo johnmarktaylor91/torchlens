@@ -373,7 +373,7 @@ def test_run_memory_reports_phase_local_peaks() -> None:
 
 
 def _resident_mapping(size: int) -> mmap.mmap:
-    """Touch fresh OS pages so a reused Python allocator arena cannot hide the RSS change."""
+    """Fault in new pages even when libc retains the freed primer or cyclic garbage."""
 
     pages = mmap.mmap(-1, size)
     for offset in range(0, size, mmap.PAGESIZE):
