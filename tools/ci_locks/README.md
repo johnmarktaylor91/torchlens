@@ -50,8 +50,11 @@ The scheduled failure monitor routes that run to the project lead the same day.
 The scheduler then runs `scripts/refresh_ci_locks.sh`. The resolver workflow
 produces a complete candidate lock archive from that same commit. When versions
 change, the coordinator tests the proposed files on a dedicated candidate branch
-using Nightly and both Weekly selections. A failed test goes to the project lead
-with its run ID. A successful candidate must also pass the regular pre-landing
+using Nightly, ordinary Weekly, and the hosted monthly graph selection
+(`hosted_large_graphs=true`). The hosted selection runs ten cases. The
+high-memory worker runs the full ladder before promotion when its dependency
+lock changes. Weekly reports the name of each missing test receipt. A failed
+test goes to the project lead with its run ID. A successful candidate must also pass the regular pre-landing
 gate and still be based on current main before the landing command can promote it.
 
 The released-Torch canary and the advisory upstream nightly CPU canary run
