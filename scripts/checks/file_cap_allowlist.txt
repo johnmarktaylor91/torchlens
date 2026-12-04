@@ -351,10 +351,10 @@ torchlens/_postprocess/control_flow.py::_materialize_conditional_records	138
 torchlens/_postprocess/control_flow.py::_merge_buffer_entries	150
 torchlens/_postprocess/control_flow.py::_merge_same_version_buffers	68
 torchlens/_postprocess/control_flow.py::_repropagate_ancestry_after_buffer_wiring	64
-torchlens/_postprocess/finalization.py	1479
+torchlens/_postprocess/finalization.py	1473
 torchlens/_postprocess/finalization.py::_build_conditional_records	147
-torchlens/_postprocess/finalization.py::_build_module_logs	205
-torchlens/_postprocess/finalization.py::_build_root_module_log	101
+torchlens/_postprocess/finalization.py::_build_module_logs	197
+torchlens/_postprocess/finalization.py::_build_root_module_log	100
 torchlens/_postprocess/finalization.py::_build_submodule_call_logs	98
 torchlens/_postprocess/finalization.py::_finalize_param_logs	71
 torchlens/_postprocess/finalization.py::_finalize_streamed_bundle	67
@@ -363,7 +363,7 @@ torchlens/_postprocess/finalization.py::_reuse_streamed_blob_ids	79
 torchlens/_postprocess/graph_traversal.py::_add_output_layers	274
 torchlens/_postprocess/graph_traversal.py::_remove_orphan_nodes	70
 torchlens/_postprocess/graph_traversal.py::_resolve_output_parent_labels	129
-torchlens/_postprocess/labeling.py	917
+torchlens/_postprocess/labeling.py	899
 torchlens/_postprocess/labeling.py::_add_lookup_keys_for_layer_entry	100
 torchlens/_postprocess/labeling.py::_log_final_info_for_layers	77
 torchlens/_postprocess/labeling.py::_map_raw_labels_to_final_labels	80

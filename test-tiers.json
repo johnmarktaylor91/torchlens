@@ -1115,10 +1115,10 @@
         "tests/producer_parity/test_p1_record_types.py",
         "tests/test_backend_constants_rule.py",
         "tests/test_capture_row_ingest.py",
-        "tests/test_encoding_channels.py",
         "tests/test_sem_attn_detection.py",
         "tests/test_sem_recon_logit_lens.py",
-        "tests/test_stats_trajectory.py"
+        "tests/test_stats_trajectory.py",
+        "tests/test_wide_module_hierarchy_scaling.py"
       ],
       "torchlens/_data_classes/_moe_layouts.py": [
         "tests/test_moe_router_facts.py"
@@ -1429,9 +1429,9 @@
         "tests/test_encoding_channels.py",
         "tests/test_io_pandas.py",
         "tests/test_postprocess_executor.py",
-        "tests/test_postprocess_r14a_regressions.py",
         "tests/test_summary.py",
-        "tests/test_topology_summary.py"
+        "tests/test_topology_summary.py",
+        "tests/test_wide_module_hierarchy_scaling.py"
       ],
       "torchlens/_data_classes/_template_walk.py": [
         "tests/godobject_oracle/test_aliases.py",
@@ -1946,9 +1946,9 @@
         "tests/test_module_do_replacement_parity.py",
         "tests/test_module_edit_comparison_reads.py",
         "tests/test_module_log.py",
-        "tests/test_sae4_multi_call_modules.py",
         "tests/test_selector_module_head_fold.py",
-        "tests/test_validation_module_call_counts.py"
+        "tests/test_validation_module_call_counts.py",
+        "tests/test_wide_module_hierarchy_scaling.py"
       ],
       "torchlens/_data_classes/op.py": [
         "tests/test_findfix_input_ops_dump.py",
@@ -2864,14 +2864,14 @@
         "tests/test_tlspec_runnable_r69_input_contract.py"
       ],
       "torchlens/_io/accessor_rebuild.py": [
-        "tests/backend_conformance/test_preview_label_numbering.py",
         "tests/test_backend_constants_rule.py",
         "tests/test_backend_finalize_labels.py",
         "tests/test_column_passes_finalize.py",
         "tests/test_encoding_channels.py",
         "tests/test_postprocess_executor.py",
         "tests/test_tlspec_rehydrate_no_planted_call.py",
-        "tests/test_tlspec_unified.py"
+        "tests/test_tlspec_unified.py",
+        "tests/test_wide_module_hierarchy_scaling.py"
       ],
       "torchlens/_io/bundle.py": [
         "tests/composition_expectations/test_proofnet_m1_product_verb.py",
@@ -4263,7 +4263,8 @@
         "tests/test_encoding_channels.py",
         "tests/test_postprocess_executor.py",
         "tests/test_postprocess_r14a_regressions.py",
-        "tests/test_trace_core_substrate.py"
+        "tests/test_trace_core_substrate.py",
+        "tests/test_wide_module_hierarchy_scaling.py"
       ],
       "torchlens/_postprocess/_column_passes_graph.py": [
         "tests/test_capture_outcome_characterization.py",
@@ -4279,14 +4280,16 @@
         "tests/test_buffer_datamodel.py",
         "tests/test_conditional_lifecycle.py",
         "tests/test_postprocess_executor.py",
-        "tests/test_postprocess_speed2_counters.py"
+        "tests/test_postprocess_speed2_counters.py",
+        "tests/test_wide_module_hierarchy_scaling.py"
       ],
       "torchlens/_postprocess/_conditional_records.py": [
         "tests/test_column_passes_finalize.py",
         "tests/test_encoding_channels.py",
         "tests/test_postprocess_executor.py",
         "tests/test_postprocess_r14a_regressions.py",
-        "tests/test_trace_core_substrate.py"
+        "tests/test_trace_core_substrate.py",
+        "tests/test_wide_module_hierarchy_scaling.py"
       ],
       "torchlens/_postprocess/_executor.py": [
         "tests/test_capture_fields_dict_prune.py",
@@ -4321,14 +4324,16 @@
         "tests/test_conditional_lifecycle.py",
         "tests/test_label_rename_reference.py",
         "tests/test_postprocess_executor.py",
-        "tests/test_postprocess_speed2_counters.py"
+        "tests/test_postprocess_speed2_counters.py",
+        "tests/test_wide_module_hierarchy_scaling.py"
       ],
       "torchlens/_postprocess/_layer_conditional_merge.py": [
         "tests/test_column_passes_finalize.py",
         "tests/test_encoding_channels.py",
         "tests/test_postprocess_executor.py",
         "tests/test_postprocess_r14a_regressions.py",
-        "tests/test_trace_core_substrate.py"
+        "tests/test_trace_core_substrate.py",
+        "tests/test_wide_module_hierarchy_scaling.py"
       ],
       "torchlens/_postprocess/_layer_depths.py": [
         "tests/test_executor_cuda_cache_arming.py",
@@ -4339,7 +4344,8 @@
         "tests/test_encoding_channels.py",
         "tests/test_postprocess_executor.py",
         "tests/test_postprocess_r14a_regressions.py",
-        "tests/test_trace_core_substrate.py"
+        "tests/test_trace_core_substrate.py",
+        "tests/test_wide_module_hierarchy_scaling.py"
       ],
       "torchlens/_postprocess/_materialize.py": [
         "tests/producer_parity/test_fastlog_late_buffer_probe.py",
@@ -4356,7 +4362,8 @@
         "tests/test_encoding_channels.py",
         "tests/test_postprocess_executor.py",
         "tests/test_postprocess_r14a_regressions.py",
-        "tests/test_trace_core_substrate.py"
+        "tests/test_trace_core_substrate.py",
+        "tests/test_wide_module_hierarchy_scaling.py"
       ],
       "torchlens/_postprocess/_module_containment.py": [
         "tests/test_buffer_datamodel.py",
@@ -4364,14 +4371,16 @@
         "tests/test_module_containment_equality.py",
         "tests/test_module_containment_save_load.py",
         "tests/test_postprocess_executor.py",
-        "tests/test_postprocess_speed2_counters.py"
+        "tests/test_postprocess_speed2_counters.py",
+        "tests/test_wide_module_hierarchy_scaling.py"
       ],
       "torchlens/_postprocess/_multipass_params.py": [
         "tests/test_column_passes_finalize.py",
         "tests/test_encoding_channels.py",
         "tests/test_postprocess_executor.py",
         "tests/test_postprocess_r14a_regressions.py",
-        "tests/test_trace_core_substrate.py"
+        "tests/test_trace_core_substrate.py",
+        "tests/test_wide_module_hierarchy_scaling.py"
       ],
       "torchlens/_postprocess/_orphan_predicates.py": [
         "tests/test_capture_outcome_characterization.py",
@@ -4438,7 +4447,8 @@
         "tests/test_encoding_channels.py",
         "tests/test_postprocess_executor.py",
         "tests/test_postprocess_r14a_regressions.py",
-        "tests/test_trace_core_substrate.py"
+        "tests/test_trace_core_substrate.py",
+        "tests/test_wide_module_hierarchy_scaling.py"
       ],
       "torchlens/_postprocess/_primitive_profile.py": [
         "tests/producer_parity/test_p1_record_types.py",
@@ -4460,11 +4470,14 @@
         "tests/test_preview_trace_declared_fields.py"
       ],
       "torchlens/_postprocess/_root_module_log.py": [
+        "tests/test_buffer_datamodel.py",
         "tests/test_column_passes_finalize.py",
+        "tests/test_conditional_lifecycle.py",
         "tests/test_encoding_channels.py",
         "tests/test_postprocess_executor.py",
         "tests/test_postprocess_r14a_regressions.py",
-        "tests/test_trace_core_substrate.py"
+        "tests/test_postprocess_speed2_counters.py",
+        "tests/test_wide_module_hierarchy_scaling.py"
       ],
       "torchlens/_postprocess/_row_ingest.py": [
         "tests/producer_parity/test_fastlog_late_buffer_probe.py",
@@ -4511,7 +4524,8 @@
         "tests/test_encoding_channels.py",
         "tests/test_postprocess_executor.py",
         "tests/test_postprocess_r14a_regressions.py",
-        "tests/test_trace_core_substrate.py"
+        "tests/test_trace_core_substrate.py",
+        "tests/test_wide_module_hierarchy_scaling.py"
       ],
       "torchlens/_postprocess/ast_branches.py": [
         "tests/test_ast_branches.py",
@@ -4541,7 +4555,7 @@
         "tests/test_postprocess_r14a_regressions.py",
         "tests/test_streaming_finalization_arming.py",
         "tests/test_trace_core_substrate.py",
-        "tests/test_wrapper_teardown_hygiene.py"
+        "tests/test_wide_module_hierarchy_scaling.py"
       ],
       "torchlens/_postprocess/graph_traversal.py": [
         "tests/test_capture_outcome_characterization.py",
@@ -4568,7 +4582,8 @@
         "tests/test_conditional_lifecycle.py",
         "tests/test_executor_cuda_cache_arming.py",
         "tests/test_postprocess_executor.py",
-        "tests/test_postprocess_speed2_counters.py"
+        "tests/test_postprocess_speed2_counters.py",
+        "tests/test_wide_module_hierarchy_scaling.py"
       ],
       "torchlens/_postprocess/loop_detection.py": [
         "tests/test_arch_spine_relocations.py",
@@ -4589,14 +4604,14 @@
         "tests/test_scaling_ladder.py"
       ],
       "torchlens/_postprocess/saved_summary.py": [
-        "tests/producer_parity/test_fastlog_late_buffer_probe.py",
         "tests/test_capture_unification_p3b.py",
         "tests/test_column_passes_finalize.py",
         "tests/test_door_signatures.py",
         "tests/test_encoding_channels.py",
         "tests/test_leverage_div_honesty.py",
         "tests/test_postprocess_executor.py",
-        "tests/test_selective_save_zero_match_warning.py"
+        "tests/test_selective_save_zero_match_warning.py",
+        "tests/test_wide_module_hierarchy_scaling.py"
       ],
       "torchlens/_postprocess/source_provenance.py": [
         "tests/test_executor_cuda_cache_arming.py",
@@ -5928,12 +5943,12 @@
       "torchlens/_utils/_display_constructor.py": [
         "tests/test_backward_validation_failure_record.py",
         "tests/test_backward_validation_module_keys.py",
-        "tests/test_forward_created_parameters.py",
         "tests/test_intervention_render_marks.py",
         "tests/test_validation.py",
         "tests/test_validation_degenerate_forward.py",
         "tests/test_validation_diagnostics.py",
-        "tests/test_validation_non_pass_records.py"
+        "tests/test_validation_non_pass_records.py",
+        "tests/test_wide_module_hierarchy_scaling.py"
       ],
       "torchlens/_utils/_display_errors.py": [
         "tests/test_attribution_site_target.py",
