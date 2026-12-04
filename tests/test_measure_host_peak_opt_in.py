@@ -13,10 +13,10 @@ drops under the opt-in, so the detector sees a reset when one happens.
 
 from __future__ import annotations
 
-import multiprocessing
 import os
 import resource
-from concurrent.futures import ProcessPoolExecutor
+import subprocess
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -133,10 +133,15 @@ def test_opt_in_measures_the_planted_buffer_as_before() -> None:
 
     # An unrelated release during capture subtracts from the net resident
     # growth even when every page of our plant is newly mapped and written.
-    with ProcessPoolExecutor(
-        max_workers=1, mp_context=multiprocessing.get_context("spawn")
-    ) as pool:
-        pool.submit(_assert_planted_peaks).result()
+    subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            "from test_measure_host_peak_opt_in import _assert_planted_peaks; _assert_planted_peaks()",
+        ],
+        cwd=Path(__file__).resolve().parent,
+        check=True,
+    )
 
 
 def _assert_planted_peaks() -> None:
