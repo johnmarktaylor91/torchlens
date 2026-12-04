@@ -20,7 +20,7 @@ dispatch() {
 
 verify_run() {
     local workflow=$1 id=$2 ref=$3 sha=$4
-    [[ "$id" =~ ^[0-9]+$ ]]
+    [[ "$id" =~ ^[0-9]+$ ]] || return 1
     gh run watch "$id" --repo "$repo" --interval 60 || return 1
     local actual conclusion
     actual=$(gh run view "$id" --repo "$repo" --json headSha,headBranch,event \
@@ -61,12 +61,12 @@ git worktree add -b "$ref" "$tree" "$base"
     # Full workflows also exercise interactions between changed environments.
     nightly=$(dispatch nightly.yml "$ref")
     weekly=$(dispatch weekly.yml "$ref")
-    monthly=$(gh api -H 'X-GitHub-Api-Version: 2026-03-10' --method POST \
-        "repos/$repo/actions/workflows/weekly.yml/dispatches" -f ref="$ref" \
-        -F 'inputs[large_graphs]=true' --jq .workflow_run_id)
     failed=0
     verify_run nightly.yml "$nightly" "$ref" "$sha" || failed=1
     verify_run weekly.yml "$weekly" "$ref" "$sha" || failed=1
+    monthly=$(gh api -H 'X-GitHub-Api-Version: 2026-03-10' --method POST \
+        "repos/$repo/actions/workflows/weekly.yml/dispatches" -f ref="$ref" \
+        -F 'inputs[large_graphs]=true' --jq .workflow_run_id)
     verify_run weekly.yml "$monthly" "$ref" "$sha" || failed=1
     test "$failed" = 0
     "$CI_LANDING_CHECK" "$tree" "$base" "$sha"

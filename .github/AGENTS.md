@@ -2,9 +2,9 @@
 
 The workflow FILES are the authority; this inventory summarizes them. If they
 disagree, the YAML wins — update this doc in the same change. `test-tiers.json`
-(`ci.workflows`, `ci.budget_minutes_per_job`) lists the same four files.
+(`ci.workflows`, `ci.budget_minutes_per_job`) lists the test workflows and their time budgets.
 
-## Workflows (four)
+## Workflows
 
 | File | Trigger | What It Does |
 |------|---------|-------------|
@@ -12,6 +12,8 @@ disagree, the YAML wins — update this doc in the same change. `test-tiers.json
 | `workflows/nightly.yml` | Cron + dispatch | `smoke-matrix` (every other supported torch/python row: the torch floors, canonical 2.8, newest admitted on 3.11-3.13, the `numpy2-boundary` row (python 3.11, torch 2.3.1, the latest NumPy 2), the randomized-order row, and the gating `forward` row: python 3.11, torch 2.15.0, no torchvision until a release pairs with 2.15), `tier` (the `not rare and not slow` tier in the 8 single-process `--tier-shard` file shards `test-tiers.json` declares, balanced by `tests/tiers/durations.csv` as `scripts/tier_durations.py shards` prints them), `latest-canary`, coverage floors, capture byte oracle, preview backends (every leg unconditionally, newest framework in the declared range, plus the networked ecosystem roster run with a weights cache, its scorecard uploaded as `ecosystem-scorecard-<backend>`), metadata gates, wheel double-build reproducibility and PEP 561 smoke, the `extended` packaging install sets (`packaging-extended-sets`/`packaging-extended-install`, mirroring pr.yml's packaging install legs), platform canary, HF band legs, LIT, bridges, peer recipes, Brain-Score, TransformerLens oracle, netron and Model Explorer vendor contracts, pip-audit, then `attest`. |
 | `workflows/weekly.yml` | Weekly cron, monthly cron, dispatch | Slow and rare tiers, mutation margins, the rotating per-arm mutation campaign, hook-pin staleness, optimized-verdict identity, netron latest drift; the large-graph suite only from the monthly cron or dispatch with `large_graphs`; then `attest`. |
 | `workflows/release.yml` | PR to main, push of a `v*` tag, dispatch | Builds the reproducible wheel and sdist on every PR as a dry run, after `scripts/check_release_major.py` refuses an unapproved major version (every PR and tag). On a tag only: re-runs `pr.yml`, refuses a tag that disagrees with `pyproject.toml` and `torchlens/_vocab/_package_version.py` or is not on main, publishes to PyPI by trusted publishing and creates the GitHub Release. |
+| `workflows/latest-torch.yml` | Daily dispatch on `wip/latest-torch` | Tests the newest Torch and torchvision pair on the CPU index and attests smoke, R0 and offline R1 results. |
+| `workflows/resolve-ci-locks.yml` | Daily dispatch on the candidate branch | Resolves exact stable dependency constraints. The scheduler verifies the artifact and runs candidate Nightly, Weekly, large graphs and the normal landing gate before promotion. |
 
 Executed-test floors: every leg that runs tests writes its junit and a
 `legs.floor` line (`<junit> <floor> [skip fraction] [--min-passed N]
