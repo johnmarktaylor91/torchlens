@@ -255,7 +255,11 @@ def _run_child(path: Path, args: argparse.Namespace) -> NotebookResult:
         if line.startswith(_RESULT_PREFIX):
             return NotebookResult(**json.loads(line[len(_RESULT_PREFIX) :]))
     seconds = round(time.monotonic() - start, 1)
-    detail = f"child exited {proc.returncode}\n{proc.stderr[-2000:]}"
+    # The kernel startup diagnostic precedes the client traceback and cleanup errors.
+    stderr = proc.stderr
+    if len(stderr) > 8000:
+        stderr = f"{stderr[:4000]}\n...\n{stderr[-4000:]}"
+    detail = f"child exited {proc.returncode}\n{stderr}"
     return NotebookResult(rel, "crash", seconds, None, detail)
 
 

@@ -2555,7 +2555,8 @@ jobs:
           HF_HOME: ${{ runner.temp }}/hf-cache
           MPLBACKEND: Agg
           OMP_NUM_THREADS: "2"
-        run: python scripts/run_notebooks.py -j 2
+        # Start one kernel at a time on the shared runner. Every notebook still executes.
+        run: python scripts/run_notebooks.py -j 1
 
   packaging-extended-sets:
     name: Packaging install sets (extended group)
