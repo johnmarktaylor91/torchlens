@@ -858,7 +858,7 @@
       "torchlens/_data_classes/_backend_capability_guards.py": [
         "tests/backend_conformance/test_capability_truth.py",
         "tests/test_checkpoint_live_ref_guard.py",
-        "tests/test_indexing_coherence.py",
+        "tests/test_container_pool_counters.py",
         "tests/test_io_scrub_policy.py",
         "tests/test_op_columns.py",
         "tests/test_op_row_release_counters.py",
@@ -941,14 +941,14 @@
         "tests/test_vizx_netron_baseline_diff.py"
       ],
       "torchlens/_data_classes/_familiar_names.py": [
+        "tests/test_container_pool_counters.py",
         "tests/test_indexing_coherence.py",
         "tests/test_io_plain_pickle.py",
         "tests/test_io_scrub_policy.py",
         "tests/test_op_columns.py",
         "tests/test_op_row_release_counters.py",
         "tests/test_record_field_policy.py",
-        "tests/test_strict_accessors.py",
-        "tests/test_treescope_cards_bridge.py"
+        "tests/test_strict_accessors.py"
       ],
       "torchlens/_data_classes/_fork_flat_copy.py": [
         "tests/test_backward.py",
@@ -986,7 +986,7 @@
         "tests/test_record_field_policy.py"
       ],
       "torchlens/_data_classes/_labels.py": [
-        "tests/test_accessor_alias_index.py",
+        "tests/test_container_pool_counters.py",
         "tests/test_fork_shared_label_index.py",
         "tests/test_label_names_resolve.py",
         "tests/test_labels_vocabulary.py",
@@ -1199,8 +1199,8 @@
       ],
       "torchlens/_data_classes/_op_cost.py": [
         "tests/test_accessor_alias_index.py",
-        "tests/test_buffer_datamodel.py",
         "tests/test_capture_row_ingest.py",
+        "tests/test_container_pool_counters.py",
         "tests/test_fork_shared_label_index.py",
         "tests/test_io_plain_pickle.py",
         "tests/test_op_columns.py",
@@ -1246,7 +1246,7 @@
         "tests/test_accessor_alias_index.py",
         "tests/test_capture_row_ingest.py",
         "tests/test_conditional_integration.py",
-        "tests/test_fork_shared_label_index.py",
+        "tests/test_container_pool_counters.py",
         "tests/test_livecheck_module_exit_only.py",
         "tests/test_op_columns.py",
         "tests/test_op_row_cells.py",
@@ -1266,7 +1266,7 @@
         "tests/test_accessor_alias_index.py",
         "tests/test_capture_row_ingest.py",
         "tests/test_capture_targets.py",
-        "tests/test_conditional_integration.py",
+        "tests/test_container_pool_counters.py",
         "tests/test_livecheck_module_exit_only.py",
         "tests/test_op_columns.py",
         "tests/test_op_row_cells.py",
@@ -1365,10 +1365,10 @@
       "torchlens/_data_classes/_removed_members.py": [
         "tests/test_accessor_alias_index.py",
         "tests/test_capture_row_ingest.py",
+        "tests/test_container_pool_counters.py",
         "tests/test_fork_shared_label_index.py",
         "tests/test_io_plain_pickle.py",
         "tests/test_op_columns.py",
-        "tests/test_op_row_cells.py",
         "tests/test_op_row_release_counters.py",
         "tests/test_removed_member_redirects.py"
       ],
@@ -1761,13 +1761,13 @@
         "tests/test_value_record_display.py"
       ],
       "torchlens/_data_classes/_value_ops.py": [
+        "tests/test_container_pool_counters.py",
         "tests/test_indexing_coherence.py",
         "tests/test_io_plain_pickle.py",
         "tests/test_io_scrub_policy.py",
         "tests/test_op_columns.py",
         "tests/test_op_row_release_counters.py",
         "tests/test_record_field_policy.py",
-        "tests/test_strict_accessors.py",
         "tests/test_value_record_display.py"
       ],
       "torchlens/_data_classes/_value_params.py": [
@@ -5605,10 +5605,10 @@
       "torchlens/_trace_core/fact_blocks.py": [
         "tests/test_accessor_alias_index.py",
         "tests/test_capture_row_ingest.py",
+        "tests/test_container_pool_counters.py",
         "tests/test_fork_shared_label_index.py",
         "tests/test_io_plain_pickle.py",
         "tests/test_op_columns.py",
-        "tests/test_op_row_cells.py",
         "tests/test_op_row_release_counters.py",
         "tests/test_relation_views.py"
       ],
@@ -17046,9 +17046,9 @@
         "tests/test_viz_tensor_images.py"
       ],
       "torchlens/viz/_tensor_display.py": [
+        "tests/test_container_pool_counters.py",
         "tests/test_indexing_coherence.py",
         "tests/test_io_plain_pickle.py",
-        "tests/test_io_scrub_policy.py",
         "tests/test_node_plots.py",
         "tests/test_op_columns.py",
         "tests/test_op_row_release_counters.py",
