@@ -36,9 +36,8 @@ python tools/ci_locks/generate_locks.py resolve --all --jobs 4
   `lit-real` step 1) remain unpinned so they test live resolver solvability.
 - `wheel`'s builder step continues to use `.github/workflows/release-requirements.txt`
   with `--require-hashes` as the single builder pin authority.
-- `weekly.yml`'s `netron-latest-drift` pins its base test environment while
-  excluding `netron` from its lock so the drift canary continues to track
-  newest `netron`.
+- Weekly checks the last accepted Netron release. Its daily lock trial runs the same
+  vendor parser tests against a new release before promotion.
 
 ## Daily refresh and failure handling
 

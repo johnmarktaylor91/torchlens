@@ -4,7 +4,7 @@
 # python: 3.11
 # platform: x86_64-manylinux_2_39
 # index-mode: cpu
-# inputs-sha256: 5b00fbadb667a75dfa7a77e20725cb762e35a31b799e41d9d1b30023900617bc
+# inputs-sha256: b259339fc8868975c9e985511ccc708ead027157de8733e129a7d030ef06de60
 accelerate==1.16.0
 aiohappyeyeballs==2.7.1
 aiohttp==3.14.5
@@ -82,6 +82,7 @@ mypy-extensions==1.2.0
 nbclient==0.11.0
 nbformat==5.11.1
 nest-asyncio2==1.7.4
+netron==9.3.8
 networkx==3.6.1
 nodeenv==1.12.0
 numpy==2.4.6

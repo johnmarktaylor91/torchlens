@@ -44,12 +44,6 @@ job = "wheel"
 step = "Build wheel and sdist with the release's exact builder"
 reason = "Already hash-locked by `.github/workflows/release-requirements.txt` (single builder pin authority)."
 
-[[unpinned]]
-workflow = "weekly.yml"
-job = "netron-latest-drift"
-step = "netron package only"
-reason = "Advisory drift canary (`continue-on-error: true`) intentionally resolves latest netron; base test environment is locked by `weekly-netron-drift-base-py311`."
-
 # ---------------------------------------------------------------------------
 # Nightly: smoke-matrix (12 rows)
 # ---------------------------------------------------------------------------
@@ -722,9 +716,8 @@ legs = [{workflow = "weekly.yml", job = "hook-pin-staleness"}]
 python = "3.11"
 index_mode = "cpu"
 extras = ["dev", "test", "tabular"]
-packages = ["torch==2.7.1+cpu", "torchvision==0.22.1+cpu"]
-exclude_packages = ["netron"]
-legs = [{workflow = "weekly.yml", job = "netron-latest-drift", env = "base-without-netron"}]
+packages = ["torch==2.7.1+cpu", "torchvision==0.22.1+cpu", "netron"]
+legs = [{workflow = "weekly.yml", job = "netron-latest-drift", env = "vendor-parser"}]
 
 [locks.weekly-mutation-py311]
 python = "3.11"

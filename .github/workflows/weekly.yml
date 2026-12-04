@@ -383,12 +383,8 @@ jobs:
 
   netron-latest-drift:
     if: github.event.schedule != '37 6 3 * *' && !inputs.large_graphs
-    # F14 (netron memo D-08; packaging_requests 2026-08-28, landed by D05):
-    # the vendor-parser suite against UNPINNED-latest netron. Drift here
-    # NEVER moves the floor -- the nightly leg pins 9.2.2 exact; this job is
-    # continue-on-error and reports the installed version in the job summary
-    # so a refresh of the pin is an intentional, reviewed change.
-    name: Netron unpinned-latest drift canary
+    # The daily candidate tests the newest Netron separately from the Nightly floor.
+    name: Netron vendor compatibility
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -424,8 +420,7 @@ jobs:
           uv pip check
           python -c 'import torch, torchvision.ops; assert torch.__version__ == "2.7.1+cpu", torch.__version__; print(torch.__version__)'
 
-      - name: Vendor-parser suite against latest netron (drift canary)
-        continue-on-error: true
+      - name: Vendor-parser suite against the resolved Netron version
         run: |
           version="$(python -c 'import netron; print(netron.__version__)')"
           echo "## Netron drift canary: installed netron $version (nightly pin 9.2.2)" >> "$GITHUB_STEP_SUMMARY"
