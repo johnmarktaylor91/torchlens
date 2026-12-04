@@ -235,19 +235,9 @@ def resolve_one_lock(
             cmd.append("--universal")
         else:
             cmd.extend(["--python-platform", spec.platform])
-        if spec.index_mode == "cpu":
-            cmd.extend(
-                [
-                    "--index-url",
-                    manifest.cpu_index_url,
-                    "--extra-index-url",
-                    manifest.pypi_index_url,
-                    "--index-strategy",
-                    "unsafe-best-match",
-                ]
-            )
-        elif spec.index_mode == "uv_torch_cpu":
-            cmd.extend(["--torch-backend", "cpu"])
+        if spec.index_mode in ("cpu", "uv_torch_cpu"):
+            # uv routes PyTorch packages to their CPU index and other packages to PyPI.
+            cmd.extend(["--torch-backend", "cpu", "--default-index", manifest.pypi_index_url])
         elif spec.index_mode == "pypi":
             cmd.extend(["--index-url", manifest.pypi_index_url])
 

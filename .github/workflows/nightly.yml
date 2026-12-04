@@ -219,13 +219,10 @@ jobs:
           # A row with no torchvision pin installs none (see the forward row).
           vision_args=()
           if [ -n "${TORCHVISION_VERSION}" ]; then vision_args=("torchvision==${TORCHVISION_VERSION}"); fi
-          # --index-strategy unsafe-best-match rationale (R61, reviewed): both indexes are reputable and the torch pins are exact `==X+cpu` local versions only the torch index serves, so cross-index confusion cannot select a different name/version; first-index would break resolving torch's +cpu artifacts alongside PyPI deps.
           # The viz extra (matplotlib, torchshow, lovely-tensors) is installed
           # because tviz is shipped surface with smoke-marked render tests.
-          uv pip install --system "${constraint_args[@]}" \
-            --index-url https://download.pytorch.org/whl/cpu \
-            --extra-index-url https://pypi.org/simple \
-            --index-strategy unsafe-best-match \
+          bash "$GITHUB_WORKSPACE/scripts/retry_ci_install.sh" uv pip install --system "${constraint_args[@]}" \
+            --torch-backend cpu \
             -e ".[dev,tabular,viz]" \
             "torch==${TORCH_VERSION}" \
             "${vision_args[@]}" \
@@ -244,7 +241,7 @@ jobs:
         env:
           LOCK_FILE: ${{ matrix.lock }}
           TRANSFORMERS_VERSION: ${{ matrix.transformers }}
-        run: uv pip install --system -c "${LOCK_FILE}" "transformers==${TRANSFORMERS_VERSION}"
+        run: bash "$GITHUB_WORKSPACE/scripts/retry_ci_install.sh" uv pip install --system -c "${LOCK_FILE}" "transformers==${TRANSFORMERS_VERSION}"
 
       - name: Arm randomized test ordering (order-isolation gate row)
         if: matrix.randomized == '1'
@@ -253,7 +250,7 @@ jobs:
         # scheduled .[test] legs resolve it freely.
         env:
           LOCK_FILE: ${{ matrix.lock }}
-        run: uv pip install --system -c "${LOCK_FILE}" "pytest-randomly==4.1.0"
+        run: bash "$GITHUB_WORKSPACE/scripts/retry_ci_install.sh" uv pip install --system -c "${LOCK_FILE}" "pytest-randomly==4.1.0"
 
       - name: Validate installed environment
         env:
@@ -418,11 +415,9 @@ jobs:
           torch==2.13.0+cpu
           torchvision==0.28.0+cpu
           EOF2
-          uv pip install --system -c "${{ runner.temp }}/torch-2.13-constraints.txt" \
+          bash "$GITHUB_WORKSPACE/scripts/retry_ci_install.sh" uv pip install --system -c "${{ runner.temp }}/torch-2.13-constraints.txt" \
             -c tools/ci_locks/locks/tier-stress-py310.txt \
-            --index-url https://download.pytorch.org/whl/cpu \
-            --extra-index-url https://pypi.org/simple \
-            --index-strategy unsafe-best-match \
+            --torch-backend cpu \
             -e ".[dev,test,tabular,viz]" \
             "torch==2.13.0+cpu" \
             "torchvision==0.28.0+cpu" \
@@ -501,11 +496,9 @@ jobs:
           torch==2.13.0+cpu
           torchvision==0.28.0+cpu
           EOF2
-          uv pip install --system -c "${{ runner.temp }}/torch-2.13-constraints.txt" \
+          bash "$GITHUB_WORKSPACE/scripts/retry_ci_install.sh" uv pip install --system -c "${{ runner.temp }}/torch-2.13-constraints.txt" \
             -c tools/ci_locks/locks/tier-stress-py310.txt \
-            --index-url https://download.pytorch.org/whl/cpu \
-            --extra-index-url https://pypi.org/simple \
-            --index-strategy unsafe-best-match \
+            --torch-backend cpu \
             -e ".[dev,test,tabular,viz]" \
             "torch==2.13.0+cpu" \
             "torchvision==0.28.0+cpu" \
@@ -566,12 +559,9 @@ jobs:
       - name: Install exact canonical CPU benchmark environment
         run: |
           uv venv "${{ runner.temp }}/perf-venv" --python 3.11
-          # --index-strategy unsafe-best-match rationale (R61, reviewed): both indexes are reputable and the torch pins are exact `==X+cpu` local versions only the torch index serves, so cross-index confusion cannot select a different name/version; first-index would break resolving torch's +cpu artifacts alongside PyPI deps.
-          uv pip install --python "${{ runner.temp }}/perf-venv/bin/python" \
+          bash "$GITHUB_WORKSPACE/scripts/retry_ci_install.sh" uv pip install --python "${{ runner.temp }}/perf-venv/bin/python" \
             -c tools/ci_locks/locks/perf-gate-py311.txt \
-            --index-url https://download.pytorch.org/whl/cpu \
-            --extra-index-url https://pypi.org/simple \
-            --index-strategy unsafe-best-match \
+            --torch-backend cpu \
             -e ".[dev,tabular]" \
             "torch==2.8.0+cpu" \
             "torchvision==0.23.0+cpu" \
@@ -677,12 +667,9 @@ jobs:
           # The merged floor is measured on 2.13 because live-merge tests need
           # a census-vetted distributed snapshot; snapshots for 2.8 and 2.14
           # are the open F1 follow-up (round 2).
-          # --index-strategy unsafe-best-match rationale (R61, reviewed): both indexes are reputable and the torch pins are exact `==X+cpu` local versions only the torch index serves, so cross-index confusion cannot select a different name/version; first-index would break resolving torch's +cpu artifacts alongside PyPI deps.
-          uv pip install --system \
+          bash "$GITHUB_WORKSPACE/scripts/retry_ci_install.sh" uv pip install --system \
             -c tools/ci_locks/locks/coverage-py311.txt \
-            --index-url https://download.pytorch.org/whl/cpu \
-            --extra-index-url https://pypi.org/simple \
-            --index-strategy unsafe-best-match \
+            --torch-backend cpu \
             -e ".[dev,test,tabular]" \
             "torch==2.13.0+cpu" \
             "torchvision==0.28.0+cpu" \
@@ -776,11 +763,9 @@ jobs:
         run: |
           # The coverage job's stack, so both coverage gates measure the same
           # environment (torch 2.13.0; see the coverage job for why).
-          uv pip install --system \
+          bash "$GITHUB_WORKSPACE/scripts/retry_ci_install.sh" uv pip install --system \
             -c tools/ci_locks/locks/coverage-py311.txt \
-            --index-url https://download.pytorch.org/whl/cpu \
-            --extra-index-url https://pypi.org/simple \
-            --index-strategy unsafe-best-match \
+            --torch-backend cpu \
             -e ".[dev,test,tabular]" \
             "torch==2.13.0+cpu" \
             "torchvision==0.28.0+cpu" \
@@ -844,11 +829,9 @@ jobs:
         run: |
           # The shards' install, so `coverage combine` reads their data with
           # the same coverage version.
-          uv pip install --system \
+          bash "$GITHUB_WORKSPACE/scripts/retry_ci_install.sh" uv pip install --system \
             -c tools/ci_locks/locks/coverage-py311.txt \
-            --index-url https://download.pytorch.org/whl/cpu \
-            --extra-index-url https://pypi.org/simple \
-            --index-strategy unsafe-best-match \
+            --torch-backend cpu \
             -e ".[dev,test,tabular]" \
             "torch==2.13.0+cpu" \
             "torchvision==0.28.0+cpu" \
@@ -927,12 +910,9 @@ jobs:
 
       - name: Install the goldens' recording-environment torch
         run: |
-          # --index-strategy unsafe-best-match rationale (R61, reviewed): both indexes are reputable and the torch pins are exact `==X+cpu` local versions only the torch index serves, so cross-index confusion cannot select a different name/version; first-index would break resolving torch's +cpu artifacts alongside PyPI deps.
-          uv pip install --system \
+          bash "$GITHUB_WORKSPACE/scripts/retry_ci_install.sh" uv pip install --system \
             -c tools/ci_locks/locks/capture-byte-oracle-py310.txt \
-            --index-url https://download.pytorch.org/whl/cpu \
-            --extra-index-url https://pypi.org/simple \
-            --index-strategy unsafe-best-match \
+            --torch-backend cpu \
             -e ".[dev,tabular]" \
             "torch==2.13.0+cpu" \
             numpy
@@ -1070,8 +1050,8 @@ jobs:
         env:
           LOCK_FILE: ${{ matrix.lock }}
         run: |
-          uv pip install --system -c "${LOCK_FILE}" -e ".[dev,test,tabular]"
-          uv pip install --system -c "${LOCK_FILE}" ${{ matrix.install }}
+          bash "$GITHUB_WORKSPACE/scripts/retry_ci_install.sh" uv pip install --system -c "${LOCK_FILE}" -e ".[dev,test,tabular]"
+          bash "$GITHUB_WORKSPACE/scripts/retry_ci_install.sh" uv pip install --system -c "${LOCK_FILE}" ${{ matrix.install }}
 
       - name: Verify the ${{ matrix.backend }} runtime imports
         # A missing or import-broken framework must fail the leg here, not
@@ -1127,7 +1107,7 @@ jobs:
         run: |
           venv="$RUNNER_TEMP/tf-ecosystem"
           uv venv "$venv" --python "$(command -v python)"
-          uv pip install --python "$venv/bin/python" -c "${ECOSYSTEM_LOCK}" -e ".[dev,test,tabular]" ${{ matrix.ecosystem_install }}
+          bash "$GITHUB_WORKSPACE/scripts/retry_ci_install.sh" uv pip install --python "$venv/bin/python" -c "${ECOSYSTEM_LOCK}" -e ".[dev,test,tabular]" ${{ matrix.ecosystem_install }}
           uv pip check --python "$venv/bin/python"
           echo "$venv/bin" >> "$GITHUB_PATH"
 
@@ -1188,7 +1168,7 @@ jobs:
           DEV: ${{ matrix.dev || '' }}
           PAIR_LOCK: ${{ matrix.pair_lock }}
         run: |
-          uv pip install --system -c "${PAIR_LOCK}" ${{ matrix.pair_install }}
+          bash "$GITHUB_WORKSPACE/scripts/retry_ci_install.sh" uv pip install --system -c "${PAIR_LOCK}" ${{ matrix.pair_install }}
           python -c '${{ matrix.pair_import_check }}'
           pytest tests/ -m "${{ matrix.pair_marker }} and not slow" --tb=short \
             --junitxml="${{ runner.temp }}/junit/preview-${{ matrix.backend }}-pair.junit.xml"
@@ -1299,12 +1279,9 @@ jobs:
         # floor; unpinned lowest-direct would pull the multi-GB CUDA build).
         run: |
           uv venv "${{ runner.temp }}/floor-venv" --python 3.10
-          # --index-strategy unsafe-best-match rationale (R61, reviewed): both indexes are reputable and the torch pins are exact `==X+cpu` local versions only the torch index serves, so cross-index confusion cannot select a different name/version; first-index would break resolving torch's +cpu artifacts alongside PyPI deps.
-          uv pip install --python "${{ runner.temp }}/floor-venv/bin/python" \
+          bash "$GITHUB_WORKSPACE/scripts/retry_ci_install.sh" uv pip install --python "${{ runner.temp }}/floor-venv/bin/python" \
             -c tools/ci_locks/locks/metadata-floor-py310.txt \
-            --index-url https://download.pytorch.org/whl/cpu \
-            --extra-index-url https://pypi.org/simple \
-            --index-strategy unsafe-best-match \
+            --torch-backend cpu \
             --resolution lowest-direct \
             -e . \
             "torch==2.1.2+cpu"
@@ -1382,7 +1359,7 @@ jobs:
           BUILD_PIN="$(grep -oE '^build==[0-9][0-9a-zA-Z.]*' .github/workflows/release-requirements.txt)"
           test -n "$BUILD_PIN" || { echo "no build== pin in release-requirements.txt"; exit 1; }
           echo "release builder: $BUILD_PIN"
-          python -m pip install --require-hashes --only-binary :all: \
+          bash "$GITHUB_WORKSPACE/scripts/retry_ci_install.sh" python -m pip install --require-hashes --only-binary :all: \
             -r .github/workflows/release-requirements.txt
           SOURCE_DATE_EPOCH="$(git log -1 --pretty=%ct)" \
             python -m build --no-isolation --outdir "${{ runner.temp }}/dist"
@@ -1433,8 +1410,8 @@ jobs:
       - name: Install wheel in a clean venv
         run: |
           python -m venv "${{ runner.temp }}/wheel-venv"
-          "${{ runner.temp }}/wheel-venv/bin/python" -m pip install -c tools/ci_locks/locks/wheel-smoke-py311.txt --upgrade pip
-          "${{ runner.temp }}/wheel-venv/bin/python" -m pip install -c tools/ci_locks/locks/wheel-smoke-py311.txt "${{ runner.temp }}"/dist/torchlens-*.whl
+          bash "$GITHUB_WORKSPACE/scripts/retry_ci_install.sh" "${{ runner.temp }}/wheel-venv/bin/python" -m pip install -c tools/ci_locks/locks/wheel-smoke-py311.txt --upgrade pip
+          bash "$GITHUB_WORKSPACE/scripts/retry_ci_install.sh" "${{ runner.temp }}/wheel-venv/bin/python" -m pip install -c tools/ci_locks/locks/wheel-smoke-py311.txt "${{ runner.temp }}"/dist/torchlens-*.whl
 
       - name: Round-trip packaged tlspec
         working-directory: ${{ runner.temp }}
@@ -1450,7 +1427,7 @@ jobs:
         # keeps third-party stub noise inside torchlens out of the verdict.
         working-directory: ${{ runner.temp }}
         run: |
-          wheel-venv/bin/python -m pip install -c "$GITHUB_WORKSPACE/tools/ci_locks/locks/wheel-smoke-py311.txt" "mypy==2.4.1"
+          bash "$GITHUB_WORKSPACE/scripts/retry_ci_install.sh" wheel-venv/bin/python -m pip install -c "$GITHUB_WORKSPACE/tools/ci_locks/locks/wheel-smoke-py311.txt" "mypy==2.4.1"
           printf 'import torchlens as tl\nx: str = tl.__version__\n' > consumer_good.py
           printf 'import torchlens as tl\ny: int = tl.__version__\n' > consumer_bad.py
           wheel-venv/bin/python -m mypy --follow-imports=silent consumer_good.py
@@ -1484,9 +1461,7 @@ jobs:
           - os: windows-2025
             lock: tools/ci_locks/locks/platform-windows2025-py311.txt
             torch-install: >-
-              --index-url https://download.pytorch.org/whl/cpu
-              --extra-index-url https://pypi.org/simple
-              --index-strategy unsafe-best-match
+              --torch-backend cpu
               torch==2.13.0+cpu torchvision==0.28.0+cpu
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -1506,7 +1481,7 @@ jobs:
         shell: bash
         env:
           LOCK_FILE: ${{ matrix.lock }}
-        run: uv pip install --system -c "${LOCK_FILE}" -e . ${{ matrix.torch-install }}
+        run: bash "$GITHUB_WORKSPACE/scripts/retry_ci_install.sh" uv pip install --system -c "${LOCK_FILE}" -e . ${{ matrix.torch-install }}
 
       - name: Import, capture, and round-trip a trace
         shell: bash
@@ -1619,11 +1594,8 @@ jobs:
         env:
           LOCK_FILE: ${{ matrix.lock }}
         run: |
-          # --index-strategy unsafe-best-match rationale (R61, reviewed): both indexes are reputable and the torch pins are exact `==X+cpu` local versions only the torch index serves, so cross-index confusion cannot select a different name/version; first-index would break resolving torch's +cpu artifacts alongside PyPI deps.
-          uv pip install --system \
-            --index-url https://download.pytorch.org/whl/cpu \
-            --extra-index-url https://pypi.org/simple \
-            --index-strategy unsafe-best-match \
+          bash "$GITHUB_WORKSPACE/scripts/retry_ci_install.sh" uv pip install --system \
+            --torch-backend cpu \
             -c "tests/support/proofnet/constraints/${{ matrix.leg }}.txt" \
             -c "${LOCK_FILE}" \
             -e ".[dev,test,tabular,hf]" \
@@ -1750,12 +1722,9 @@ jobs:
 
       - name: Install lit-nlp + transformers on numpy 1.x
         run: |
-          # --index-strategy unsafe-best-match rationale (R61, reviewed): both indexes are reputable and the torch pins are exact `==X+cpu` local versions only the torch index serves, so cross-index confusion cannot select a different name/version; first-index would break resolving torch's +cpu artifacts alongside PyPI deps.
-          uv pip install --system -c .github/workflows/numpy1-constraints.txt \
+          bash "$GITHUB_WORKSPACE/scripts/retry_ci_install.sh" uv pip install --system -c .github/workflows/numpy1-constraints.txt \
             -c tools/ci_locks/locks/lit-real-py312.txt \
-            --index-url https://download.pytorch.org/whl/cpu \
-            --extra-index-url https://pypi.org/simple \
-            --index-strategy unsafe-best-match \
+            --torch-backend cpu \
             -e ".[dev,lit,hf]" \
             "torch==2.13.0+cpu" \
             "numpy==1.26.4"
@@ -1908,12 +1877,9 @@ jobs:
           # A row whose resolution needs a reviewed constraint names its file.
           constraint_args=(-c "${LOCK_FILE}")
           if [ -n "${CONSTRAINTS}" ]; then constraint_args+=(-c "${CONSTRAINTS}"); fi
-          # --index-strategy unsafe-best-match rationale (R61, reviewed): both indexes are reputable and the torch pins are exact `==X+cpu` local versions only the torch index serves, so cross-index confusion cannot select a different name/version; first-index would break resolving torch's +cpu artifacts alongside PyPI deps.
           # shellcheck disable=SC2086
-          uv pip install --system "${constraint_args[@]}" \
-            --index-url https://download.pytorch.org/whl/cpu \
-            --extra-index-url https://pypi.org/simple \
-            --index-strategy unsafe-best-match \
+          bash "$GITHUB_WORKSPACE/scripts/retry_ci_install.sh" uv pip install --system "${constraint_args[@]}" \
+            --torch-backend cpu \
             -e ".[$EXTRAS]" "torch==2.13.0+cpu" $PKGS
 
       - name: Warm the tiny-checkpoint cache (the test files run OFFLINE)
@@ -1986,12 +1952,9 @@ jobs:
       - name: Install the enforcing smoke row's environment
         run: |
           uv venv "$RUNNER_TEMP/peer-venv" --python 3.10
-          # --index-strategy unsafe-best-match rationale: both indexes are reputable and the torch pins are exact `==X+cpu` local versions only the torch index serves, so cross-index confusion cannot select a different name/version; first-index would break resolving torch's +cpu artifacts alongside PyPI deps.
-          uv pip install --python "$RUNNER_TEMP/peer-venv/bin/python" \
+          bash "$GITHUB_WORKSPACE/scripts/retry_ci_install.sh" uv pip install --python "$RUNNER_TEMP/peer-venv/bin/python" \
             -c tools/ci_locks/locks/peer-recipes-base-py310.txt \
-            --index-url https://download.pytorch.org/whl/cpu \
-            --extra-index-url https://pypi.org/simple \
-            --index-strategy unsafe-best-match \
+            --torch-backend cpu \
             -e ".[dev,tabular,viz]" \
             "torch==2.13.0+cpu" \
             "torchvision==0.28.0+cpu" \
@@ -2006,11 +1969,9 @@ jobs:
           TV=$("$PY" -c 'import torch; print(torch.__version__.split("+")[0])')
           TF=$("$PY" -c 'import transformers; print(transformers.__version__)')
           TVV=$("$PY" -c 'import torchvision; print(torchvision.__version__.split("+")[0])')
-          uv pip install --python "$PY" \
+          bash "$GITHUB_WORKSPACE/scripts/retry_ci_install.sh" uv pip install --python "$PY" \
             -c tools/ci_locks/locks/peer-recipes-peers-py310.txt \
-            --index-url https://download.pytorch.org/whl/cpu \
-            --extra-index-url https://pypi.org/simple \
-            --index-strategy unsafe-best-match \
+            --torch-backend cpu \
             weightwatcher==0.7.7 powerlaw==2.0.0 quantus==0.6.0 \
             opencv-python==5.0.0.93 scikit-image==0.25.2 cachetools==7.2.1 \
             himalaya==0.4.11 scikit-learn==1.7.2 scipy==1.15.3 \
@@ -2026,7 +1987,7 @@ jobs:
           # numpy (torchcam pins numpy<2); their pages install them with
           # --no-deps too. dictionary_learning and ViT-Prisma would pull vllm
           # or a transformers ceiling.
-          uv pip install --python "$PY" --no-deps \
+          bash "$GITHUB_WORKSPACE/scripts/retry_ci_install.sh" uv pip install --python "$PY" --no-deps \
             tuned-lens==0.2.0 \
             torchcam==0.4.0 \
             "dictionary_learning @ git+https://github.com/science-of-finetuning/crosscoder_learning@d1fd6f3fea41fc1123699cc09f4cdad47ca35160" \
@@ -2064,17 +2025,15 @@ jobs:
           TV=$("$PY" -c 'import torch; print(torch.__version__.split("+")[0])')
           TF=$("$PY" -c 'import transformers; print(transformers.__version__)')
           TVV=$("$PY" -c 'import torchvision; print(torchvision.__version__.split("+")[0])')
-          uv pip install --python "$PY" \
+          bash "$GITHUB_WORKSPACE/scripts/retry_ci_install.sh" uv pip install --python "$PY" \
             -c tools/ci_locks/locks/peer-recipes-consumers-py310.txt \
-            --index-url https://download.pytorch.org/whl/cpu \
-            --extra-index-url https://pypi.org/simple \
-            --index-strategy unsafe-best-match \
+            --torch-backend cpu \
             "dataclasses-json>=0.6.4,<0.7" "eindex-callum>=0.1.0,<0.2" \
             matplotlib "typer<0.13" orjson fire blobfile faiss-cpu sentence-transformers \
             asyncer aiofiles "anyio>=4.8.0" \
             "torch==$TV" "transformers==$TF" "torchvision==$TVV"
           # Their declared dependencies would pull vllm or a transformers ceiling.
-          uv pip install --python "$PY" --no-deps \
+          bash "$GITHUB_WORKSPACE/scripts/retry_ci_install.sh" uv pip install --python "$PY" --no-deps \
             sae-dashboard==0.8.0 \
             eai-delphi==0.1.3
           uv pip freeze --python "$PY" > "$RUNNER_TEMP/peer-consumers-freeze.txt"
@@ -2137,12 +2096,9 @@ jobs:
 
       - name: Install the Brain-Score seam
         run: |
-          # --index-strategy unsafe-best-match rationale (R61, reviewed): both indexes are reputable and the torch pins are exact `==X+cpu` local versions only the torch index serves, so cross-index confusion cannot select a different name/version; first-index would break resolving torch's +cpu artifacts alongside PyPI deps.
-          uv pip install --system -c .github/workflows/numpy1-constraints.txt \
+          bash "$GITHUB_WORKSPACE/scripts/retry_ci_install.sh" uv pip install --system -c .github/workflows/numpy1-constraints.txt \
             -c tools/ci_locks/locks/brainscore-live-py312.txt \
-            --index-url https://download.pytorch.org/whl/cpu \
-            --extra-index-url https://pypi.org/simple \
-            --index-strategy unsafe-best-match \
+            --torch-backend cpu \
             -e ".[dev,test,tabular,brainscore]" \
             "torch==2.13.0+cpu" \
             "torchvision==0.28.0+cpu"
@@ -2192,12 +2148,9 @@ jobs:
 
       - name: Install the pinned TransformerLens oracle
         run: |
-          # --index-strategy unsafe-best-match rationale (R61, reviewed): both indexes are reputable and the torch pins are exact `==X+cpu` local versions only the torch index serves, so cross-index confusion cannot select a different name/version; first-index would break resolving torch's +cpu artifacts alongside PyPI deps.
-          uv pip install --system \
+          bash "$GITHUB_WORKSPACE/scripts/retry_ci_install.sh" uv pip install --system \
             -c tools/ci_locks/locks/tlens-oracle-py311.txt \
-            --index-url https://download.pytorch.org/whl/cpu \
-            --extra-index-url https://pypi.org/simple \
-            --index-strategy unsafe-best-match \
+            --torch-backend cpu \
             -e ".[dev,test,tabular,tlens-oracle]" \
             "torch==2.13.0+cpu" \
             "torchvision==0.28.0+cpu"
@@ -2247,12 +2200,9 @@ jobs:
 
       - name: Install the test environment + pinned netron
         run: |
-          # --index-strategy unsafe-best-match rationale (R61, reviewed): both indexes are reputable and the torch pins are exact `==X+cpu` local versions only the torch index serves, so cross-index confusion cannot select a different name/version; first-index would break resolving torch's +cpu artifacts alongside PyPI deps.
-          uv pip install --system \
+          bash "$GITHUB_WORKSPACE/scripts/retry_ci_install.sh" uv pip install --system \
             -c tools/ci_locks/locks/netron-vendor-py311.txt \
-            --index-url https://download.pytorch.org/whl/cpu \
-            --extra-index-url https://pypi.org/simple \
-            --index-strategy unsafe-best-match \
+            --torch-backend cpu \
             -e ".[dev,test,tabular]" \
             "torch==2.13.0+cpu" \
             "torchvision==0.28.0+cpu" \
@@ -2305,23 +2255,20 @@ jobs:
 
       - name: Install the test environment + pinned Model Explorer (no deps)
         run: |
-          # --index-strategy unsafe-best-match rationale (R61, reviewed): both indexes are reputable and the torch pins are exact `==X+cpu` local versions only the torch index serves, so cross-index confusion cannot select a different name/version; first-index would break resolving torch's +cpu artifacts alongside PyPI deps.
-          uv pip install --system \
+          bash "$GITHUB_WORKSPACE/scripts/retry_ci_install.sh" uv pip install --system \
             -c tools/ci_locks/locks/model-explorer-py311.txt \
-            --index-url https://download.pytorch.org/whl/cpu \
-            --extra-index-url https://pypi.org/simple \
-            --index-strategy unsafe-best-match \
+            --torch-backend cpu \
             -e ".[dev,test,tabular]" \
             "torch==2.13.0+cpu" \
             "torchvision==0.28.0+cpu"
-          uv pip install --system --no-deps "ai-edge-model-explorer==0.1.34"
+          bash "$GITHUB_WORKSPACE/scripts/retry_ci_install.sh" uv pip install --system --no-deps "ai-edge-model-explorer==0.1.34"
           # `import model_explorer` imports server.py, whose module-level imports
           # (flask, portpicker, IPython, termcolor, watchdog; dacite via
           # ndp_runner) no longer arrive transitively through the [test] extra.
           # Install exactly those light runtime deps; the native
           # ai-edge-model-explorer-adapter stays out (imported lazily, not part
           # of the contract).
-          uv pip install --system -c tools/ci_locks/locks/model-explorer-py311.txt flask portpicker ipython termcolor watchdog dacite
+          bash "$GITHUB_WORKSPACE/scripts/retry_ci_install.sh" uv pip install --system -c tools/ci_locks/locks/model-explorer-py311.txt flask portpicker ipython termcolor watchdog dacite
           node --version
           python -c 'import model_explorer; print("model_explorer imported")'
 
@@ -2386,12 +2333,9 @@ jobs:
         #     it was never a justifiable suppression; the build-system floor
         #     in pyproject.toml is raised to match.
         run: |
-          # --index-strategy unsafe-best-match rationale (R61, reviewed): both indexes are reputable and the torch pins are exact `==X+cpu` local versions only the torch index serves, so cross-index confusion cannot select a different name/version; first-index would break resolving torch's +cpu artifacts alongside PyPI deps.
-          uv pip install --system \
+          bash "$GITHUB_WORKSPACE/scripts/retry_ci_install.sh" uv pip install --system \
             -c tools/ci_locks/locks/dep-audit-py311.txt \
-            --index-url https://download.pytorch.org/whl/cpu \
-            --extra-index-url https://pypi.org/simple \
-            --index-strategy unsafe-best-match \
+            --torch-backend cpu \
             -e . \
             "torch==2.13.0+cpu" \
             "pip-audit==2.10.1" \
@@ -2441,11 +2385,9 @@ jobs:
 
       - name: Install dependencies with test extras
         run: |
-          uv pip install --system \
+          bash "$GITHUB_WORKSPACE/scripts/retry_ci_install.sh" uv pip install --system \
             -c tools/ci_locks/locks/dep-audit-extras-py311.txt \
-            --index-url https://download.pytorch.org/whl/cpu \
-            --extra-index-url https://pypi.org/simple \
-            --index-strategy unsafe-best-match \
+            --torch-backend cpu \
             -e ".[dev,test,tabular]" \
             "torch==2.13.0+cpu" \
             "pip-audit==2.10.1" \
@@ -2531,15 +2473,12 @@ jobs:
 
       - name: Install torch, TorchLens and the notebook kernel
         run: |
-          # --index-strategy unsafe-best-match rationale (R61, reviewed): both indexes are reputable and the torch pins are exact `==X+cpu` local versions only the torch index serves, so cross-index confusion cannot select a different name/version; first-index would break resolving torch's +cpu artifacts alongside PyPI deps.
           # The [test] extra carries nbclient and ipykernel; [tlens-oracle] carries
           # the pinned transformer_lens that
           # examples/methods/attribution_graph_transcoders_recipe.ipynb imports.
-          uv pip install --system \
+          bash "$GITHUB_WORKSPACE/scripts/retry_ci_install.sh" uv pip install --system \
             -c tools/ci_locks/locks/notebooks-py310.txt \
-            --index-url https://download.pytorch.org/whl/cpu \
-            --extra-index-url https://pypi.org/simple \
-            --index-strategy unsafe-best-match \
+            --torch-backend cpu \
             -e ".[dev,test,tabular,viz,tlens-oracle]" \
             "torch==2.13.0+cpu" \
             "torchvision==0.28.0+cpu" \
@@ -2628,7 +2567,7 @@ jobs:
             3.11) lock=tools/ci_locks/locks/packaging-runner-py311.txt ;;
             *) echo "No packaging runner lock for $RUNNER_PYTHON" >&2; exit 1 ;;
           esac
-          uv pip install --system -c "$lock" "pytest>=8,<10" "build>=1.2" "tomli>=2; python_version < '3.11'"
+          bash "$GITHUB_WORKSPACE/scripts/retry_ci_install.sh" uv pip install --system -c "$lock" "pytest>=8,<10" "build>=1.2" "tomli>=2; python_version < '3.11'"
 
       - name: Run the clean-install tests for this set (PASSED-count attested)
         env:
