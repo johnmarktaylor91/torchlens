@@ -61,10 +61,10 @@ httpcore==1.0.9
 httpcore2==2.14.0
 httpx==0.29.0
 httpx2==2.14.0
-huggingface-hub==2.5.0
+huggingface-hub==2.6.0
 hypothesis==6.168.5
 identify==2.6.20
-idna==3.20
+idna==3.21
 import-linter==2.15
 importlib-metadata==9.0.1
 iniconfig==2.3.1
@@ -103,11 +103,11 @@ networkx==3.4.2
 nodeenv==1.12.0
 numpy==2.2.6
 onnx==1.23.2
-opentelemetry-api==1.45.3
-opentelemetry-exporter-otlp-proto-common==1.45.3
-opentelemetry-proto==1.45.3
-opentelemetry-sdk==1.45.3
-opentelemetry-semantic-conventions==0.66b3
+opentelemetry-api==1.46.1
+opentelemetry-exporter-otlp-proto-common==1.46.1
+opentelemetry-proto==1.46.1
+opentelemetry-sdk==1.46.1
+opentelemetry-semantic-conventions==0.67b1
 packageurl-python==0.17.6
 packaging==26.4
 pandas==2.3.3
@@ -144,7 +144,7 @@ pytest-randomly==5.0.0
 pytest-timeout==2.4.0
 pytest-xdist==3.8.0
 python-dateutil==3.0.0
-python-discovery==1.9.9
+python-discovery==1.9.10
 pytorch-lightning==2.6.6
 pytz==2026.6
 pyyaml==6.0.4
@@ -188,7 +188,7 @@ typing-extensions==4.16.0
 typing-inspection==0.4.5
 tzdata==2026.6
 urllib3==2.8.0
-virtualenv==21.15.14
+virtualenv==21.16.0
 visualpriors==0.3.5
 wadler-lindig==0.1.8
 wandb==0.31.3

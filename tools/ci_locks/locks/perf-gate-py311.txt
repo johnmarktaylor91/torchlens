@@ -19,12 +19,12 @@ cyclonedx-python-lib==11.14.0
 defusedxml==0.7.1
 distlib==0.4.4
 execnet==2.1.2
-filelock==4.3.2
+filelock==4.3.3
 fsspec==2026.9.0
 graphviz==0.21
 grimp==3.20
 identify==2.6.20
-idna==3.20
+idna==3.21
 import-linter==2.17
 iniconfig==2.3.1
 jinja2==3.1.6
@@ -63,7 +63,7 @@ pytest==9.2.0
 pytest-cov==7.1.0
 pytest-xdist==3.8.0
 python-dateutil==4.0.0
-python-discovery==1.9.9
+python-discovery==1.9.10
 pyyaml==6.0.4
 referencing==0.37.0
 requests==2.34.2
@@ -81,4 +81,4 @@ tqdm==4.70.1
 typing-extensions==4.16.0
 tzdata==2026.6
 urllib3==2.8.0
-virtualenv==21.15.14
+virtualenv==21.16.0

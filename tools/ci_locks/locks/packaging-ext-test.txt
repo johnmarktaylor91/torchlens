@@ -40,9 +40,9 @@ h11==0.16.0
 hf-xet==1.8.0
 httpcore2==2.14.0
 httpx2==2.14.0
-huggingface-hub==2.5.0
+huggingface-hub==2.6.0
 hypothesis==6.168.5
-idna==3.20
+idna==3.21
 iniconfig==2.3.1
 ipykernel==7.3.0
 ipython==8.39.0

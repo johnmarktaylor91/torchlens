@@ -34,7 +34,7 @@ distlib==0.4.4
 execnet==2.1.2
 executing==2.3.0
 fastjsonschema==2.22.3
-filelock==4.3.2
+filelock==4.3.3
 fonttools==4.69.1
 frozenlist==1.8.0
 fsspec==2026.9.0
@@ -44,7 +44,7 @@ hf-xet==1.8.0
 huggingface-hub==0.36.2
 hypothesis==6.170.28
 identify==2.6.20
-idna==3.20
+idna==3.21
 import-linter==2.17
 iniconfig==2.3.1
 ipykernel==7.4.0
@@ -113,7 +113,7 @@ pytest-randomly==5.1.0
 pytest-timeout==2.4.0
 pytest-xdist==3.8.0
 python-dateutil==4.0.0
-python-discovery==1.9.9
+python-discovery==1.9.10
 pytorch-lightning==2.6.6
 pyyaml==6.0.4
 pyzmq==27.3.0
@@ -145,7 +145,7 @@ transformers==4.57.6
 typing-extensions==4.16.0
 tzdata==2026.6
 urllib3==2.8.0
-virtualenv==21.15.14
+virtualenv==21.16.0
 visualpriors==0.3.5
 wcwidth==0.9.6
 webencodings==0.6.1

@@ -35,9 +35,9 @@ h11==0.16.0
 hf-xet==1.8.0
 httpcore2==2.14.0
 httpx2==2.14.0
-huggingface-hub==2.5.0
+huggingface-hub==2.6.0
 identify==2.6.20
-idna==3.20
+idna==3.21
 import-linter==2.15
 importlib-metadata==9.0.1
 iniconfig==2.3.1
@@ -84,7 +84,7 @@ pytest==9.2.0
 pytest-cov==7.1.0
 pytest-xdist==3.8.0
 python-dateutil==3.0.0
-python-discovery==1.9.9
+python-discovery==1.9.10
 pytz==2026.6
 pyyaml==6.0.4
 referencing==0.37.0
@@ -112,5 +112,5 @@ typing-extensions==4.16.0
 typing-inspection==0.4.5
 tzdata==2026.6
 urllib3==2.8.0
-virtualenv==21.15.14
+virtualenv==21.16.0
 zipp==4.1.2
