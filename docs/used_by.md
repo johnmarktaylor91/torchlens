@@ -69,6 +69,12 @@ Also declares TorchLens as a dependency:
   specification's declared connections with the dataflow TorchLens traced.
   [pyproject.toml](https://github.com/ActiveInferenceInstitute/Generalized_Notation_Notation/blob/HEAD/pyproject.toml) ·
   [analysis README](https://github.com/ActiveInferenceInstitute/Generalized_Notation_Notation/blob/HEAD/src/gnn/analysis/pytorch/README.md)
+- **Graphbook (Cerbrec).** A visual framework for viewing and editing deep learning models.
+  In Winer, Wang, Wang and Tseng (2025), "Graphbook: An Interactive Visual Framework for
+  Production-Ready Interpretable AI", the converter that turns Python and PyTorch code into
+  Graphbook's tensor library "leverages the TorchLens project ... which builds a graph of
+  primitive-level pytorch operations".
+  [Paper (PDF)](https://drive.google.com/file/d/1JaQ3QyGZMMxvRTFVbUfy8u2abre15XZ2/view)
 
 ## Projects by the TorchLens author
 
