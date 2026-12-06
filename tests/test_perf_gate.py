@@ -11,7 +11,9 @@ import subprocess
 import sys
 import time
 from collections import OrderedDict, deque
+from collections.abc import Callable
 from pathlib import Path
+from types import FrameType
 
 import pytest
 import torch
@@ -207,7 +209,83 @@ def _pinned_small_capture_medians() -> list[float]:
         torch.set_num_threads(original_threads)
 
 
-_CLEAN_PROCESS_MEDIANS_CODE = """
+def _profiled_call_count(action: Callable[[], object]) -> int:
+    """Count the Python and builtin calls ``action`` makes, through a chained profile hook.
+
+    Parameters
+    ----------
+    action:
+        Zero-argument callable to run under the counting hook.
+
+    Returns
+    -------
+    int
+        Number of ``call`` plus ``c_call`` profile events while ``action`` ran.
+    """
+
+    counted = 0
+
+    def hook(_frame: FrameType, event: str, _arg: object) -> None:
+        nonlocal counted
+        if event in ("call", "c_call"):
+            counted += 1
+
+    previous = sys.getprofile()
+    sys.setprofile(hook)
+    try:
+        action()
+    finally:
+        sys.setprofile(previous)
+    return counted
+
+
+def _pinned_small_capture_call_counts(*, doubled_floor: bool = False) -> list[int]:
+    """Count the calls of one steady-state capture of each pinned chain depth.
+
+    The count is a deterministic counter for the same per-capture work the
+    process-CPU medians time: it does not depend on the host's CPU model, its
+    clock or its load.
+
+    Parameters
+    ----------
+    doubled_floor:
+        Synthetic regression for the gate's own true-positive test. Each counted
+        capture first runs one extra capture of the shortest chain, which repeats
+        TorchLens's whole fixed per-capture work.
+
+    Returns
+    -------
+    list[int]
+        Profile call counts of one capture per pinned chain depth, shortest first.
+    """
+
+    original_threads = torch.get_num_threads()
+    torch.set_num_threads(1)
+    try:
+        models = [_PinnedSmallCaptureChain(depth) for depth in (1, 16, 64)]
+        value = torch.ones(8)
+        for model in models:
+            for _ in range(3):
+                tl.trace(model, value).cleanup()
+        traces: list[tl.Trace] = []
+
+        def capture(model: nn.Module) -> None:
+            if doubled_floor:
+                traces.append(tl.trace(models[0], value))
+            traces.append(tl.trace(model, value))
+
+        counts = []
+        for model in models:
+            counts.append(_profiled_call_count(lambda model=model: capture(model)))
+            for trace in traces:
+                trace.cleanup()
+            traces.clear()
+        return counts
+    finally:
+        torch.set_num_threads(original_threads)
+
+
+_CLEAN_PROCESS_CODE = """
 import importlib.util
 import json
 import sys
@@ -216,25 +294,36 @@ spec = importlib.util.spec_from_file_location("_perf_gate_clean_process", sys.ar
 module = importlib.util.module_from_spec(spec)
 sys.modules[spec.name] = module
 spec.loader.exec_module(module)
-print("MEDIANS " + json.dumps(module._pinned_small_capture_medians()))
+if sys.argv[2] == "measure":
+    print("MEDIANS " + json.dumps(module._pinned_small_capture_medians()))
+doubled_floor = sys.argv[2] == "doubled-floor"
+counts = module._pinned_small_capture_call_counts(doubled_floor=doubled_floor)
+print("COUNTS " + json.dumps(counts))
 """
 
 
-def _clean_process_small_capture_medians() -> list[float]:
-    """Run :func:`_pinned_small_capture_medians` in a fresh interpreter and return its medians.
+def _clean_process_small_capture(mode: str) -> dict[str, list[float]]:
+    """Run the pinned small-capture measurement in a fresh interpreter.
 
     The model classes stay defined in this file (loaded by path in the child), so the
     capture sees the same forward source as an in-process run.
 
+    Parameters
+    ----------
+    mode:
+        ``"measure"`` for the process-CPU medians and the call counts,
+        ``"doubled-floor"`` for the call counts of the synthetic doubled fixed floor.
+
     Returns
     -------
-    list[float]
-        Median process-CPU capture milliseconds for the pinned chain depths, shortest first.
+    dict[str, list[float]]
+        ``"COUNTS"`` (call counts per pinned depth) and, in ``"measure"`` mode,
+        ``"MEDIANS"`` (median process-CPU capture milliseconds per pinned depth).
     """
 
     env = {**os.environ, "OMP_NUM_THREADS": "1"}
     proc = subprocess.run(
-        [sys.executable, "-c", _CLEAN_PROCESS_MEDIANS_CODE, str(Path(__file__).resolve())],
+        [sys.executable, "-c", _CLEAN_PROCESS_CODE, str(Path(__file__).resolve()), mode],
         cwd=Path(__file__).resolve().parents[1],
         env=env,
         capture_output=True,
@@ -242,12 +331,46 @@ def _clean_process_small_capture_medians() -> list[float]:
         timeout=600,
         check=False,
     )
-    lines = [line for line in proc.stdout.splitlines() if line.startswith("MEDIANS ")]
-    if proc.returncode != 0 or not lines:
+    readings: dict[str, list[float]] = {}
+    for line in proc.stdout.splitlines():
+        key, _, payload = line.partition(" ")
+        if key in ("MEDIANS", "COUNTS"):
+            readings[key] = [float(value) for value in json.loads(payload)]
+    if proc.returncode != 0 or "COUNTS" not in readings:
         pytest.fail(
             f"clean-process measurement failed (rc={proc.returncode}):\n{proc.stderr[-4000:]}"
         )
-    return [float(value) for value in json.loads(lines[-1].removeprefix("MEDIANS "))]
+    return readings
+
+
+def _fixed_and_slope_ratios(per_depth: list[float]) -> tuple[float, float]:
+    """Return the fixed-cost ratio and the slope ratio of three pinned-depth readings.
+
+    Parameters
+    ----------
+    per_depth:
+        Readings for the pinned chain depths, shortest first.
+
+    Returns
+    -------
+    tuple[float, float]
+        ``one / sixteen`` and the late-to-early per-op slope ratio.
+    """
+
+    one_op, sixteen_op, sixty_four_op = per_depth
+    early_slope = (sixteen_op - one_op) / 15
+    late_slope = (sixty_four_op - sixteen_op) / 48
+    return one_op / sixteen_op, late_slope / early_slope
+
+
+# The fixed-cost line on the deterministic call-count ratio. A healthy tree
+# counts 0.335 (1-op 34,393 calls, 16-op 102,590, 64-op 317,252 on python 3.10
+# and torch 2.13, identical on every host measured, 6 Dec 2026) and the doubled
+# fixed floor of the true-positive test counts 0.508. 0.40 lets the fixed floor
+# grow by at most about 37 percent relative to the per-op cost, no wider than the
+# old 0.55 process-CPU line allowed on the box it was calibrated on (0.46 healthy
+# there, about 47 percent).
+_CALL_COUNT_FIXED_RATIO_LINE = 0.40
 
 
 @pytest.mark.heavy
@@ -261,35 +384,55 @@ def test_pinned_small_capture_fixed_cost_ratio_gate() -> None:
     The gate measures the capture's fixed cost in a clean process: the pinned
     workload runs in a fresh interpreter, so the ratio does not depend on how
     many modules, loggers or objects the hosting test session has accumulated.
+    The fixed-cost line is enforced on deterministic call counts; the
+    process-CPU fixed ratio is reported beside them.
     """
 
     # Clean process, not in-session (nfr-perf, 2026-11-05): per-capture work that
     # scales with the host process (the belt pre-filter over sys.modules, logger
     # cache clears) raised the 1-op fixed cost by 1-6 ms late in a single-process
     # nightly shard, which read 0.563 on a tree whose clean-process ratio is ~0.43.
-    one_op_ms, sixteen_op_ms, sixty_four_op_ms = _clean_process_small_capture_medians()
-
-    fixed_cost_ratio = one_op_ms / sixteen_op_ms
-    early_slope = (sixteen_op_ms - one_op_ms) / 15
-    late_slope = (sixty_four_op_ms - sixteen_op_ms) / 48
-    slope_ratio = late_slope / early_slope
+    readings = _clean_process_small_capture("measure")
+    one_op_ms, sixteen_op_ms, sixty_four_op_ms = readings["MEDIANS"]
+    time_fixed_ratio, time_slope_ratio = _fixed_and_slope_ratios(readings["MEDIANS"])
+    count_fixed_ratio, count_slope_ratio = _fixed_and_slope_ratios(readings["COUNTS"])
+    one_op_calls, sixteen_op_calls, sixty_four_op_calls = (int(n) for n in readings["COUNTS"])
     print(
         "pinned small-capture gate: "
         f"1={one_op_ms:.3f}ms 16={sixteen_op_ms:.3f}ms 64={sixty_four_op_ms:.3f}ms "
-        f"fixed_ratio={fixed_cost_ratio:.3f} slope_ratio={slope_ratio:.3f}"
+        f"fixed_ratio={time_fixed_ratio:.3f} slope_ratio={time_slope_ratio:.3f} (reported); "
+        f"calls 1={one_op_calls} 16={sixteen_op_calls} 64={sixty_four_op_calls} "
+        f"call_fixed_ratio={count_fixed_ratio:.3f} call_slope_ratio={count_slope_ratio:.3f}"
     )
-    # 0.48 -> 0.55 (2026-08-16 fw7settle, bisected to e763548a r8 R39): the
-    # wrong-trace cache trio deleted the module-namespace slot memo as
-    # provably unsound (constant-length replacement kept a stale slot list
-    # -- provenance laundering), so the session-end sweep pays one fresh
-    # isinstance pass per capture: +~3ms fixed on this box (1-op 16.6ms ->
-    # 18-19ms, 16/64-op unchanged; isolated ratio 0.43 -> 0.47, loaded
-    # fw7c session 0.524). A conscious correctness-over-speed trade, not
-    # creep; a DOUBLED fixed floor from the new baseline still reads ~0.63
-    # and fails. Tracking exactly-stamped tensors instead of sweeping
-    # namespaces would win the cost back -- follow-up, not a gate loosen.
-    assert fixed_cost_ratio < 0.55
-    assert 0.45 < slope_ratio < 2.25
+    # Call counts, not process-CPU time, carry the fixed-cost line (6 Dec 2026
+    # Nightly red, fixed_ratio 0.566 on an unchanged tree). The process-CPU ratio
+    # is a property of the runner's CPU model as much as of TorchLens: on GitHub's
+    # ubuntu-24.04 pool a healthy tree read 0.39-0.45 on AMD EPYC 7763 runners and
+    # 0.51-0.57 on AMD EPYC 9V45 runners, so the old 0.55 line failed healthy trees
+    # on 9V45 and passed a synthetic doubled floor (0.548-0.550) on fast 7763s.
+    # The call counts were identical on all 13 hosts measured. History of the old
+    # process-CPU line: 0.48 -> 0.55 (2026-08-16 fw7settle, bisected to e763548a r8
+    # R39), when the wrong-trace cache trio deleted the module-namespace slot memo
+    # as provably unsound and the session-end sweep began paying one fresh
+    # isinstance pass per capture. Tracking exactly-stamped tensors instead of
+    # sweeping namespaces would win that cost back -- follow-up, not a gate loosen.
+    assert count_fixed_ratio < _CALL_COUNT_FIXED_RATIO_LINE
+    assert 0.45 < count_slope_ratio < 2.25
+    assert 0.45 < time_slope_ratio < 2.25
+
+
+@pytest.mark.heavy
+def test_pinned_small_capture_gate_fails_a_doubled_fixed_floor() -> None:
+    """The call-count fixed-cost line fails a synthetic doubled fixed floor.
+
+    Every counted capture first repeats TorchLens's fixed per-capture work through an
+    extra capture of the shortest chain; the gate's line must read that as a failure.
+    """
+
+    counts = _clean_process_small_capture("doubled-floor")["COUNTS"]
+    count_fixed_ratio, _ = _fixed_and_slope_ratios(counts)
+    print(f"doubled fixed floor: calls {counts} call_fixed_ratio={count_fixed_ratio:.3f}")
+    assert count_fixed_ratio >= _CALL_COUNT_FIXED_RATIO_LINE
 
 
 # Kept by shrink-r4 (per-id subset rule): sole coverage of _postprocess/ast_branches.py.
