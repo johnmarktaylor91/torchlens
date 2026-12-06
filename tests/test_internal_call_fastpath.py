@@ -314,10 +314,40 @@ def _canon(value: Any) -> str:
     return f"{type(value).__name__}:{_ADDR.sub('0x', raw)}"
 
 
-def _op_fields(build: Callable[[], tuple[Any, Any, dict[str, Any]]]) -> dict[str, list[str]]:
-    """Trace one corpus entry and return each op-store field's cells in row order."""
+def _canon_object_id(value: Any, ordinals: dict[int, int]) -> str:
+    """Return a raw ``id()`` cell as its first-appearance ordinal within one trace.
+
+    An ``*_object_id`` field holds the CPython address of a live object, which depends
+    on allocator state rather than on the capture. Numbering the distinct ids in row
+    order drops the address and keeps the sharing pattern: two ops on one ``grad_fn``
+    keep one ordinal, two ops on different ``grad_fn`` objects get two.
+    """
+
+    from torchlens._trace_core.op_store import PooledCell
+
+    if value.__class__ is PooledCell:
+        return "P:" + _canon_object_id(value.hydrate(), ordinals)
+    if value.__class__ is not int:
+        return _canon(value)
+    return f"oid:{ordinals.setdefault(value, len(ordinals))}"
+
+
+def _canon_cells(name: str, values: list[Any], ordinals: dict[int, int]) -> list[str]:
+    """Return one op-store field's cells in run-independent text form."""
 
     from torchlens._trace_core.op_store import _MISSING
+
+    if name.endswith("_object_id"):
+        return ["-" if v is _MISSING else _canon_object_id(v, ordinals) for v in values]
+    return ["-" if v is _MISSING else _canon(v) for v in values]
+
+
+def _op_fields(build: Callable[[], tuple[Any, Any, dict[str, Any]]]) -> dict[str, list[str]]:
+    """Trace one corpus entry and return each op-store field's cells in row order.
+
+    Raw ``id()`` cells (every ``*_object_id`` field) share one first-appearance
+    numbering per trace, so they compare by which ops share an object, not by address.
+    """
 
     fn, inputs, kwargs = build()  # built before the fake clock
     with pytest.MonkeyPatch.context() as clock:
@@ -326,13 +356,11 @@ def _op_fields(build: Callable[[], tuple[Any, Any, dict[str, Any]]]) -> dict[str
         trace = tl.trace(fn, inputs, input_kwargs=kwargs or None)
         store = object.__getattribute__(trace.ops[0], "_core")
         rows = getattr(store, "_n_rows", None) or len(store)
-        fields: dict[str, list[str]] = {}
-        for fid, name in enumerate(store.layout.names):
-            cells = []
-            for row in range(rows):
-                value = store.cell_get(row, fid)
-                cells.append("-" if value is _MISSING else _canon(value))
-            fields[name] = cells
+        ordinals: dict[int, int] = {}
+        fields = {
+            name: _canon_cells(name, [store.cell_get(row, fid) for row in range(rows)], ordinals)
+            for fid, name in enumerate(store.layout.names)
+        }
         trace.cleanup()
     return fields
 
@@ -410,8 +438,47 @@ def test_logged_ops_identical_with_and_without_routing(
         base_a = _op_fields(build)
         base_b = _op_fields(build)
     routed = _op_fields(build)
+    changed = _routing_changes(base_a, base_b, routed)
+    assert changed == [], f"{spec}: fields differ with routing on: {changed}"
+
+
+def _routing_changes(
+    base_a: dict[str, list[str]], base_b: dict[str, list[str]], routed: dict[str, list[str]]
+) -> list[str]:
+    """Return the run-stable fields (equal across both baselines) the routed trace changes."""
+
     assert set(routed) == set(base_a)
     stable = [name for name in base_a if base_a[name] == base_b[name]]
     assert len(stable) >= len(base_a) // 2, "too few run-stable fields to compare"
-    changed = [name for name in stable if routed[name] != base_a[name]]
-    assert changed == [], f"{spec}: fields differ with routing on: {changed}"
+    return [name for name in stable if routed[name] != base_a[name]]
+
+
+def _id_fields(grad_fn_ids: list[Any]) -> dict[str, list[str]]:
+    """Canonical fields of a synthetic trace whose ops carry ``grad_fn_ids``."""
+
+    ordinals: dict[int, int] = {}
+    return {
+        "grad_fn_object_id": _canon_cells("grad_fn_object_id", grad_fn_ids, ordinals),
+        "label": _canon_cells("label", [f"op_{i}" for i in range(len(grad_fn_ids))], {}),
+    }
+
+
+def test_object_id_comparison_keeps_grad_fn_sharing() -> None:
+    """Addresses drop out of ``*_object_id`` cells; which ops share a grad_fn does not.
+
+    The baselines put each op on its own grad_fn at addresses that differ between them
+    and from the routed trace: a routed trace with the same sharing pattern compares
+    equal, and a routed trace where two ops share one grad_fn is reported as changed.
+    """
+
+    base_a = _id_fields([0x7F00_1000, 0x7F00_2000, None, 0x7F00_3000])
+    base_b = _id_fields([0x7F00_4000, 0x7F00_5000, None, 0x7F00_6000])
+    same_pattern = _id_fields([0x7E00_1000, 0x7E00_9000, None, 0x7E00_5000])
+    shared = _id_fields([0x7E00_1000, 0x7E00_1000, None, 0x7E00_5000])
+    assert base_a == base_b
+    assert _routing_changes(base_a, base_b, same_pattern) == []
+    assert _routing_changes(base_a, base_b, shared) == ["grad_fn_object_id"]
+    # the mirror case: the baselines share, the routed trace splits
+    split_a = _id_fields([0x7F00_1000, 0x7F00_1000, None, 0x7F00_3000])
+    split_b = _id_fields([0x7F00_4000, 0x7F00_4000, None, 0x7F00_6000])
+    assert _routing_changes(split_a, split_b, same_pattern) == ["grad_fn_object_id"]
