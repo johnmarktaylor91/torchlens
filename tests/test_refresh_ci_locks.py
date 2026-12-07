@@ -69,8 +69,12 @@ if args[:2] == ["run", "view"]:
     if run_id == "{RESOLVE}":
         run.update(headSha="{BASE}", headBranch="wip/latest-torch")
     run.update(answer)
-    print(" ".join([run["status"], run["conclusion"] or "none", run["headSha"],
-                    run["headBranch"], run["event"]]))
+    # Stands in for the caller's --jq: the requested --json fields joined by
+    # spaces, with an empty conclusion shown as "none" among several fields.
+    values = [run[field] for field in args[args.index("--json") + 1].split(",")]
+    if len(values) > 1:
+        values = [value or "none" for value in values]
+    print(" ".join(values))
     sys.exit(0)
 assert args[0] == "api", args
 endpoint = next(a for a in args[1:] if a.startswith("repos/"))
