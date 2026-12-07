@@ -61,4 +61,7 @@ The released-Torch canary and the advisory upstream nightly CPU canary run
 the same suite and executed-test floors on the candidate branch. The advisory
 dispatch sets the `advisory` workflow input and records the actual torch and
 torchvision build dates. Its result alerts the project owner independently
-of lock promotion.
+of lock promotion. The two dispatches may start minutes apart while a push
+still runs its hooks, so the script holds a lock (waiting up to 15 minutes)
+from reading the branch through dispatching, and skips the push when the
+branch is already at the main commit.
