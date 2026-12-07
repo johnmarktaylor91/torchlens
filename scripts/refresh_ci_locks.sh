@@ -18,16 +18,52 @@ dispatch() {
         "repos/$repo/actions/workflows/$1/dispatches" -f ref="$2" --jq .workflow_run_id
 }
 
+# Seconds between run polls, and consecutive gh errors tolerated while polling.
+poll_seconds=${REFRESH_CI_LOCKS_POLL_SECONDS:-60}
+gh_attempts=10
+
+fail() {
+    echo "refresh_ci_locks: $*" >&2
+}
+
+# Wait for run ID of WORKFLOW and pass only if it ran on REF at SHA from a
+# dispatch and concluded success. `gh run watch` only waits: it exits nonzero on
+# a transient API error, so the result comes from the run's recorded state.
 verify_run() {
     local workflow=$1 id=$2 ref=$3 sha=$4
-    [[ "$id" =~ ^[0-9]+$ ]] || return 1
-    gh run watch "$id" --repo "$repo" --interval 60 || return 1
-    local actual conclusion
-    actual=$(gh run view "$id" --repo "$repo" --json headSha,headBranch,event \
-        --jq '[.headSha,.headBranch,.event] | join(" ")')
-    test "$actual" = "$sha $ref workflow_dispatch" || return 1
-    conclusion=$(gh run view "$id" --repo "$repo" --json conclusion --jq .conclusion)
+    if ! [[ "$id" =~ ^[0-9]+$ ]]; then
+        fail "$workflow: dispatch returned no run id ('$id')"
+        return 1
+    fi
+    if ! gh run watch "$id" --repo "$repo" --interval 60; then
+        echo "refresh_ci_locks: $workflow run $id: gh run watch exited nonzero; polling the run" >&2
+    fi
+    local view status conclusion actual errors=0
+    while :; do
+        if view=$(gh run view "$id" --repo "$repo" --json status,conclusion,headSha,headBranch,event \
+            --jq '[.status, (.conclusion // "" | if . == "" then "none" else . end), .headSha, .headBranch, .event] | join(" ")'); then
+            read -r status conclusion actual <<< "$view"
+        else
+            status=
+        fi
+        if [[ -n "$status" ]]; then
+            errors=0
+            [[ "$status" == completed ]] && break
+        else
+            errors=$((errors + 1))
+            if ((errors >= gh_attempts)); then
+                fail "$workflow run $id: gh run view failed $errors times in a row; result unknown"
+                return 1
+            fi
+        fi
+        sleep "$poll_seconds"
+    done
+    if [[ "$actual" != "$sha $ref workflow_dispatch" ]]; then
+        fail "$workflow run $id: ran as '$actual', expected '$sha $ref workflow_dispatch'"
+        return 1
+    fi
     if [[ "$conclusion" != success ]]; then
+        fail "$workflow run $id: conclusion $conclusion"
         "$CI_REPORT_FAILURE" "$workflow" "$id"
         return 1
     fi
@@ -68,7 +104,10 @@ git worktree add -b "$ref" "$tree" "$base"
         "repos/$repo/actions/workflows/weekly.yml/dispatches" -f ref="$ref" \
         -F 'inputs[hosted_large_graphs]=true' --jq .workflow_run_id)
     verify_run weekly.yml "$monthly" "$ref" "$sha" || failed=1
-    test "$failed" = 0
+    if [[ "$failed" != 0 ]]; then
+        fail "candidate $sha on $ref failed a test run (nightly $nightly, weekly $weekly, monthly $monthly); not landing"
+        exit 1
+    fi
     "$CI_LANDING_CHECK" "$tree" "$base" "$sha"
     test "$(gh api "repos/$repo/git/ref/heads/main" --jq .object.sha)" = "$base"
     "$CI_LANDING_PUSH" "$repo" "$sha"

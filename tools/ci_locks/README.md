@@ -54,8 +54,12 @@ using Nightly, ordinary Weekly, and the hosted monthly graph selection
 (`hosted_large_graphs=true`). The hosted selection runs ten cases. The
 high-memory worker runs the full ladder before promotion when its dependency
 lock changes. Weekly reports the name of each missing test receipt. A failed
-test goes to the project lead with its run ID. A successful candidate must also pass the regular pre-landing
-gate and still be based on current main before the landing command can promote it.
+test goes to the project lead with its run ID. The coordinator decides each
+run from its recorded conclusion rather than the exit status of `gh run watch`,
+retries transient GitHub errors up to ten times a minute apart, and prints the
+workflow, run ID and reason for every failure. A successful candidate must also
+pass the regular pre-landing gate and still be based on current main before the
+landing command can promote it.
 
 The released-Torch canary and the advisory upstream nightly CPU canary run
 the same suite and executed-test floors on the candidate branch. The advisory
