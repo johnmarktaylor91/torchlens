@@ -30,8 +30,8 @@ graphviz==0.21
 grimp==3.20
 h11==0.16.0
 hf-xet==1.8.0
-httpcore2==2.18.0
-httpx2==2.18.0
+httpcore2==2.18.1
+httpx2==2.18.1
 huggingface-hub==2.6.0
 identify==2.6.20
 idna==3.21
@@ -78,7 +78,7 @@ pytest-xdist==3.8.0
 python-discovery==1.9.10
 pyyaml==6.0.4
 referencing==0.37.0
-regex==2026.12.2
+regex==2026.12.6
 repeng==0.4.0
 requests==2.34.2
 rich==15.0.0
@@ -98,7 +98,7 @@ tomli-w==1.2.0
 tomlkit==0.15.3
 torch==2.13.0+cpu
 tqdm==4.70.1
-transformers==5.26.0
+transformers==5.27.0
 truststore==0.10.5
 typer==0.29.3
 typing-extensions==4.16.0

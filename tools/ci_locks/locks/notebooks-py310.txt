@@ -182,7 +182,7 @@ transformer-lens==3.8.0
 transformers==5.18.0
 transformers-stream-generator==0.0.5
 truststore==0.10.5
-typeguard==4.6.1
+typeguard==4.7.0
 typer==0.29.1
 typing-extensions==4.16.0
 typing-inspection==0.4.5

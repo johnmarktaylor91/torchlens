@@ -52,10 +52,10 @@ grpcio==1.86.0
 h11==0.16.0
 h5py==3.14.0
 hf-xet==1.8.0
-httpcore2==2.18.0
-httpx2==2.18.0
+httpcore2==2.18.1
+httpx2==2.18.1
 huggingface-hub==2.6.0
-hypothesis==6.170.28
+hypothesis==6.170.33
 identify==2.6.20
 idna==3.21
 import-linter==2.17
@@ -139,7 +139,7 @@ pytorch-lightning==2.6.6
 pyyaml==6.0.4
 pyzmq==27.3.0
 referencing==0.37.0
-regex==2026.12.2
+regex==2026.12.6
 requests==2.34.2
 rich==15.0.0
 rpds-py==2026.9.1
@@ -153,7 +153,7 @@ soxr==1.2.0
 stack-data==0.6.3
 sympy==1.14.0
 tensorflow==2.22.0
-termcolor==3.3.0
+termcolor==3.4.0
 timm==1.0.31
 tinycss2==1.5.1
 tokenizers==0.23.3
@@ -167,7 +167,7 @@ torchvision==0.29.2+cpu
 tornado==6.6.2
 tqdm==4.70.1
 traitlets==5.16.1
-transformers==5.26.0
+transformers==5.27.0
 truststore==0.10.5
 typer==0.29.3
 typing-extensions==4.16.0

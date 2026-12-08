@@ -37,8 +37,8 @@ graphviz==0.21
 grimp==3.20
 h11==0.16.0
 h5py==3.16.0
-httpcore2==2.18.0
-httpx2==2.18.0
+httpcore2==2.18.1
+httpx2==2.18.1
 identify==2.6.20
 idna==3.21
 imageio==2.38.2
@@ -127,7 +127,7 @@ typing-extensions==4.16.0
 typing-inspection==0.4.5
 tzdata==2026.6
 urllib3==2.8.0
-uvicorn==0.55.0
+uvicorn==0.56.0
 virtualenv==21.16.0
 xarray==2026.9.0
 yarl==1.25.1

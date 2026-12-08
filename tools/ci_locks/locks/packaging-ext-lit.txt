@@ -26,9 +26,9 @@ executing==2.3.0
 filelock==4.1.0
 fonttools==4.65.0
 fsspec==2026.9.0
-google-api-core==2.45.0
+google-api-core==2.46.0
 google-auth==2.63.3
-google-cloud-core==2.8.0
+google-cloud-core==2.9.0
 google-cloud-translate==3.28.0
 googleapis-common-protos==1.76.0
 graphviz==0.21

@@ -131,7 +131,7 @@ smmap==5.0.3
 soupsieve==2.10
 stack-data==0.6.3
 sympy==1.14.0
-termcolor==3.3.0
+termcolor==3.4.0
 terminado==0.18.1
 threadpoolctl==3.8.0
 tinycss2==1.5.1

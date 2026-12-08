@@ -42,7 +42,7 @@ graphviz==0.21
 grimp==3.20
 hf-xet==1.8.0
 huggingface-hub==0.36.2
-hypothesis==6.170.28
+hypothesis==6.170.33
 identify==2.6.20
 idna==3.21
 import-linter==2.17
@@ -118,7 +118,7 @@ pytorch-lightning==2.6.6
 pyyaml==6.0.4
 pyzmq==27.3.0
 referencing==0.37.0
-regex==2026.12.2
+regex==2026.12.6
 requests==2.34.2
 rich==15.0.0
 rpds-py==2026.9.1

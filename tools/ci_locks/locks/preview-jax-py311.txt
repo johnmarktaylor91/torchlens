@@ -49,11 +49,11 @@ fonttools==4.69.1
 frozenlist==1.8.0
 fsspec==2026.9.0
 gcsfs==2026.10.1
-google-api-core==2.45.0
+google-api-core==2.46.0
 google-auth==2.63.3
 google-auth-oauthlib==1.5.0
-google-cloud-core==2.8.0
-google-cloud-storage==3.17.3
+google-cloud-core==2.9.0
+google-cloud-storage==3.18.0
 google-cloud-storage-control==1.17.0
 google-crc32c==1.9.1
 google-resumable-media==2.11.0
@@ -65,11 +65,11 @@ grpcio==1.86.0
 grpcio-status==1.86.0
 h11==0.16.0
 hf-xet==1.8.0
-httpcore2==2.18.0
-httpx2==2.18.0
+httpcore2==2.18.1
+httpx2==2.18.1
 huggingface-hub==2.6.0
 humanize==4.17.0
-hypothesis==6.170.28
+hypothesis==6.170.33
 identify==2.6.20
 idna==3.21
 import-linter==2.17
@@ -160,7 +160,7 @@ pytorch-lightning==2.6.6
 pyyaml==6.0.4
 pyzmq==27.3.0
 referencing==0.37.0
-regex==2026.12.2
+regex==2026.12.6
 requests==2.34.2
 requests-oauthlib==2.0.0
 rich==15.0.0
@@ -189,7 +189,7 @@ torchvision==0.29.2+cpu
 tornado==6.6.2
 tqdm==4.70.1
 traitlets==5.16.1
-transformers==5.26.0
+transformers==5.27.0
 treescope==0.1.11
 truststore==0.10.5
 typer==0.29.3

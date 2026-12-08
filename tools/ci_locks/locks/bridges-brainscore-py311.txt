@@ -17,8 +17,8 @@ babel==2.19.0
 beautifulsoup4==4.15.0
 bleach==6.4.0
 boolean-py==5.0
-boto3==1.44.19
-botocore==1.44.19
+boto3==1.44.20
+botocore==1.44.20
 brainscore-core==2.5.2
 brainscore-vision==2.4.5
 build==1.6.1
@@ -169,7 +169,7 @@ sortedcontainers==2.4.0
 soupsieve==2.10
 stack-data==0.6.3
 sympy==1.14.0
-termcolor==3.3.0
+termcolor==3.4.0
 terminado==0.18.1
 threadpoolctl==3.8.0
 tinycss2==1.5.1

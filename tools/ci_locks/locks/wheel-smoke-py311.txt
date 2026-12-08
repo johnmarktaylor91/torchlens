@@ -6,7 +6,7 @@
 # index-mode: pypi
 # inputs-sha256: e107571bd433092da7f3afb58f810985883b3fdbc8b52a5544c09f2777ebf757
 ast-serialize==0.13.1
-cuda-bindings==13.5.0
+cuda-bindings==13.5.1
 cuda-pathfinder==1.9.1
 cuda-toolkit==13.2.2
 filelock==4.3.3
@@ -32,7 +32,7 @@ nvidia-cusolver==12.2.0.11
 nvidia-cusparse==12.7.10.12
 nvidia-cusparselt-cu13==0.8.1
 nvidia-nccl-cu13==2.30.7
-nvidia-nvjitlink==13.5.37
+nvidia-nvjitlink==13.5.79
 nvidia-nvshmem-cu13==3.7.2
 nvidia-nvtx==13.2.86
 packaging==26.4
