@@ -450,9 +450,13 @@ def test_warm_timm_efficientvit_m1_captures_and_validates() -> None:
     x = torch.randn(1, 3, 224, 224)
     model = _warm(timm.create_model("efficientvit_m1", pretrained=False), x)
     eager_out = _eager(model, x)
-    trace = tl.trace(copy.deepcopy(model), x)
+    # timm >= 1.0.32 reads (and keeps) the attention-bias cache only in no-grad eval and
+    # clears it otherwise, so trace and validate under no_grad to exercise the held cache.
+    with torch.no_grad():
+        trace = tl.trace(copy.deepcopy(model), x)
     cache_addresses = [a for a in _buffer_addresses(trace) if "attention_bias_cache" in a]
     assert cache_addresses
     assert all(address.endswith(".attention_bias_cache['cpu']") for address in cache_addresses)
     assert torch.allclose(trace[trace.output_layers[0]].out, eager_out)
-    assert tl.validate(copy.deepcopy(model), x, scope="forward") is True
+    with torch.no_grad():
+        assert tl.validate(copy.deepcopy(model), x, scope="forward") is True
