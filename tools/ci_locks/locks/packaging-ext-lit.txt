@@ -27,7 +27,7 @@ filelock==4.1.0
 fonttools==4.65.0
 fsspec==2026.9.0
 google-api-core==2.46.0
-google-auth==2.63.3
+google-auth==2.63.4
 google-cloud-core==2.9.0
 google-cloud-translate==3.28.0
 googleapis-common-protos==1.76.0
@@ -39,7 +39,7 @@ idna==3.21
 imageio==2.38.0
 importlib-resources==7.1.0
 ipython==8.39.0
-jedi==0.20.1
+jedi==0.20.2
 jinja2==3.1.6
 joblib==1.6.0
 kiwisolver==1.5.1
@@ -60,7 +60,7 @@ numpy==1.26.4
 opentelemetry-api==1.46.1
 packaging==26.4
 pandas==2.3.3
-parso==0.8.7
+parso==0.8.8
 pexpect==4.9.0
 pillow==12.3.0
 portalocker==4.4.2

@@ -14,7 +14,7 @@ filelock==4.1.0
 fsspec==2026.9.0
 graphviz==0.21
 h11==0.16.0
-hf-xet==1.8.0
+hf-xet==1.8.2
 httpcore2==2.14.0
 httpx2==2.14.0
 huggingface-hub==2.6.0
@@ -38,7 +38,7 @@ safetensors==0.8.0
 setuptools==84.2.1
 shellingham==1.5.4
 sympy==1.14.0
-timm==1.0.31
+timm==1.0.32
 tokenizers==0.23.3
 tomli==2.5.0
 torch==2.13.0+cpu
