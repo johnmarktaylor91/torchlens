@@ -29,7 +29,7 @@ cyclonedx-python-lib==11.14.0
 defusedxml==0.7.1
 distlib==0.4.4
 execnet==2.1.2
-filelock==4.3.3
+filelock==4.4.1
 fonttools==4.69.1
 frozenlist==1.8.0
 fsspec==2026.9.0
@@ -65,7 +65,7 @@ msgpack==1.2.4
 multidict==7.2.1
 mypy==2.4.1
 mypy-extensions==1.2.0
-narwhals==2.30.0
+narwhals==2.31.0
 networkx==3.6.1
 nodeenv==1.12.0
 numpy==2.4.6
@@ -79,7 +79,7 @@ pip==26.3
 pip-api==0.0.35
 pip-audit==2.10.1
 pip-requirements-parser==32.0.1
-platformdirs==4.14.9
+platformdirs==4.14.10
 pluggy==1.7.0
 pre-commit==4.7.0
 propcache==0.5.4
@@ -95,7 +95,7 @@ pytest==9.2.0
 pytest-cov==7.1.0
 pytest-xdist==3.8.0
 python-dateutil==4.0.0
-python-discovery==1.9.10
+python-discovery==1.9.11
 python-multipart==0.0.34
 pytorch-lightning==2.6.6
 pyyaml==6.0.4
@@ -128,6 +128,6 @@ typing-inspection==0.4.5
 tzdata==2026.6
 urllib3==2.8.0
 uvicorn==0.56.0
-virtualenv==21.16.0
+virtualenv==21.17.0
 xarray==2026.9.0
 yarl==1.25.1

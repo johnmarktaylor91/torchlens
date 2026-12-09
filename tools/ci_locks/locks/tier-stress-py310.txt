@@ -48,7 +48,7 @@ fsspec==2026.9.0
 graphviz==0.21
 grimp==3.18
 h11==0.16.0
-hf-xet==1.8.0
+hf-xet==1.8.2
 httpcore2==2.14.0
 httpx2==2.14.0
 huggingface-hub==2.6.0
@@ -60,7 +60,7 @@ importlib-metadata==9.0.1
 iniconfig==2.3.1
 ipykernel==7.3.0
 ipython==8.39.0
-jedi==0.20.1
+jedi==0.20.2
 jinja2==3.1.6
 jsonschema==4.26.0
 jsonschema-specifications==2025.9.1
@@ -94,7 +94,7 @@ onnx==1.23.2
 packageurl-python==0.17.6
 packaging==26.4
 pandas==2.3.3
-parso==0.8.7
+parso==0.8.8
 pathspec==1.1.1
 pexpect==4.9.0
 pillow==12.3.0
@@ -127,7 +127,7 @@ pytest-randomly==5.0.0
 pytest-timeout==2.4.0
 pytest-xdist==3.8.0
 python-dateutil==3.0.0
-python-discovery==1.9.10
+python-discovery==1.9.11
 pytorch-lightning==2.6.6
 pytz==2026.6
 pyyaml==6.0.4
@@ -146,7 +146,7 @@ sortedcontainers==2.4.0
 soxr==1.2.0
 stack-data==0.6.3
 sympy==1.14.0
-timm==1.0.31
+timm==1.0.32
 tinycss2==1.5.1
 tokenizers==0.23.3
 tomli==2.5.0
@@ -166,7 +166,7 @@ typing-extensions==4.16.0
 typing-inspection==0.4.5
 tzdata==2026.6
 urllib3==2.8.0
-virtualenv==21.16.0
+virtualenv==21.17.0
 visualpriors==0.3.5
 wcwidth==0.9.6
 webencodings==0.6.1

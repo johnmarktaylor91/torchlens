@@ -47,6 +47,6 @@ torch==2.13.0+cpu
 tqdm==4.70.1
 treescope==0.1.11
 typing-extensions==4.16.0
-uvloop==0.23.0
+uvloop==0.24.0
 wadler-lindig==0.1.8
 zipp==4.1.2

@@ -15,7 +15,7 @@ filelock==4.1.0
 fsspec==2026.9.0
 graphviz==0.21
 h11==0.16.0
-hf-xet==1.8.0
+hf-xet==1.8.2
 httpcore2==2.14.0
 httpx2==2.14.0
 huggingface-hub==2.6.0
