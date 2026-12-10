@@ -33,7 +33,7 @@ opentelemetry-semantic-conventions==0.67b1
 packaging==26.4
 pillow==12.3.0
 platformdirs==4.12.4
-protobuf==7.36.2
+protobuf==7.37.0
 pydantic==2.14.4
 pydantic-core==2.50.5
 pyyaml==6.0.4

@@ -5,7 +5,7 @@
 # platform: aarch64-apple-darwin
 # index-mode: pypi
 # inputs-sha256: 6fd36a02aee6040466c98dffb430dfe750d6dcb7e65af58db07f2f6f1504a98f
-filelock==4.4.1
+filelock==4.4.2
 fsspec==2026.9.0
 graphviz==0.21
 jinja2==3.1.6

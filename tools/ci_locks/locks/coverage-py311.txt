@@ -33,11 +33,11 @@ cycler==0.12.1
 cyclonedx-python-lib==11.14.0
 debugpy==1.8.22
 defusedxml==0.7.1
-distlib==0.4.4
+distlib==0.4.5
 execnet==2.1.2
 executing==2.3.0
 fastjsonschema==2.22.3
-filelock==4.4.1
+filelock==4.4.2
 fonttools==4.69.1
 frozenlist==1.8.0
 fsspec==2026.9.0
@@ -48,7 +48,7 @@ hf-xet==1.8.2
 httpcore2==2.18.1
 httpx2==2.18.1
 huggingface-hub==2.6.0
-hypothesis==6.170.35
+hypothesis==6.170.40
 identify==2.6.20
 idna==3.21
 import-linter==2.17
@@ -92,7 +92,7 @@ parso==0.8.8
 pathspec==1.1.1
 pexpect==4.9.0
 pillow==13.0.0
-pip==26.3
+pip==26.3.1
 pip-api==0.0.35
 pip-audit==2.10.1
 pip-requirements-parser==32.0.1
@@ -101,7 +101,7 @@ pluggy==1.7.0
 pre-commit==4.7.0
 prompt-toolkit==3.0.53
 propcache==0.5.4
-protobuf==7.36.2
+protobuf==7.37.0
 psutil==7.2.2
 ptyprocess==0.7.0
 pure-eval==0.2.4
@@ -157,7 +157,7 @@ typing-extensions==4.16.0
 typing-inspection==0.4.5
 tzdata==2026.6
 urllib3==2.8.0
-virtualenv==21.17.0
+virtualenv==21.17.2
 visualpriors==0.3.5
 wcwidth==0.9.6
 webencodings==0.6.1

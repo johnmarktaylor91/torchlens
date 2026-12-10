@@ -19,10 +19,10 @@ coverage==7.18.0
 cycler==0.12.1
 cyclonedx-python-lib==11.14.0
 defusedxml==0.7.1
-distlib==0.4.4
+distlib==0.4.5
 execnet==2.1.2
 fastcore==2.3.19
-filelock==4.4.1
+filelock==4.4.2
 fonttools==4.69.1
 fsspec==2026.9.0
 graphviz==0.21
@@ -55,7 +55,7 @@ packaging==26.4
 pandas==3.0.6
 pathspec==1.1.1
 pillow==13.0.0
-pip==26.3
+pip==26.3.1
 pip-api==0.0.35
 pip-audit==2.10.1
 pip-requirements-parser==32.0.1
@@ -91,4 +91,4 @@ torchvision==0.17.2+cpu
 tqdm==4.70.1
 typing-extensions==4.16.0
 urllib3==2.8.0
-virtualenv==21.17.0
+virtualenv==21.17.2

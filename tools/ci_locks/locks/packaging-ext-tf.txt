@@ -33,7 +33,7 @@ opt-einsum==3.4.0
 optree==0.20.0
 packaging==26.4
 pillow==12.3.0
-protobuf==7.36.2
+protobuf==7.37.0
 pygments==2.21.0
 requests==2.34.2
 rich==15.0.0

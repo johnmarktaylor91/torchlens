@@ -32,9 +32,9 @@ cyclonedx-python-lib==11.14.0
 defusedxml==0.7.1
 depyf==0.20.0
 dill==0.4.1
-distlib==0.4.4
+distlib==0.4.5
 execnet==2.1.2
-filelock==4.4.1
+filelock==4.4.2
 fonttools==4.69.1
 frozenlist==1.8.0
 fsspec==2026.9.0
@@ -76,7 +76,7 @@ packageurl-python==0.17.6
 packaging==26.4
 pathspec==1.1.1
 pillow==13.0.0
-pip==26.3
+pip==26.3.1
 pip-api==0.0.35
 pip-audit==2.10.1
 pip-requirements-parser==32.0.1
@@ -84,7 +84,7 @@ platformdirs==4.14.10
 pluggy==1.7.0
 pre-commit==4.7.0
 propcache==0.5.4
-protobuf==7.36.2
+protobuf==7.37.0
 py-serializable==2.2.0
 pycparser==3.12
 pydantic==2.14.4
@@ -126,6 +126,6 @@ typing-extensions==4.16.0
 typing-inspection==0.4.5
 tzdata==2026.6
 urllib3==2.8.0
-virtualenv==21.17.0
+virtualenv==21.17.2
 wadler-lindig==0.1.8
 yarl==1.25.1

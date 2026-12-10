@@ -21,10 +21,10 @@ coverage==7.18.0
 cyclonedx-python-lib==11.14.0
 defusedxml==0.7.1
 dialz==1.1.4
-distlib==0.4.4
+distlib==0.4.5
 execnet==2.1.2
 executing==2.3.0
-filelock==4.4.1
+filelock==4.4.2
 fsspec==2026.9.0
 gguf==0.13.0
 graphviz==0.21
@@ -62,7 +62,7 @@ parso==0.8.8
 pathspec==1.1.1
 pexpect==4.9.0
 pillow==13.0.0
-pip==26.3
+pip==26.3.1
 pip-api==0.0.35
 pip-audit==2.10.1
 pip-requirements-parser==32.0.1
@@ -108,5 +108,5 @@ traitlets==5.16.1
 transformers==4.57.6
 typing-extensions==4.16.0
 urllib3==2.8.0
-virtualenv==21.17.0
+virtualenv==21.17.2
 wcwidth==0.9.6

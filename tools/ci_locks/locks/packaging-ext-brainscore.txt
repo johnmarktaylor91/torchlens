@@ -10,7 +10,7 @@ argon2-cffi==25.1.0
 argon2-cffi-bindings==26.2.0
 arrow==1.4.0
 asttokens==3.0.2
-async-lru==2.4.0
+async-lru==2.5.0
 attrs==26.1.0
 babel==2.19.0
 bcdoc==0.12.2
@@ -34,7 +34,7 @@ docutils==0.23.1
 eva-decord==0.6.1
 executing==2.3.0
 fastjsonschema==2.22.3
-filelock==4.4.1
+filelock==4.4.2
 fire==0.7.1
 fqdn==1.6.0
 fsspec==2026.9.0
@@ -67,7 +67,7 @@ jupyter-console==6.6.3
 jupyter-core==5.9.1
 jupyter-events==0.12.1
 jupyter-lsp==2.3.1
-jupyter-server==2.21.1
+jupyter-server==2.21.2
 jupyter-server-terminals==0.5.4
 jupyterlab==4.6.7
 jupyterlab-pygments==0.3.0
@@ -132,7 +132,7 @@ soupsieve==2.10
 stack-data==0.6.3
 sympy==1.14.0
 termcolor==3.4.0
-terminado==0.18.1
+terminado==0.19.0
 threadpoolctl==3.8.0
 tinycss2==1.5.1
 toolz==1.2.0

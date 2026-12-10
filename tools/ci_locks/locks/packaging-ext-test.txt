@@ -78,7 +78,7 @@ platformdirs==4.12.4
 pluggy==1.7.0
 prompt-toolkit==3.0.53
 propcache==0.5.4
-protobuf==7.36.2
+protobuf==7.37.0
 psutil==7.2.2
 ptyprocess==0.7.0
 pure-eval==0.2.4

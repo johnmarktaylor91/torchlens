@@ -50,7 +50,7 @@ packaging==26.4
 pandas==2.3.3
 pillow==12.3.0
 platformdirs==4.12.4
-protobuf==7.36.2
+protobuf==7.37.0
 psutil==7.2.2
 pyarrow==25.0.1
 pydantic==2.14.4

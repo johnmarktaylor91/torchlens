@@ -28,18 +28,18 @@ cyclonedx-python-lib==11.14.0
 datasets==5.2.0
 defusedxml==0.7.1
 dill==0.4.1
-distlib==0.4.4
+distlib==0.4.5
 distro==1.9.0
 docstring-parser==0.18.0
 dol==0.4.9
 einops==0.8.2
 execnet==2.1.2
 fancy-einsum==0.0.3
-filelock==4.4.1
+filelock==4.4.2
 formulaic==1.2.2
 fsspec==2026.9.0
 graphviz==0.21
-graze==0.1.58
+graze==0.1.61
 grimp==3.20
 h11==0.16.0
 hf-xet==1.8.2
@@ -86,7 +86,7 @@ pandas==3.1.2
 pathspec==1.1.1
 patsy==1.0.3
 pillow==13.0.0
-pip==26.3
+pip==26.3.1
 pip-api==0.0.35
 pip-audit==2.10.1
 pip-requirements-parser==32.0.1
@@ -95,7 +95,7 @@ plotly==7.2.0
 plotly-express==0.4.1
 pluggy==1.7.0
 pre-commit==4.7.0
-protobuf==7.36.2
+protobuf==7.37.0
 psutil==7.2.2
 py-serializable==2.2.0
 py2store==0.1.31
@@ -118,7 +118,7 @@ requests==2.34.2
 rich==15.0.0
 rpds-py==2026.9.1
 ruff==0.16.3
-sae-lens==6.56.15
+sae-lens==6.56.17
 safetensors==0.8.0
 scipy==1.17.1
 sentencepiece==0.2.3
@@ -145,7 +145,7 @@ typing-extensions==4.16.0
 typing-inspection==0.4.5
 tzdata==2026.6
 urllib3==2.8.0
-virtualenv==21.17.0
+virtualenv==21.17.2
 wadler-lindig==0.1.8
 wandb==0.31.3
 wrapt==2.5.2

@@ -32,7 +32,7 @@ optax==0.2.9
 orbax-checkpoint==0.11.39
 packaging==26.4
 pillow==12.3.0
-protobuf==7.36.2
+protobuf==7.37.0
 psutil==7.2.2
 pygments==2.21.0
 pyyaml==6.0.4

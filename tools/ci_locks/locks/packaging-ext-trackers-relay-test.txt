@@ -40,7 +40,7 @@ packaging==26.4
 pathlib2==2.3.7.post1
 pillow==12.3.0
 platformdirs==4.12.4
-protobuf==7.36.2
+protobuf==7.37.0
 psutil==7.2.2
 pydantic==2.14.4
 pydantic-core==2.50.5

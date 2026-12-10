@@ -6,7 +6,7 @@
 # index-mode: cpu
 # inputs-sha256: b6d284c071fe5f629f1ba51e8a53f2c091705b238c6e25facebaaebf441dc069
 ai-edge-model-explorer==0.1.34
-ai-edge-model-explorer-adapter==0.2.1
+ai-edge-model-explorer-adapter==0.2.2
 asttokens==3.0.2
 blinker==1.9.0
 certifi==2026.11.20
