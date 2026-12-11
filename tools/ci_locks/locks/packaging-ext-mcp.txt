@@ -18,7 +18,7 @@ graphviz==0.21
 h11==0.16.0
 httpcore2==2.14.0
 httpx2==2.14.0
-idna==3.21
+idna==3.22
 jinja2==3.1.6
 jsonschema==4.26.0
 jsonschema-specifications==2025.9.1

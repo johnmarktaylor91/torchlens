@@ -6,7 +6,7 @@
 # index-mode: cpu
 # inputs-sha256: 8217678801cee9594d720b88840e9d5067f63334290eef8acaecb02bb04a4294
 colorama==0.4.6
-filelock==4.4.2
+filelock==4.5.0
 fsspec==2026.9.0
 graphviz==0.21
 jinja2==3.1.6

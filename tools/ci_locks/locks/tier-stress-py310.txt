@@ -51,10 +51,10 @@ h11==0.16.0
 hf-xet==1.8.2
 httpcore2==2.14.0
 httpx2==2.14.0
-huggingface-hub==2.6.0
+huggingface-hub==2.7.0
 hypothesis==6.168.5
 identify==2.6.20
-idna==3.21
+idna==3.22
 import-linter==2.15
 importlib-metadata==9.0.1
 iniconfig==2.3.1
@@ -125,7 +125,7 @@ pytest==9.2.0
 pytest-cov==7.1.0
 pytest-randomly==5.0.0
 pytest-timeout==2.4.0
-pytest-xdist==3.8.0
+pytest-xdist==3.9.0
 python-dateutil==3.0.0
 python-discovery==1.9.11
 pytorch-lightning==2.6.6
@@ -166,7 +166,7 @@ typing-extensions==4.16.0
 typing-inspection==0.4.5
 tzdata==2026.6
 urllib3==2.8.0
-virtualenv==21.17.2
+virtualenv==21.17.3
 visualpriors==0.3.5
 wcwidth==0.9.6
 webencodings==0.6.1

@@ -37,9 +37,9 @@ httpcore==1.0.9
 httpcore2==2.14.0
 httpx==0.29.0
 httpx2==2.14.0
-huggingface-hub==2.6.0
-i2==0.1.101
-idna==3.21
+huggingface-hub==2.7.0
+i2==0.1.102
+idna==3.22
 importlib-resources==7.1.0
 interface-meta==2.0.1
 jaxtyping==0.3.7
