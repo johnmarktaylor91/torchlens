@@ -95,5 +95,5 @@ tqdm==4.70.1
 typing-extensions==4.16.0
 tzdata==2026.6
 urllib3==2.8.0
-virtualenv==21.17.3
+virtualenv==21.17.4
 zipp==4.1.2

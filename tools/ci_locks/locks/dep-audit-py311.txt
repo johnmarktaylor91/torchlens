@@ -11,7 +11,7 @@ certifi==2026.11.20
 charset-normalizer==3.5.3
 cyclonedx-python-lib==11.14.0
 defusedxml==0.7.1
-filelock==4.5.0
+filelock==4.5.1
 fsspec==2026.9.0
 graphviz==0.21
 idna==3.22

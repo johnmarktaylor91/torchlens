@@ -33,7 +33,7 @@ distlib==0.4.5
 etils==1.15.0
 execnet==2.1.2
 executing==2.3.0
-filelock==4.5.0
+filelock==4.5.1
 fonttools==4.69.1
 fsspec==2026.9.0
 google-api-core==2.46.1
@@ -42,7 +42,7 @@ google-cloud-core==2.9.1
 google-cloud-translate==3.29.0
 googleapis-common-protos==1.76.0
 graphviz==0.21
-grimp==3.20
+grimp==3.21
 grpc-google-iam-v1==0.14.6
 grpcio==1.86.0
 grpcio-status==1.86.0
@@ -161,13 +161,13 @@ torch==2.13.0+cpu
 torchvision==0.28.0+cpu
 tqdm==4.70.1
 traitlets==5.16.1
-transformers==5.27.0
+transformers==5.27.1
 truststore==0.10.5
 typer==0.29.3
 typing-extensions==4.16.0
 typing-inspection==0.4.5
 urllib3==2.8.0
-virtualenv==21.17.3
+virtualenv==21.17.4
 wcwidth==0.9.6
 werkzeug==3.1.9
 zipp==4.1.2

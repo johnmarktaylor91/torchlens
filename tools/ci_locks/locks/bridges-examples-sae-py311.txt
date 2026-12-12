@@ -31,16 +31,16 @@ dill==0.4.1
 distlib==0.4.5
 distro==1.9.0
 docstring-parser==0.18.0
-dol==0.4.9
+dol==0.4.10
 einops==0.8.2
 execnet==2.1.2
 fancy-einsum==0.0.3
-filelock==4.5.0
+filelock==4.5.1
 formulaic==1.2.2
 fsspec==2026.9.0
 graphviz==0.21
 graze==0.1.61
-grimp==3.20
+grimp==3.21
 h11==0.16.0
 hf-xet==1.8.2
 httpcore==1.0.9
@@ -118,7 +118,7 @@ requests==2.34.2
 rich==15.0.0
 rpds-py==2026.9.1
 ruff==0.16.3
-sae-lens==6.56.17
+sae-lens==6.57.1
 safetensors==0.8.0
 scipy==1.17.1
 sentencepiece==0.2.3
@@ -145,7 +145,7 @@ typing-extensions==4.16.0
 typing-inspection==0.4.5
 tzdata==2026.6
 urllib3==2.8.0
-virtualenv==21.17.3
+virtualenv==21.17.4
 wadler-lindig==0.1.8
 wandb==0.31.3
 wrapt==2.5.2

@@ -25,11 +25,11 @@ defusedxml==0.7.1
 distlib==0.4.5
 execnet==2.1.2
 fastcore==2.3.19
-filelock==4.5.0
+filelock==4.5.1
 fonttools==4.69.1
 fsspec==2026.9.0
 graphviz==0.21
-grimp==3.20
+grimp==3.21
 h11==0.16.0
 hf-xet==1.8.2
 httpcore2==2.18.1
@@ -109,4 +109,4 @@ typing-extensions==4.16.0
 typing-inspection==0.4.5
 tzdata==2026.6
 urllib3==2.8.0
-virtualenv==21.17.3
+virtualenv==21.17.4

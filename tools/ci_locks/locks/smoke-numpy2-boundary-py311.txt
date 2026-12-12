@@ -22,11 +22,11 @@ defusedxml==0.7.1
 distlib==0.4.5
 execnet==2.1.2
 fastcore==2.3.19
-filelock==4.5.0
+filelock==4.5.1
 fonttools==4.69.1
 fsspec==2026.9.0
 graphviz==0.21
-grimp==3.20
+grimp==3.21
 identify==2.6.20
 idna==3.22
 import-linter==2.17
@@ -91,4 +91,4 @@ tqdm==4.70.1
 typing-extensions==4.16.0
 tzdata==2026.6
 urllib3==2.8.0
-virtualenv==21.17.3
+virtualenv==21.17.4

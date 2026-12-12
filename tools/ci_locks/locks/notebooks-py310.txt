@@ -188,7 +188,7 @@ typing-extensions==4.16.0
 typing-inspection==0.4.5
 tzdata==2026.6
 urllib3==2.8.0
-virtualenv==21.17.3
+virtualenv==21.17.4
 visualpriors==0.3.5
 wadler-lindig==0.1.8
 wandb==0.31.3

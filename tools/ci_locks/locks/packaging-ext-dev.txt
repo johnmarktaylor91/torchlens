@@ -79,5 +79,5 @@ torch==2.13.0+cpu
 tqdm==4.70.1
 typing-extensions==4.16.0
 urllib3==2.8.0
-virtualenv==21.17.3
+virtualenv==21.17.4
 zipp==4.1.2

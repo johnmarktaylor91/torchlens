@@ -5,7 +5,7 @@
 # platform: x86_64-manylinux_2_39
 # index-mode: cpu
 # inputs-sha256: f7f0c69da1659e3c57d910139fb143accdb58f01038234bf4c1e93f1a1394bee
-filelock==4.5.0
+filelock==4.5.1
 fsspec==2026.9.0
 graphviz==0.21
 jinja2==3.1.6

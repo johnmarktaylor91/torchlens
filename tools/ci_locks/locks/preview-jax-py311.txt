@@ -43,7 +43,7 @@ etils==1.15.0
 execnet==2.1.2
 executing==2.3.0
 fastjsonschema==2.22.3
-filelock==4.5.0
+filelock==4.5.1
 flax==0.12.8
 fonttools==4.69.1
 frozenlist==1.8.0
@@ -59,7 +59,7 @@ google-crc32c==1.9.1
 google-resumable-media==2.11.0
 googleapis-common-protos==1.76.0
 graphviz==0.21
-grimp==3.20
+grimp==3.21
 grpc-google-iam-v1==0.14.6
 grpcio==1.86.0
 grpcio-status==1.86.0
@@ -69,7 +69,7 @@ httpcore2==2.18.1
 httpx2==2.18.1
 huggingface-hub==2.7.0
 humanize==4.17.0
-hypothesis==6.173.0
+hypothesis==6.173.2
 identify==2.6.20
 idna==3.22
 import-linter==2.17
@@ -189,7 +189,7 @@ torchvision==0.29.2+cpu
 tornado==6.6.2
 tqdm==4.70.1
 traitlets==5.16.1
-transformers==5.27.0
+transformers==5.27.1
 treescope==0.1.11
 truststore==0.10.5
 typer==0.29.3
@@ -198,7 +198,7 @@ typing-inspection==0.4.5
 tzdata==2026.6
 urllib3==2.8.0
 uvloop==0.24.0
-virtualenv==21.17.3
+virtualenv==21.17.4
 visualpriors==0.3.5
 wadler-lindig==0.1.8
 wcwidth==0.9.6
