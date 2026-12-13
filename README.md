@@ -8,7 +8,7 @@
 
 **Inspect, visualize and intervene on any operation in any neural network.**
 
-<p align="center"><a href="#install">Install</a> · <a href="#learning-torchlens">Tutorials</a> · <a href="#visualization-examples">Visualizations</a> · <a href="https://modelmenagerie.ai">Model&nbsp;Menagerie</a> · <a href="#citing-torchlens">Cite</a></p>
+<p align="center"><a href="#install">Install</a> · <a href="#learning-torchlens">Tutorials</a> · <a href="#visualization-examples">Visualizations</a> · <a href="https://modelmenagerie.ai">Model&nbsp;Menagerie</a> · <a href="https://github.com/johnmarktaylor91/torchlens/blob/main/docs/used_by.md">Who&nbsp;uses&nbsp;TorchLens</a> · <a href="#citing-torchlens">Cite</a></p>
 
 <p align="center"><img alt="TorchLens drawing of a Hugging Face ViT given a cat photo: the photo in the input box, the ViT folded into one box, and an output box listing tabby cat 42%, Egyptian cat 39%, tiger cat 17%" src="https://raw.githubusercontent.com/johnmarktaylor91/torchlens/main/images/readme_splash.png" width="100%"></p>
 
@@ -683,7 +683,7 @@ Taylor, J., & Kriegeskorte, N. (2023). Extracting and visualizing hidden activat
 }
 ```
 
-Courses, papers and projects that use TorchLens are listed on [Who uses TorchLens](docs/used_by.md); if yours is missing, let me know by [contacting me](#contact) or opening an [issue](https://github.com/johnmarktaylor91/torchlens/issues).
+Courses, papers and projects that use TorchLens are listed on [Who uses TorchLens](https://github.com/johnmarktaylor91/torchlens/blob/main/docs/used_by.md); if yours is missing, let me know by [contacting me](#contact) or opening an [issue](https://github.com/johnmarktaylor91/torchlens/issues).
 
 ## Acknowledgments
 
