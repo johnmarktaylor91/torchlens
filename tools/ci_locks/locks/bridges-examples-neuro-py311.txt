@@ -29,7 +29,7 @@ cyclonedx-python-lib==11.14.0
 defusedxml==0.7.1
 distlib==0.4.5
 execnet==2.1.2
-filelock==4.5.1
+filelock==4.5.3
 fonttools==4.69.1
 frozenlist==1.8.0
 fsspec==2026.9.0
@@ -95,7 +95,7 @@ pytest==9.2.0
 pytest-cov==7.1.0
 pytest-xdist==3.9.0
 python-dateutil==4.0.0
-python-discovery==1.9.11
+python-discovery==1.9.12
 python-multipart==0.0.34
 pytorch-lightning==2.6.6
 pyyaml==6.0.4
@@ -111,7 +111,7 @@ scikit-learn==1.9.1
 scipy==1.17.1
 setuptools==84.2.1
 sortedcontainers==2.4.0
-sse-starlette==3.7.1
+sse-starlette==3.7.2
 starlette==1.10.0
 sympy==1.14.0
 threadpoolctl==3.8.0
@@ -128,6 +128,6 @@ typing-inspection==0.4.5
 tzdata==2026.6
 urllib3==2.8.0
 uvicorn==0.56.0
-virtualenv==21.17.4
+virtualenv==21.17.5
 xarray==2026.9.0
 yarl==1.25.1

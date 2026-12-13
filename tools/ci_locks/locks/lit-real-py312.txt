@@ -33,7 +33,7 @@ distlib==0.4.5
 etils==1.15.0
 execnet==2.1.2
 executing==2.3.0
-filelock==4.5.1
+filelock==4.5.3
 fonttools==4.69.1
 fsspec==2026.9.0
 google-api-core==2.46.1
@@ -124,7 +124,7 @@ pytest==9.2.0
 pytest-cov==7.1.0
 pytest-xdist==3.9.0
 python-dateutil==2.9.0.post0
-python-discovery==1.9.11
+python-discovery==1.9.12
 pyyaml==6.0.4
 rapidfuzz==3.14.7
 referencing==0.37.0
@@ -167,7 +167,7 @@ typer==0.29.3
 typing-extensions==4.16.0
 typing-inspection==0.4.5
 urllib3==2.8.0
-virtualenv==21.17.4
+virtualenv==21.17.5
 wcwidth==0.9.6
 werkzeug==3.1.9
 zipp==4.1.2

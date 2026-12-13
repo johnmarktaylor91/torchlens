@@ -23,7 +23,7 @@ cyclonedx-python-lib==11.14.0
 defusedxml==0.7.1
 distlib==0.4.5
 execnet==2.1.2
-filelock==4.5.1
+filelock==4.5.3
 fonttools==4.69.1
 fsspec==2026.9.0
 grad-cam==1.5.7
@@ -75,7 +75,7 @@ pytest==9.2.0
 pytest-cov==7.1.0
 pytest-xdist==3.9.0
 python-dateutil==4.0.0
-python-discovery==1.9.11
+python-discovery==1.9.12
 pyyaml==6.0.4
 referencing==0.37.0
 requests==2.34.2
@@ -100,4 +100,4 @@ ttach==0.0.3
 typing-extensions==4.16.0
 tzdata==2026.6
 urllib3==2.8.0
-virtualenv==21.17.4
+virtualenv==21.17.5

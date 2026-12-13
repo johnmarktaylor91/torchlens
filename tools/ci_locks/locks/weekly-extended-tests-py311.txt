@@ -45,13 +45,13 @@ dill==0.4.1
 distlib==0.4.5
 distro==1.9.0
 docstring-parser==0.18.0
-dol==0.4.10
+dol==0.4.11
 einops==0.8.2
 execnet==2.1.2
 executing==2.3.0
 fancy-einsum==0.0.3
 fastjsonschema==2.22.3
-filelock==4.5.1
+filelock==4.5.3
 fonttools==4.69.1
 formulaic==1.2.2
 frozenlist==1.8.0
@@ -160,7 +160,7 @@ pytest-randomly==5.1.0
 pytest-timeout==2.4.0
 pytest-xdist==3.9.0
 python-dateutil==4.0.0
-python-discovery==1.9.11
+python-discovery==1.9.12
 python-dotenv==1.2.4
 pytorch-lightning==2.6.6
 pyyaml==6.0.4
@@ -212,7 +212,7 @@ typing-extensions==4.16.0
 typing-inspection==0.4.5
 tzdata==2026.6
 urllib3==2.8.0
-virtualenv==21.17.4
+virtualenv==21.17.5
 visualpriors==0.3.5
 wadler-lindig==0.1.8
 wandb==0.31.3

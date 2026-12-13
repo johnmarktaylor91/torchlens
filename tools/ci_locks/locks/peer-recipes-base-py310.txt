@@ -84,7 +84,7 @@ pytest==9.2.0
 pytest-cov==7.1.0
 pytest-xdist==3.9.0
 python-dateutil==3.0.0
-python-discovery==1.9.11
+python-discovery==1.9.12
 pytz==2026.6
 pyyaml==6.0.4
 referencing==0.37.0
@@ -113,5 +113,5 @@ typing-extensions==4.16.0
 typing-inspection==0.4.5
 tzdata==2026.6
 urllib3==2.8.0
-virtualenv==21.17.4
+virtualenv==21.17.5
 zipp==4.1.2
