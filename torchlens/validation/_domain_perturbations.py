@@ -89,13 +89,21 @@ def _perturb_domain_sensitive_parent_values(
     boundary_values = _BOUNDARY_CROSSING_VALUES.get(layer.func_name)
     if boundary_values is not None:
         return boundary_values(parent_values)
-    if layer.func_name == "clamp":
+    if layer.func_name in _SCALAR_CLAMP_FUNCS:
         return _clamp_boundary_crossing_values(layer, parent_values)
-    if layer.func_name in {"hardtanh", "hardsigmoid"}:
+    if layer.func_name in {"hardtanh", "hardtanh_", "hardsigmoid", "hardsigmoid_"}:
         return _saturated_activation_boundary_values(layer, parent_values)
     if layer.func_name in {"relu", "relu_"}:
         return _relu_boundary_crossing_values(parent_values)
     return None
+
+
+_SCALAR_CLAMP_FUNCS = frozenset({"clamp", "clamp_", "clip", "clip_"})
+"""Two-bound clamp spellings, in place or not, whose scalar bounds sit at slots one and two.
+
+The in-place ``x.clamp_(lo, hi)`` saturates exactly like ``clamp``; routing only the
+out-of-place name left a fully saturated in-place clamp on the generic draw, whose
+values all stay saturated, so its live input edge looked dead."""
 
 
 _SET_TEST_CROSSING_VALUES = {
@@ -192,7 +200,9 @@ def _integer_saturation_crossing_values(
         return structural
     if layer.func_name in {"maximum", "minimum"}:
         return integer_extrema_crossing_values(layer, parent_label, parent_values)
-    if layer.func_name == "clamp" and _parent_label_occupies_arg_position(layer, parent_label, 0):
+    if layer.func_name in _SCALAR_CLAMP_FUNCS and _parent_label_occupies_arg_position(
+        layer, parent_label, 0
+    ):
         lower, upper = _clamp_scalar_bounds(layer)
         return integer_clamp_crossing_values(parent_values, lower, upper)
     return None
@@ -464,7 +474,7 @@ def _saturated_activation_boundary_values(
         Boundary-crossing candidate for known scalar-bound activations.
     """
 
-    if layer.func_name == "hardsigmoid":
+    if layer.func_name in {"hardsigmoid", "hardsigmoid_"}:
         return _bounded_activation_candidate(parent_values, -3.0, 3.0)
     lower, upper = _clamp_scalar_bounds(layer)
     return _bounded_activation_candidate(parent_values, lower, upper)
