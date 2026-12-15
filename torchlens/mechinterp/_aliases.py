@@ -16,8 +16,9 @@ interp-engine point addresses (``resid_post.3``, ``mlp_act.3``,
 ``embeddings``), tuple forms (``("z", 3)``), and compact forms
 (``"k6"``). Rows may carry a ``scope`` (attention / mlp modules only), an
 embedding ``role`` (token / position, decided by table size against the
-unembedding vocabulary), and an ``only_if_facet`` / ``unless_facet``
-condition where one TLens name means different tensors by architecture. Layer indices
+unembedding vocabulary), an ``only_if_facet`` / ``unless_facet``
+condition where one TLens name means different tensors by architecture, and
+``only_if_returned`` where a name means what ``forward`` returns. Layer indices
 resolve through the EXECUTED attention/block order, so models with no
 ``blocks.N`` naming still resolve; no parser manufactures paths.
 
@@ -326,7 +327,27 @@ def _condition_absence(module: Any, row: dict[str, Any] | None) -> str | None:
     unless = row.get("unless_facet")
     if (only_if is not None and only_if not in keys) or (unless is not None and unless in keys):
         return str(row.get("absent_remedy") or "this name means a different tensor here")
+    if row.get("only_if_returned") and _home_is_transformed(module, str(row["facet"])):
+        return str(row.get("absent_remedy") or "the model changes this value before returning it")
     return None
+
+
+def _home_is_transformed(module: Any, facet: str) -> bool:
+    """Whether a captured facet's home op is NOT what ``forward`` returns unchanged.
+
+    nnterp's ``logits`` is the score tensor the model returns; on a model that
+    changes the scores after the unembedding (Gemma 2's final softcap) that is
+    a different tensor from the unembedding output. A facet not captured yet
+    answers False here and gets its status from :func:`_status_for`.
+    """
+
+    item = module.facets.declared().get(facet)
+    if item is None or item.status != "available_now":
+        return False
+    home = getattr(getattr(module.facets.get(facet), "spec", None), "home", None)
+    if home is None:
+        return False
+    return not bool(record_member(home, "is_output_parent", False))
 
 
 def _status_for(module: Any, facet: str) -> tuple[str, str | None]:

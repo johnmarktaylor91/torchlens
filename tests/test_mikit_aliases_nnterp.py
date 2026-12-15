@@ -164,3 +164,34 @@ def test_report_keeps_per_layer_rows_under_fused_attention():
         assert sum(1 for r in two_x if r.query.startswith("blocks.1.")) >= 10
     finally:
         trace.cleanup()
+
+
+def test_logits_names_the_returned_scores_not_a_softcapped_head():
+    """nnterp's ``logits`` is what the model returns; Gemma 2 caps it after ``lm_head``.
+
+    On a head the forward returns unchanged (GPT-2, Llama above) ``logits`` and
+    ``lm_head.output`` are one tensor. Gemma 2 applies ``final_logit_softcapping``
+    after the unembedding, so serving the ``lm_head`` output under ``logits``
+    would hand back a different tensor from nnterp's: the resolver answers absent
+    with the remedy instead, and ``lm_head.output`` stays the raw projection.
+    """
+
+    from tests._ag3_fixtures import build_model
+
+    model = build_model(torch.float32)
+    x = torch.tensor([[1, 2, 3, 4, 5]])
+    trace = tl.trace(model, x)
+    try:
+        logits = mi.resolve_alias(trace, "logits")
+        assert logits.status == "structurally_absent", (logits.status, logits.remedy)
+        assert logits.generation == "nnterp"
+        assert "trace.output.logits" in (logits.remedy or "")
+        raw = mi.resolve_alias(trace, "lm_head.output")
+        assert raw.status in LIVE, (raw.status, raw.remedy)
+        with torch.no_grad():
+            returned = model(x).logits
+        assert not torch.allclose(_payload(trace, raw).reshape(returned.shape), returned)
+        report = {r.query: r for r in mi.alias_report(trace, generation="nnterp")}
+        assert report["logits"].status == "structurally_absent"
+    finally:
+        trace.cleanup()
