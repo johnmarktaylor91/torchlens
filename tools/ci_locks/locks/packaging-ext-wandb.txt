@@ -36,7 +36,7 @@ platformdirs==4.12.4
 protobuf==7.37.0
 pydantic==2.14.4
 pydantic-core==2.50.5
-pyyaml==6.0.4
+pyyaml==6.0.5
 requests==2.34.2
 safetensors==0.8.0
 setuptools==84.2.1
@@ -46,6 +46,6 @@ torch==2.13.0+cpu
 tqdm==4.70.1
 typing-extensions==4.16.0
 typing-inspection==0.4.5
-urllib3==2.8.0
+urllib3==2.8.1
 wandb==0.31.3
 xxhash==4.1.0

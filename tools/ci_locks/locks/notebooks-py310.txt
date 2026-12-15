@@ -144,10 +144,10 @@ pytest-randomly==5.0.0
 pytest-timeout==2.4.0
 pytest-xdist==3.9.0
 python-dateutil==3.0.0
-python-discovery==1.9.12
+python-discovery==1.9.14
 pytorch-lightning==2.6.6
 pytz==2026.6
-pyyaml==6.0.4
+pyyaml==6.0.5
 pyzmq==27.3.0
 referencing==0.37.0
 regex==2026.9.29
@@ -187,8 +187,8 @@ typer==0.29.1
 typing-extensions==4.16.0
 typing-inspection==0.4.5
 tzdata==2026.6
-urllib3==2.8.0
-virtualenv==21.17.5
+urllib3==2.8.1
+virtualenv==21.18.1
 visualpriors==0.3.5
 wadler-lindig==0.1.8
 wandb==0.31.3

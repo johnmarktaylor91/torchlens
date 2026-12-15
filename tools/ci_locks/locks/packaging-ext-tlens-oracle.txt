@@ -58,7 +58,7 @@ pydantic-core==2.50.5
 pygments==2.21.0
 python-dateutil==3.0.0
 pytz==2026.6
-pyyaml==6.0.4
+pyyaml==6.0.5
 regex==2026.9.29
 requests==2.34.2
 rich==15.0.0
@@ -82,7 +82,7 @@ typer==0.29.1
 typing-extensions==4.16.0
 typing-inspection==0.4.5
 tzdata==2026.6
-urllib3==2.8.0
+urllib3==2.8.1
 wadler-lindig==0.1.8
 wandb==0.31.3
 xxhash==4.1.0

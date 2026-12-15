@@ -36,7 +36,7 @@ pillow==12.3.0
 pydantic==2.14.4
 pydantic-core==2.50.5
 pygments==2.21.0
-pyyaml==6.0.4
+pyyaml==6.0.5
 regex==2026.9.29
 repeng==0.4.0
 requests==2.34.2
@@ -57,4 +57,4 @@ truststore==0.10.5
 typer==0.29.1
 typing-extensions==4.16.0
 typing-inspection==0.4.5
-urllib3==2.8.0
+urllib3==2.8.1

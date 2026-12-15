@@ -7,9 +7,9 @@
 # inputs-sha256: e107571bd433092da7f3afb58f810985883b3fdbc8b52a5544c09f2777ebf757
 ast-serialize==0.13.1
 cuda-bindings==13.5.1
-cuda-pathfinder==1.9.1
+cuda-pathfinder==1.10.0
 cuda-toolkit==13.2.2
-filelock==4.5.3
+filelock==4.6.1
 fsspec==2026.9.0
 graphviz==0.21
 jinja2==3.1.6

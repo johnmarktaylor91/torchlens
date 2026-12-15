@@ -24,8 +24,8 @@ cyclonedx-python-lib==11.14.0
 defusedxml==0.7.1
 distlib==0.4.5
 execnet==2.1.2
-fastcore==2.3.20
-filelock==4.5.3
+fastcore==2.3.21
+filelock==4.6.1
 fonttools==4.69.1
 fsspec==2026.9.0
 graphviz==0.21
@@ -67,7 +67,7 @@ pip==26.3.1
 pip-api==0.0.35
 pip-audit==2.10.1
 pip-requirements-parser==32.0.1
-platformdirs==4.14.10
+platformdirs==4.15.1
 pluggy==1.7.0
 pre-commit==4.7.0
 py-serializable==2.2.0
@@ -83,8 +83,8 @@ pytest-cov==7.1.0
 pytest-randomly==4.1.0
 pytest-xdist==3.9.0
 python-dateutil==4.0.0
-python-discovery==1.9.12
-pyyaml==6.0.4
+python-discovery==1.9.14
+pyyaml==6.0.5
 referencing==0.37.0
 regex==2026.12.10
 requests==2.34.2
@@ -108,5 +108,5 @@ typer==0.29.3
 typing-extensions==4.16.0
 typing-inspection==0.4.5
 tzdata==2026.6
-urllib3==2.8.0
-virtualenv==21.17.5
+urllib3==2.8.1
+virtualenv==21.18.1

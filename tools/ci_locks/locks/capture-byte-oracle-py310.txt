@@ -65,9 +65,9 @@ pytest==9.2.0
 pytest-cov==7.1.0
 pytest-xdist==3.9.0
 python-dateutil==3.0.0
-python-discovery==1.9.12
+python-discovery==1.9.14
 pytz==2026.6
-pyyaml==6.0.4
+pyyaml==6.0.5
 referencing==0.37.0
 requests==2.34.2
 rich==15.0.0
@@ -84,6 +84,6 @@ torch==2.13.0+cpu
 tqdm==4.70.1
 typing-extensions==4.16.0
 tzdata==2026.6
-urllib3==2.8.0
-virtualenv==21.17.5
+urllib3==2.8.1
+virtualenv==21.18.1
 zipp==4.1.2

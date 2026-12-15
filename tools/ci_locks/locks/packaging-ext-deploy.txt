@@ -35,7 +35,7 @@ psutil==7.2.2
 pydantic==2.14.4
 pydantic-core==2.50.5
 pygments==2.21.0
-pyyaml==6.0.4
+pyyaml==6.0.5
 regex==2026.9.29
 rich==15.0.0
 safetensors==0.8.0

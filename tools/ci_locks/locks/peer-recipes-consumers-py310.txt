@@ -154,10 +154,10 @@ pytest==9.2.0
 pytest-cov==7.1.0
 pytest-xdist==3.9.0
 python-dateutil==3.0.0
-python-discovery==1.9.12
+python-discovery==1.9.14
 python-dotenv==1.2.4
 pytz==2026.6
-pyyaml==6.0.4
+pyyaml==6.0.5
 quantus==0.6.0
 referencing==0.37.0
 regex==2026.9.29
@@ -204,8 +204,8 @@ typing-extensions==4.16.0
 typing-inspect==0.9.0
 typing-inspection==0.4.5
 tzdata==2026.6
-urllib3==2.8.0
-virtualenv==21.17.5
+urllib3==2.8.1
+virtualenv==21.18.1
 wadler-lindig==0.1.8
 wandb==0.31.3
 wcwidth==0.9.6

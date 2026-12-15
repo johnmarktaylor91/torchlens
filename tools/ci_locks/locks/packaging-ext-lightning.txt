@@ -27,7 +27,7 @@ packaging==26.4
 pillow==12.3.0
 propcache==0.5.4
 pytorch-lightning==2.6.6
-pyyaml==6.0.4
+pyyaml==6.0.5
 safetensors==0.8.0
 setuptools==84.2.1
 sympy==1.14.0

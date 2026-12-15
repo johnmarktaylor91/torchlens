@@ -37,7 +37,7 @@ distlib==0.4.5
 execnet==2.1.2
 executing==2.3.0
 fastjsonschema==2.22.3
-filelock==4.5.3
+filelock==4.6.1
 fonttools==4.69.1
 frozenlist==1.8.0
 fsspec==2026.9.0
@@ -48,7 +48,7 @@ hf-xet==1.8.2
 httpcore2==2.18.1
 httpx2==2.18.1
 huggingface-hub==2.7.0
-hypothesis==6.173.3
+hypothesis==6.174.1
 identify==2.6.20
 idna==3.22
 import-linter==2.17
@@ -99,7 +99,7 @@ pip==26.3.1
 pip-api==0.0.35
 pip-audit==2.10.1
 pip-requirements-parser==32.0.1
-platformdirs==4.14.10
+platformdirs==4.15.1
 pluggy==1.7.0
 pre-commit==4.7.0
 prompt-toolkit==3.0.53
@@ -124,9 +124,9 @@ pytest-randomly==5.1.0
 pytest-timeout==2.4.0
 pytest-xdist==3.9.0
 python-dateutil==4.0.0
-python-discovery==1.9.12
+python-discovery==1.9.14
 pytorch-lightning==2.6.6
-pyyaml==6.0.4
+pyyaml==6.0.5
 pyzmq==27.3.0
 referencing==0.37.0
 regex==2026.12.10
@@ -160,8 +160,8 @@ typer==0.29.3
 typing-extensions==4.16.0
 typing-inspection==0.4.5
 tzdata==2026.6
-urllib3==2.8.0
-virtualenv==21.17.5
+urllib3==2.8.1
+virtualenv==21.18.1
 visualpriors==0.3.5
 wcwidth==0.9.6
 webencodings==0.6.1
