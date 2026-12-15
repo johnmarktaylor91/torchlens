@@ -71,7 +71,7 @@ RESULT = (list(block0.shape), bool((block0[:, :, :2] == 2.5).all()), logits_chan
 | `with model.trace(ids): h = model.transformer.h[0].output.save()` | `tl.extract(model, ids, ["transformer.h.0"])["transformer.h.0"]` | TorchLens runs the forward first and you read the result afterwards. |
 | `model.transformer.h[0].output[:, :, :2] = 2.5` inside the trace | Capture with `tl.trace(model, x)`, then `trace.fork().do(tl.module("transformer.h.0"), edit)` | `edit` is a tensor or a function of the original output; `do` replays the recorded graph downstream. |
 | Save every op, including ones no module owns (`.source`) | Nothing to ask for: `tl.trace` records every executed op (`trace.layers`) | |
-| `model.trace(...)` on the wrapped model | `tl.trace(model._model, ids)` on the model nnsight wraps | See Using both. |
+| `model.trace(...)` on the wrapped model | `tl.trace(hf_model, ids)` on the module you gave nnsight | See Using both. |
 | Trace a model invocation | `tl.trace(model, x, save=tl.func("relu"))` | TorchLens stores a completed `Trace` after execution. |
 | Save a node value | `save=selector`, then `log.find_sites(selector).first().out` | Equivalent for captured activations. |
 | Assign into a traced value | `log.fork().do(site, value)` (replay the recorded graph) or `.run(model, x)` (run the model again) | TorchLens recipes are explicit and auditable. |
@@ -113,9 +113,12 @@ PyTorch model (see [landscape.md](landscape.md)).
 
 ### nnsight feeds TorchLens
 
-There is no bridge module. An `NNsight` (or `LanguageModel`) object keeps the PyTorch module it
-wraps as `model._model`. Pass that module to `tl.trace` or `tl.extract`; the NNsight wrapper itself
-is not a plain `nn.Module` forward.
+There is no bridge module. Pass the PyTorch module nnsight wraps to `tl.trace` or `tl.extract`;
+the NNsight wrapper itself is not a plain `nn.Module` forward. nnsight wraps the module in place
+rather than copying it, so when you built the wrapper yourself (`NNsight(hf_model)` above) pass
+`hf_model`. A `LanguageModel` loaded from a repo id keeps its module in the private attribute
+`model._module` (nnsight has no public accessor for it), and that module holds weights only
+after nnsight dispatches it: load with `dispatch=True`, or run one `model.trace(...)` first.
 
 ### TorchLens feeds nnsight
 
