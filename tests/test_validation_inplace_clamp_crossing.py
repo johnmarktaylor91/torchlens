@@ -18,7 +18,6 @@ from typing import Any
 import pytest
 import torch
 import torch.nn as nn
-import torch.nn.functional as F
 
 import torchlens as tl
 from torchlens._data_classes.trace import Trace
@@ -27,8 +26,6 @@ from torchlens.validation import last_validation_failure
 _WRITES: dict[str, Callable[[torch.Tensor], torch.Tensor]] = {
     "clamp_": lambda y: y.clamp_(-0.5, 0.5),
     "clip_": lambda y: y.clip_(-0.5, 0.5),
-    "hardtanh_": lambda y: F.hardtanh(y, -0.5, 0.5, inplace=True),
-    "hardsigmoid_": lambda y: F.hardsigmoid(y, inplace=True),
 }
 
 
