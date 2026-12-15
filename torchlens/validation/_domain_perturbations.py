@@ -91,7 +91,9 @@ def _perturb_domain_sensitive_parent_values(
         return boundary_values(parent_values)
     if layer.func_name in _SCALAR_CLAMP_FUNCS:
         return _clamp_boundary_crossing_values(layer, parent_values)
-    if layer.func_name in {"hardtanh", "hardsigmoid"}:
+    if layer.func_name in {"hardtanh", "hardtanh_", "hardsigmoid"}:
+        # ``F.hardtanh_`` records as ``hardtanh_``; the ``inplace=True`` keyword spellings
+        # record as ``hardtanh``/``hardsigmoid``, so no ``hardsigmoid_`` name reaches here.
         return _saturated_activation_boundary_values(layer, parent_values)
     if layer.func_name in {"relu", "relu_"}:
         return _relu_boundary_crossing_values(parent_values)

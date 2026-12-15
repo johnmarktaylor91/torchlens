@@ -1,4 +1,4 @@
-"""Perturbation evidence for fully saturated in-place clamps.
+"""Perturbation evidence for fully saturated in-place clamps and hardtanh.
 
 The clamp crossing rule moved a saturated ``clamp`` input back inside its bounds,
 but it matched only the out-of-place name. A fully saturated ``x.clamp_(lo, hi)``
@@ -8,25 +8,37 @@ saturated, so the live input edge looked dead and forward validation failed
 spellings now take the same crossing values. Each live edge must validate; a
 replay that ignores its recorded input (a planted capture bug) must still fail
 the perturbation check.
+
+``F.hardtanh_`` records as ``hardtanh_`` and saturates the same way, so it takes the
+hardtanh crossing values too. The ``inplace=True`` keyword spellings of ``F.hardtanh``,
+``nn.Hardtanh`` and ``F.hardsigmoid`` record under the out-of-place names, so each case
+below names the ``func_name`` capture records for it; the planted bug keys on that name.
 """
 
 from __future__ import annotations
 
+import warnings
 from collections.abc import Callable
 from typing import Any
 
 import pytest
 import torch
 import torch.nn as nn
+import torch.nn.functional as F
 
 import torchlens as tl
 from torchlens._data_classes.trace import Trace
 from torchlens.validation import last_validation_failure
 
-_WRITES: dict[str, Callable[[torch.Tensor], torch.Tensor]] = {
-    "clamp_": lambda y: y.clamp_(-0.5, 0.5),
-    "clip_": lambda y: y.clip_(-0.5, 0.5),
+_WRITES: dict[str, tuple[Callable[[torch.Tensor], Any], str]] = {
+    "clamp_": (lambda y: y.clamp_(-0.5, 0.5), "clamp_"),
+    "clip_": (lambda y: y.clip_(-0.5, 0.5), "clip_"),
+    "hardtanh_": (lambda y: F.hardtanh_(y, -0.5, 0.5), "hardtanh_"),
+    "hardtanh_inplace_kwarg": (lambda y: F.hardtanh(y, -0.5, 0.5, inplace=True), "hardtanh"),
+    "Hardtanh_module_inplace": (nn.Hardtanh(-0.5, 0.5, inplace=True), "hardtanh"),
+    "hardsigmoid_inplace_kwarg": (lambda y: F.hardsigmoid(y, inplace=True), "hardsigmoid"),
 }
+"""Each in-place write and the ``func_name`` capture records for it."""
 
 
 class _SaturatedInPlace(nn.Module):
@@ -43,7 +55,7 @@ class _SaturatedInPlace(nn.Module):
             y = y.long()
             y.clamp_(0, 3)
         else:
-            _WRITES[self.name](y)
+            _WRITES[self.name][0](y)
         return y * 2
 
 
@@ -90,13 +102,20 @@ def _plant(monkeypatch: pytest.MonkeyPatch, func_name: str) -> list[str]:
 
 @pytest.mark.parametrize("name", sorted(_WRITES))
 def test_replay_ignoring_its_input_fails(monkeypatch: pytest.MonkeyPatch, name: str) -> None:
-    planted_labels = _plant(monkeypatch, name)
+    func_name = _WRITES[name][1]
+    planted_labels = _plant(monkeypatch, func_name)
 
-    with pytest.warns(tl.errors.TorchLensWarning, match="tl.validate FAILED"):
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
         verdict = tl.validate(_SaturatedInPlace(name).eval(), _input(), scope="forward", seed=0)
 
+    assert planted_labels, f"no {func_name} op was planted; the test proves nothing"
+    assert any(
+        issubclass(w.category, tl.errors.TorchLensWarning)
+        and "tl.validate FAILED" in str(w.message)
+        for w in caught
+    )
     failure = last_validation_failure()
-    assert planted_labels, "no op was planted; the test proves nothing"
     assert verdict is False
     assert failure is not None and failure.check_name == "perturbation"
-    assert failure.func_name == name
+    assert failure.func_name == func_name
