@@ -26,9 +26,9 @@ executing==2.3.0
 filelock==4.1.0
 fonttools==4.65.0
 fsspec==2026.9.0
-google-api-core==2.46.1
-google-auth==2.63.6
-google-cloud-core==2.9.1
+google-api-core==2.46.2
+google-auth==2.63.7
+google-cloud-core==2.9.2
 google-cloud-translate==3.29.0
 googleapis-common-protos==1.76.0
 graphviz==0.21
@@ -63,7 +63,7 @@ pandas==2.3.3
 parso==0.8.8
 pexpect==4.9.0
 pillow==12.3.0
-portalocker==4.4.2
+portalocker==4.5.0
 portpicker==1.6.0
 prompt-toolkit==3.0.53
 proto-plus==1.29.0
@@ -75,7 +75,7 @@ pyasn1==0.6.5
 pyasn1-modules==0.4.2
 pycparser==3.11
 pygments==2.21.0
-pyparsing==3.3.3
+pyparsing==3.3.4
 python-dateutil==3.0.0
 pytz==2026.6
 pyyaml==6.0.5
@@ -100,7 +100,7 @@ termcolor==3.3.0
 threadpoolctl==3.8.0
 tifffile==2025.5.10
 torch==2.13.0+cpu
-tqdm==4.70.1
+tqdm==4.70.2
 traitlets==5.16.1
 typing-extensions==4.16.0
 tzdata==2026.6

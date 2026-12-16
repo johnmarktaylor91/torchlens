@@ -57,7 +57,7 @@ pycparser==3.11
 pydantic==2.14.4
 pydantic-core==2.50.5
 pygments==2.21.0
-pyparsing==3.3.3
+pyparsing==3.3.4
 python-dateutil==3.0.0
 pyyaml==6.0.5
 regex==2026.9.29
@@ -73,7 +73,7 @@ tokenizers==0.23.3
 tomli==2.5.0
 torch==2.13.0+cpu
 tornado==6.5.10
-tqdm==4.70.1
+tqdm==4.70.2
 transformers==5.20.2
 treescope==0.1.11
 truststore==0.10.5

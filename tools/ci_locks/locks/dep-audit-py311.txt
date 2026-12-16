@@ -34,7 +34,7 @@ pip-requirements-parser==32.0.1
 platformdirs==4.15.1
 py-serializable==2.2.0
 pygments==2.21.0
-pyparsing==3.3.3
+pyparsing==3.3.4
 requests==2.34.2
 rich==15.0.0
 safetensors==0.8.0
@@ -44,6 +44,6 @@ sympy==1.14.0
 tomli==2.5.0
 tomli-w==1.2.0
 torch==2.13.0+cpu
-tqdm==4.70.1
+tqdm==4.70.2
 typing-extensions==4.16.0
 urllib3==2.8.1

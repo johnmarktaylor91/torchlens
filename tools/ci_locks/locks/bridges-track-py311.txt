@@ -32,7 +32,7 @@ coverage==7.18.0
 cryptography==50.0.2
 cycler==0.12.1
 cyclonedx-python-lib==11.14.0
-databricks-sdk==0.176.0
+databricks-sdk==0.177.0
 defusedxml==0.7.1
 distlib==0.4.5
 docker==7.2.0
@@ -47,7 +47,7 @@ fsspec==2026.9.0
 furl==2.1.4
 gitdb==4.0.12
 gitpython==3.2.1
-google-auth==2.63.6
+google-auth==2.63.7
 googleapis-common-protos==1.76.0
 graphene==3.4
 graphql-core==3.2.14
@@ -83,7 +83,7 @@ mlflow-skinny==3.18.1
 mlflow-tracing==3.18.1
 mpmath==1.3.0
 msgpack==1.2.4
-multidict==7.2.1
+multidict==7.3.0
 mypy==2.4.1
 mypy-extensions==1.2.0
 narwhals==2.31.0
@@ -125,7 +125,7 @@ pydantic==2.14.4
 pydantic-core==2.50.5
 pygments==2.21.0
 pyjwt==2.15.1
-pyparsing==3.3.3
+pyparsing==3.3.4
 pyproject-hooks==1.3.3
 pytest==9.2.0
 pytest-cov==7.1.0
@@ -158,12 +158,12 @@ threadpoolctl==3.8.0
 tomli==2.5.0
 tomli-w==1.2.0
 torch==2.13.0+cpu
-tqdm==4.70.1
+tqdm==4.70.2
 typing-extensions==4.16.0
 typing-inspection==0.4.5
 tzdata==2026.6
 urllib3==2.8.1
-uvicorn==0.57.0
+uvicorn==0.58.0
 virtualenv==21.18.1
 wandb==0.30.0
 wcwidth==0.9.6

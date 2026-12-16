@@ -43,7 +43,7 @@ tokenizers==0.23.3
 tomli==2.5.0
 torch==2.13.0+cpu
 torchvision==0.28.0+cpu
-tqdm==4.70.1
+tqdm==4.70.2
 transformers==5.20.2
 truststore==0.10.5
 typer==0.29.1

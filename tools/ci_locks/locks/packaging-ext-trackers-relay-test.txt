@@ -45,7 +45,7 @@ psutil==7.2.2
 pydantic==2.14.4
 pydantic-core==2.50.5
 pyjwt==2.15.1
-pyparsing==3.3.3
+pyparsing==3.3.4
 python-dateutil==3.0.0
 pyyaml==6.0.5
 referencing==0.37.0
@@ -58,7 +58,7 @@ sympy==1.14.0
 tensorboard==2.22.0
 tensorboard-data-server==0.7.2
 torch==2.13.0+cpu
-tqdm==4.70.1
+tqdm==4.70.2
 typing-extensions==4.16.0
 typing-inspection==0.4.5
 tzdata==2026.6

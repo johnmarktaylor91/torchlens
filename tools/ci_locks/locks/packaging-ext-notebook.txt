@@ -40,7 +40,7 @@ stack-data==0.6.3
 sympy==1.14.0
 torch==2.13.0+cpu
 tornado==6.5.10
-tqdm==4.70.1
+tqdm==4.70.2
 traitlets==5.16.1
 typing-extensions==4.16.0
 tzdata==2026.6

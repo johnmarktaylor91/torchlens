@@ -14,8 +14,8 @@ async-lru==2.5.0
 attrs==26.1.0
 babel==2.19.0
 beautifulsoup4==4.15.0
-boto3==1.45.0
-botocore==1.45.0
+boto3==1.45.1
+botocore==1.45.1
 brainscore-core==2.6.1
 brainscore-vision==2.4.6
 certifi==2026.11.20
@@ -97,7 +97,7 @@ peewee==4.5.3
 pexpect==4.9.0
 pillow==13.0.0
 platformdirs==4.15.1
-prometheus-client==0.26.0
+prometheus-client==0.27.0
 prompt-toolkit==3.0.53
 psutil==7.2.2
 psycopg2-binary==2.9.13
@@ -136,7 +136,7 @@ toolz==1.2.0
 torch==2.13.0+cpu
 torchvision==0.28.0+cpu
 tornado==6.6.2
-tqdm==4.70.1
+tqdm==4.70.2
 traitlets==5.16.1
 truststore==0.10.5
 turbohtml==1.17.3

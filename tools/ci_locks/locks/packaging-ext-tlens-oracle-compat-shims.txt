@@ -79,7 +79,7 @@ tokenizers==0.23.3
 tomli==2.5.0
 torch==2.13.0+cpu
 torchextractor==0.3.0
-tqdm==4.70.1
+tqdm==4.70.2
 transformer-lens==3.8.0
 transformers==5.20.2
 transformers-stream-generator==0.0.5

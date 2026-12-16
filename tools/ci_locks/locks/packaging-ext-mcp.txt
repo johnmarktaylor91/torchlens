@@ -44,7 +44,7 @@ sse-starlette==3.5.1
 starlette==1.7.0
 sympy==1.14.0
 torch==2.13.0+cpu
-tqdm==4.70.1
+tqdm==4.70.2
 truststore==0.10.5
 typing-extensions==4.16.0
 typing-inspection==0.4.5

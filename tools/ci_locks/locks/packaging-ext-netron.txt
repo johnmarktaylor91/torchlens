@@ -20,5 +20,5 @@ safetensors==0.8.0
 setuptools==84.2.1
 sympy==1.14.0
 torch==2.13.0+cpu
-tqdm==4.70.1
+tqdm==4.70.2
 typing-extensions==4.16.0

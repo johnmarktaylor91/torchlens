@@ -32,6 +32,6 @@ slicer==0.0.8
 sympy==1.14.0
 threadpoolctl==3.8.0
 torch==2.13.0+cpu
-tqdm==4.70.1
+tqdm==4.70.2
 typing-extensions==4.16.0
 tzdata==2026.6

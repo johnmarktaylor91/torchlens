@@ -16,8 +16,8 @@ attrs==26.1.0
 babel==2.19.0
 beautifulsoup4==4.15.0
 boolean-py==5.0
-boto3==1.45.0
-botocore==1.45.0
+boto3==1.45.1
+botocore==1.45.1
 brainscore-core==2.6.1
 brainscore-vision==2.4.6
 build==1.6.1
@@ -126,7 +126,7 @@ pip-requirements-parser==32.0.1
 platformdirs==4.15.1
 pluggy==1.7.0
 pre-commit==4.7.0
-prometheus-client==0.26.0
+prometheus-client==0.27.0
 prompt-toolkit==3.0.53
 psutil==7.2.2
 psycopg2-binary==2.9.13
@@ -136,7 +136,7 @@ py-serializable==2.2.0
 pybtex==0.26.1
 pycparser==3.12
 pygments==2.21.0
-pyparsing==3.3.3
+pyparsing==3.3.4
 pyproject-hooks==1.3.3
 pytest==9.2.0
 pytest-cov==7.1.0
@@ -177,7 +177,7 @@ toolz==1.2.0
 torch==2.13.0+cpu
 torchvision==0.28.0+cpu
 tornado==6.6.2
-tqdm==4.70.1
+tqdm==4.70.2
 traitlets==5.16.1
 truststore==0.10.5
 turbohtml==1.17.3

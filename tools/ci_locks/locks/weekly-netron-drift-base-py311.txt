@@ -48,7 +48,7 @@ hf-xet==1.8.2
 httpcore2==2.18.1
 httpx2==2.18.1
 huggingface-hub==2.7.0
-hypothesis==6.174.1
+hypothesis==6.177.0
 identify==2.6.20
 idna==3.22
 import-linter==2.17
@@ -62,7 +62,7 @@ jsonschema==4.26.0
 jsonschema-specifications==2025.9.1
 jupyter-client==8.10.0
 jupyter-core==5.9.1
-kernels==0.19.1
+kernels==0.19.3
 kiwisolver==1.5.1
 librt==0.17.0
 license-expression==30.4.4
@@ -76,7 +76,7 @@ mdurl==0.1.2
 ml-dtypes==0.7.0
 mpmath==1.3.0
 msgpack==1.2.4
-multidict==7.2.1
+multidict==7.3.0
 mypy==2.4.1
 mypy-extensions==1.2.0
 nbclient==0.11.0
@@ -115,7 +115,7 @@ pydantic-core==2.50.5
 pydot==4.0.1
 pygments==2.21.0
 pymupdf==1.28.2
-pyparsing==3.3.3
+pyparsing==3.3.4
 pyproject-hooks==1.3.3
 pytest==9.2.0
 pytest-cov==7.1.0
@@ -150,7 +150,7 @@ torch-geometric==2.8.1
 torchmetrics==1.9.0
 torchvision==0.22.1+cpu
 tornado==6.6.2
-tqdm==4.70.1
+tqdm==4.70.2
 traitlets==5.16.1
 transformers==5.27.1
 truststore==0.10.5

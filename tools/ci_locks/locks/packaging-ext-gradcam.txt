@@ -24,7 +24,7 @@ numpy==2.2.6
 opencv-python-headless==5.1.0.95
 packaging==26.4
 pillow==12.3.0
-pyparsing==3.3.3
+pyparsing==3.3.4
 python-dateutil==3.0.0
 safetensors==0.8.0
 scikit-learn==1.7.2
@@ -35,7 +35,7 @@ sympy==1.14.0
 threadpoolctl==3.8.0
 torch==2.13.0+cpu
 torchvision==0.28.0+cpu
-tqdm==4.70.1
+tqdm==4.70.2
 ttach==0.0.3
 typing-extensions==4.16.0
 tzdata==2026.6

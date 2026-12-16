@@ -34,7 +34,7 @@ sympy==1.14.0
 threadpoolctl==3.8.0
 tokenizers==0.22.2
 torch==2.13.0+cpu
-tqdm==4.70.1
+tqdm==4.70.2
 transformers==4.57.6
 typing-extensions==4.16.0
 urllib3==2.8.1
