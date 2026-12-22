@@ -21,7 +21,7 @@ NIGHTLY = Path(__file__).parents[1] / ".github" / "workflows" / "nightly.yml"
 
 
 def _report(*fix_versions: str) -> dict[str, Any]:
-    """Build a pip-audit report with one advisory against pillow 13.0.0."""
+    """Build a pip-audit report with one advisory against pillow."""
     advisory = {"id": "CVE-1", "aliases": ["GHSA-1"], "fix_versions": list(fix_versions)}
     return {
         "dependencies": [
