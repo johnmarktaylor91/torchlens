@@ -4,6 +4,7 @@
 
 | File | Purpose |
 |------|---------|
+| `audit_dependencies.py` | Runs pip-audit for both nightly dependency-audit jobs: an advisory blocks once a newer fixed release has been on PyPI for 14 days, and is a warning while none exists (`tests/test_audit_dependencies.py`) |
 | `backend_ci_changes.py` | Decides whether a preview backend's per-change `backend-protocol` leg runs for a diff (`pr.yml`; rules pinned by `tests/test_backend_framework_pins.py`) |
 | `check_ci_executed_tests.py` | Executed-floor attestation over a junit XML (wired into CI legs) |
 | `check_flops_coverage.py` | Report FLOPs handler coverage (`torchlens/_capture/flops.py`) against decorated torch functions |

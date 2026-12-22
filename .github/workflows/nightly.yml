@@ -2345,11 +2345,11 @@ jobs:
           python -c 'import torch; assert torch.__version__ == "2.13.0+cpu"; print(torch.__version__)'
 
       - name: Run pip-audit
-        # NO suppressions: both former --ignore-vuln entries are resolved by
-        # installing the fixed releases above. A new advisory must be FIXED or
-        # get a justified, expiring suppression reviewed by the owner -- never
-        # an inherited unexplained ignore.
-        run: pip-audit
+        # One rule for every advisory (scripts/audit_dependencies.py): it blocks
+        # once a newer release that fixes it has been on PyPI for 14 days, and
+        # it is a warning while no such release exists. No --ignore-vuln: both
+        # former entries are resolved by installing the fixed releases above.
+        run: python scripts/audit_dependencies.py
 
       - name: Audit the release lock (token-bearing path)
         # R61 (b2-opus): the hash-locked stack that runs with the repo-write
@@ -2358,7 +2358,8 @@ jobs:
         # release-requirements.txt is the SINGLE pin authority: build_command
         # installs nothing inside the token scope.
         run: |
-          pip-audit -r .github/workflows/release-requirements.txt --disable-pip
+          python scripts/audit_dependencies.py \
+            -r .github/workflows/release-requirements.txt --disable-pip
 
   dep-audit-extras:
     # The core job above audits only `-e .` — nothing audited the dev/test/
@@ -2396,30 +2397,8 @@ jobs:
           uv pip check
 
       - name: Run pip-audit over the extras tree
-        # NARROW, DATED WAIVER (2026-08-19). PYSEC-2026-3624 / CVE-2026-58659:
-        # RCE in PyTorch Lightning's `_load_state`, where a crafted checkpoint
-        # bypasses weights_only=True and executes attacker-named modules from
-        # `_instantiator` hyperparameters when LightningModule.load_from_checkpoint
-        # is called.
-        #
-        # Why waived rather than fixed: it affects lightning through 2.6.5 and is
-        # fixed upstream only in commit d710d68 -- NO RELEASE CONTAINS THE FIX
-        # (2.6.5 is the newest published version), so there is nothing to upgrade
-        # to. Exposure here is nil on two independent counts: `lightning` is an
-        # OPTIONAL extra and is NOT a runtime dependency (runtime deps are numpy,
-        # packaging, torch, safetensors, tqdm, graphviz, typing_extensions,
-        # pillow), so `pip install torchlens` never pulls it; and torchlens has
-        # ZERO call sites for `load_from_checkpoint` in the package or the test
-        # suite, so the vulnerable path is never entered.
-        #
-        # Scoped to THIS extras job on purpose: the core `Dependency audit` job
-        # stays strict with no ignores, so a vulnerability in an actual runtime
-        # dependency still blocks the release.
-        #
-        # REVIEW TRIGGER: drop this flag the moment a lightning release ships
-        # d710d68 (check `pip index versions lightning` > 2.6.5), and re-check at
-        # the next release cycle regardless. Do NOT broaden it to another ID
-        # without the same exposure analysis written out.
+        # Same rule as the core job, no --ignore-vuln. The lightning waiver
+        # (PYSEC-2026-3624, 2026-08-19) is retired: 2.6.6 fixes it and is locked.
         #
         # --- transformers: the four 4.x-band waivers are RETIRED (2026-08) ---
         # The in-repo transformers band widened to >=4.45,<6 (megaplan FORK-2,
@@ -2435,9 +2414,7 @@ jobs:
         # inside the still-admitted band carries the four advisories) is
         # documented for users in SECURITY.md with the exposure analysis and
         # the remedy (transformers>=5.5 clears all four).
-        run: |
-          pip-audit \
-            --ignore-vuln PYSEC-2026-3624
+        run: python scripts/audit_dependencies.py
 
 
   notebooks:

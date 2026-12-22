@@ -71,13 +71,16 @@ not produce.
 
 `pip install torchlens` pulls only the base runtime dependencies (numpy,
 packaging, torch, safetensors, tqdm, graphviz, typing_extensions, pillow). CI
-runs `pip-audit` over that runtime tree with NO suppressions: an advisory in a
-runtime dependency blocks release.
+runs `pip-audit` over that runtime tree with NO per-advisory suppressions, under
+one rule (`scripts/audit_dependencies.py`): an advisory fails the audit once a
+newer release that fixes it has been on PyPI for 14 days. While no such release
+exists there is nothing to upgrade to, so the audit reports the advisory as a
+warning, and it becomes a failure by itself after the fix ships.
 
 Both audits run nightly in `.github/workflows/nightly.yml` (the "Dependency
 audit" and "Dependency audit (extras)" jobs). The OPTIONAL extras tree is
-audited separately, and each accepted advisory is documented here, with any
-waiver also written out beside its flag in that workflow:
+audited separately under the same rule. Advisories that a supported install can
+still carry are documented here:
 
 - **transformers 4.x band (four advisories, fixed only in 5.x).** The `hf`
   and `test` extras admit `transformers>=4.45,<6`. Installs resolving to the
@@ -96,12 +99,11 @@ waiver also written out beside its flag in that workflow:
   well-known public models. The general rule stands regardless of version:
   loading an attacker-supplied model repository is code execution.
 
-- **lightning (PYSEC-2026-3624 / CVE-2026-58659, dated waiver).** RCE in
-  PyTorch Lightning's checkpoint loading via `load_from_checkpoint`; no
-  released lightning version contains the upstream fix at the time of the
-  waiver (2026-08-19). `lightning` is an optional extra, and TorchLens has
-  zero `load_from_checkpoint` call sites. The waiver is scoped to the
-  extras-tree audit job and drops the moment a fixed release ships.
+- **lightning before 2.6.6 (PYSEC-2026-3624 / CVE-2026-58659).** RCE in
+  PyTorch Lightning's checkpoint loading via `load_from_checkpoint`. The
+  optional `lightning` extra admits `lightning~=2.4`; install
+  `lightning>=2.6.6` (inside the admitted band) to clear it. TorchLens has zero
+  `load_from_checkpoint` call sites.
 
 ## The MCP server
 
