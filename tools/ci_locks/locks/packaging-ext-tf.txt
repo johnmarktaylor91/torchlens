@@ -21,7 +21,7 @@ idna==3.22
 jinja2==3.1.6
 keras==3.12.4
 libclang==18.1.1
-markdown-it-py==4.3.0
+markdown-it-py==4.4.0
 markupsafe==3.0.4
 mdurl==0.1.2
 ml-dtypes==0.7.0
@@ -33,15 +33,15 @@ opt-einsum==3.4.0
 optree==0.20.0
 packaging==26.4
 pillow==12.3.0
-protobuf==7.37.0
-pygments==2.21.0
+protobuf==7.37.1
+pygments==2.21.1
 requests==2.34.2
 rich==15.0.0
 safetensors==0.8.0
 setuptools==84.2.1
 six==1.17.0
 sympy==1.14.0
-tensorflow==2.22.0
+tensorflow==2.22.1
 termcolor==3.3.0
 torch==2.13.0+cpu
 tqdm==4.70.2

@@ -30,7 +30,7 @@ platformdirs==4.12.4
 prompt-toolkit==3.0.53
 ptyprocess==0.7.0
 pure-eval==0.2.4
-pygments==2.21.0
+pygments==2.21.1
 python-dateutil==3.0.0
 pyzmq==27.3.0
 safetensors==0.8.0
