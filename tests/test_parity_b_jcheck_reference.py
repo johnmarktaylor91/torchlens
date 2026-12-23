@@ -45,7 +45,16 @@ def _reference_model(pin: checkpoints.FlaxCheckpoint, cls: Any) -> Any:
     """The Transformers model at the pinned revision, its weights file digest checked."""
     weights = checkpoints.fetch(pin, pin.reference_filename)
     assert checkpoints.sha256_of(weights) == pin.reference_sha256
-    model = cls.from_pretrained(pin.repo, revision=pin.revision)
+    if not pin.reference_filename.endswith(".bin"):
+        return cls.from_pretrained(pin.repo, revision=pin.revision).eval()
+    # Saved before PyTorch 1.6. Since 2.16 ``weights_only=True`` refuses that format, so
+    # the file is unpickled in full: safe only because its digest was checked above.
+    state = torch.load(weights, map_location="cpu", weights_only=False)
+    config = cls.config_class.from_pretrained(pin.repo, revision=pin.revision)
+    model, info = cls.from_pretrained(
+        None, config=config, state_dict=state, output_loading_info=True
+    )
+    assert not info["missing_keys"], info["missing_keys"]
     return model.eval()
 
 
