@@ -26,6 +26,10 @@ from torchlens.validation import validate_forward_pass
 from torchlens.validation._core import _check_whether_func_on_saved_parents_yields_saved_tensor
 from torchlens.validation._script_metadata_proof import script_body_thresholds_tensor
 
+if not hasattr(torch.jit, "script"):
+    # torch 2.16 removed the TorchScript frontend that the module-level helpers need.
+    pytest.skip("torch.jit.script is retired on this torch", allow_module_level=True)
+
 pytestmark = pytest.mark.skipif(
     not HAS_SCRIPT_FUNCTION_CALL_HOOK, reason="torch build without a ScriptFunction call hook"
 )

@@ -47,7 +47,15 @@ def _read(trace: Any, dotted: str) -> Any:
     return getattr(getattr(trace, group), name)
 
 
-@torch.jit.script
+# torch 2.16 removed the TorchScript frontend. The helpers below then stay plain
+# functions, and the tests that need them scripted do not run.
+_jit_script = getattr(torch.jit, "script", lambda function: function)
+_needs_torchscript = pytest.mark.skipif(
+    not hasattr(torch.jit, "script"), reason="torch.jit.script is retired on this torch"
+)
+
+
+@_jit_script
 def scripted_gate(x: torch.Tensor, threshold: float) -> torch.Tensor:
     """Scripted helper that writes into its argument, so no boundary op covers it."""
 
@@ -83,7 +91,7 @@ class _StaticScriptedCaller(nn.Module):
     """Calls a scripted static method through ``self``, as spiking-neuron resets do."""
 
     @staticmethod
-    @torch.jit.script
+    @_jit_script
     def jit_reset(v: torch.Tensor, spike: torch.Tensor) -> torch.Tensor:
         v.mul_(1.0 - spike)
         return v
@@ -132,6 +140,7 @@ def _line_of(fragment: str) -> int:
 
 
 # Kept by shrink-r4 (per-id subset rule): sole coverage of campaign mutant kills.
+@_needs_torchscript
 def test_scripted_call_is_named_with_its_line_and_the_jit_hint() -> None:
     _trace, caught = _capture(_ScriptedCaller())
 
@@ -148,6 +157,7 @@ def test_scripted_call_is_named_with_its_line_and_the_jit_hint() -> None:
 
 
 # Kept by shrink-r4 (per-id subset rule): sole coverage of campaign mutant kills.
+@_needs_torchscript
 def test_scripted_static_method_through_self_is_resolved() -> None:
     _trace, caught = _capture(_StaticScriptedCaller())
 
@@ -180,6 +190,7 @@ def test_verdict_fields_equal_with_and_without_the_advisory(
 
 
 # Kept by shrink-r4 (per-id subset rule): sole coverage of campaign mutant kills.
+@_needs_torchscript
 def test_advisory_fires_once_per_session() -> None:
     _, first = _capture(_ScriptedCaller())
     _, second = _capture(_ScriptedCaller())
@@ -252,6 +263,7 @@ _SUBPROCESS_SCRIPT = textwrap.dedent(
 )
 
 
+@_needs_torchscript
 @pytest.mark.heavy
 @pytest.mark.parametrize("jit_env", ["0", None])
 def test_pytorch_jit_0_spelling_captures_the_scripted_body(

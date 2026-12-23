@@ -232,6 +232,9 @@ def test_compiled_submodule_unwind_completes_past_raising_restore(
 
 
 # Kept by shrink-r4 (per-id subset rule): sole coverage of campaign mutant kills.
+@pytest.mark.skipif(
+    not hasattr(torch.jit, "script"), reason="torch.jit.script is retired on this torch"
+)
 def test_torch_jit_unwrap_suggestion_matches_reality() -> None:
     """Logging the un-scripted Python module still works after scripting."""
     model = _Tiny()

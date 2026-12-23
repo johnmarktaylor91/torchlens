@@ -437,6 +437,9 @@ def test_rerun_x_none_requires_explicit_input() -> None:
 
 
 # Kept by shrink-r4 (per-id subset rule): sole coverage of campaign mutant kills.
+@pytest.mark.skipif(
+    not hasattr(torch.jit, "trace"), reason="torch.jit.trace is retired on this torch"
+)
 def test_rerun_rejects_torchscript_model() -> None:
     """Rerun uses the same opaque-wrapper rejection as capture."""
 

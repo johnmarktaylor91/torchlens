@@ -1307,6 +1307,9 @@ def test_validate_backward_hygiene_data_parallel() -> None:
     assert backward_validation.validate_backward_pass(model, x, seed=42)
 
 
+@pytest.mark.skipif(
+    not hasattr(torch.jit, "trace"), reason="torch.jit.trace is retired on this torch"
+)
 def test_validate_backward_hygiene_opaque_wrapper() -> None:
     """Backward validation rejects opaque TorchScript wrappers."""
 

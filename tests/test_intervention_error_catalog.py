@@ -648,6 +648,9 @@ def test_direct_write_executable_save_error_raised(tmp_path: Path) -> None:
         log.save_intervention(tmp_path / "direct_write.tlspec")
 
 
+@pytest.mark.skipif(
+    not hasattr(torch.jit, "trace"), reason="torch.jit.trace is retired on this torch"
+)
 def test_axis_l_torchscript_degradation_message_names_recovery() -> None:
     """TorchScript rejection names the wrapper and points to the unwrapped model."""
 

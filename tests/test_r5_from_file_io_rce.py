@@ -111,8 +111,9 @@ def _audited_dangerous_callables() -> list:
         # Prior denials that must STAY closed.
         torch.load,
         torch.save,
-        torch.jit.load,
-        torch.jit.save,
+        # torch 2.16 has neither; the None filter below drops them.
+        getattr(torch.jit, "load", None),
+        getattr(torch.jit, "save", None),
         os.system,
         eval,
         pickle.loads,

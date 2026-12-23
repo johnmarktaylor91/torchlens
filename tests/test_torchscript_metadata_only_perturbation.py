@@ -32,6 +32,10 @@ from torchlens.validation._script_metadata_proof import (
     script_metadata_only_proof,
 )
 
+if not hasattr(torch.jit, "script"):
+    # torch 2.16 removed the TorchScript frontend that the module-level helpers need.
+    pytest.skip("torch.jit.script is retired on this torch", allow_module_level=True)
+
 pytestmark = pytest.mark.skipif(
     not HAS_SCRIPT_FUNCTION_CALL_HOOK, reason="torch build without a ScriptFunction call hook"
 )
