@@ -1925,9 +1925,7 @@ def test_e3nn_irreps_fallback_snapshot_is_complete() -> None:
     assert validate_forward_pass(model, torch.ones(2, 3), validate_metadata=False) is True
 
 
-@pytest.mark.skipif(
-    not hasattr(torch.jit, "script"), reason="torch.jit.script is retired on this torch"
-)
+@pytest.mark.skipif(not hasattr(torch.jit, "script"), reason="torch.jit.script is retired")
 def test_validate_rejects_nested_script_module_before_snapshot_walk() -> None:
     """Nested TorchScript is rejected at the same honesty boundary as a scripted root."""
 
