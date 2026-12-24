@@ -16,8 +16,8 @@ attrs==26.1.0
 babel==2.19.0
 beautifulsoup4==4.15.0
 boolean-py==5.0
-boto3==1.45.7
-botocore==1.45.7
+boto3==1.45.8
+botocore==1.45.8
 brainscore-core==2.6.3
 brainscore-vision==2.4.6
 build==1.6.1
@@ -50,8 +50,8 @@ graphviz==0.21
 grimp==3.21
 h11==0.16.0
 h5py==3.16.0
-httpcore2==2.18.1
-httpx2==2.18.1
+httpcore2==2.18.2
+httpx2==2.18.2
 identify==2.6.20
 idna==3.22
 import-linter==2.18
@@ -142,7 +142,7 @@ pytest==9.2.0
 pytest-cov==7.1.0
 pytest-xdist==3.9.0
 python-dateutil==2.9.0.post0
-python-discovery==1.9.15
+python-discovery==1.9.16
 python-json-logger==4.2.0
 pytz==2026.6
 pyyaml==6.0.5

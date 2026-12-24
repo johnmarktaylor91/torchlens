@@ -75,7 +75,7 @@ pytest==9.2.0
 pytest-cov==7.1.0
 pytest-xdist==3.9.0
 python-dateutil==4.0.0
-python-discovery==1.9.15
+python-discovery==1.9.16
 pyyaml==6.0.5
 referencing==0.37.0
 requests==2.34.2

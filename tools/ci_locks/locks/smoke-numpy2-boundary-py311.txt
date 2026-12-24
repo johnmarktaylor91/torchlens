@@ -21,7 +21,7 @@ cyclonedx-python-lib==11.14.0
 defusedxml==0.7.1
 distlib==0.4.5
 execnet==2.1.2
-fastcore==2.3.33
+fastcore==2.3.36
 filelock==4.7.0
 fonttools==4.69.1
 fsspec==2026.9.0
@@ -72,7 +72,7 @@ pytest==9.2.0
 pytest-cov==7.1.0
 pytest-xdist==3.9.0
 python-dateutil==4.0.0
-python-discovery==1.9.15
+python-discovery==1.9.16
 pyyaml==6.0.5
 referencing==0.37.0
 requests==2.34.2

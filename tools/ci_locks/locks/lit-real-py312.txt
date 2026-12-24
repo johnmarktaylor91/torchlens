@@ -48,8 +48,8 @@ grpcio==1.86.1
 grpcio-status==1.86.1
 h11==0.16.0
 hf-xet==1.8.2
-httpcore2==2.18.1
-httpx2==2.18.1
+httpcore2==2.18.2
+httpx2==2.18.2
 huggingface-hub==2.8.0
 identify==2.6.20
 idna==3.22
@@ -124,11 +124,11 @@ pytest==9.2.0
 pytest-cov==7.1.0
 pytest-xdist==3.9.0
 python-dateutil==2.9.0.post0
-python-discovery==1.9.15
+python-discovery==1.9.16
 pyyaml==6.0.5
 rapidfuzz==4.0.1
 referencing==0.37.0
-regex==2026.12.19
+regex==2026.12.23
 requests==2.34.2
 rich==15.0.0
 rouge-score==0.1.2

@@ -37,8 +37,8 @@ graphviz==0.21
 grimp==3.21
 h11==0.16.0
 h5py==3.16.0
-httpcore2==2.18.1
-httpx2==2.18.1
+httpcore2==2.18.2
+httpx2==2.18.2
 identify==2.6.20
 idna==3.22
 imageio==2.39.0
@@ -95,7 +95,7 @@ pytest==9.2.0
 pytest-cov==7.1.0
 pytest-xdist==3.9.0
 python-dateutil==4.0.0
-python-discovery==1.9.15
+python-discovery==1.9.16
 python-multipart==0.0.37
 pytorch-lightning==2.6.6
 pyyaml==6.0.5
