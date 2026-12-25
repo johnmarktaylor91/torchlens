@@ -24,7 +24,7 @@ cyclonedx-python-lib==11.14.0
 defusedxml==0.7.1
 distlib==0.4.5
 execnet==2.1.2
-fastcore==2.3.36
+fastcore==2.3.40
 filelock==4.7.0
 fonttools==4.69.1
 fsspec==2026.9.0

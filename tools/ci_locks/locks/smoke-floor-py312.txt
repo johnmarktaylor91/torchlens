@@ -21,7 +21,7 @@ cyclonedx-python-lib==11.14.0
 defusedxml==0.7.1
 distlib==0.4.5
 execnet==2.1.2
-fastcore==2.3.36
+fastcore==2.3.40
 filelock==4.7.0
 fonttools==4.69.1
 fsspec==2026.9.0
@@ -77,7 +77,7 @@ pyyaml==6.0.5
 referencing==0.37.0
 requests==2.34.2
 rich==15.0.0
-rpds-py==2026.9.1
+rpds-py==2026.12.2
 ruff==0.16.3
 safetensors==0.8.0
 six==1.17.0

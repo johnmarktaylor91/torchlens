@@ -71,7 +71,7 @@ kiwisolver==1.5.1
 librt==0.17.0
 license-expression==30.4.4
 mako==1.4.3
-markdown==3.11.4
+markdown==3.11.5
 markdown-it-py==4.4.0
 markupsafe==3.0.4
 matplotlib==3.11.2

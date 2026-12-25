@@ -67,7 +67,7 @@ httpcore2==2.18.2
 httpx==0.29.0
 httpx2==2.18.2
 huggingface-hub==2.8.0
-hypothesis==6.177.4
+hypothesis==6.179.0
 i2==0.1.105
 identify==2.6.20
 idna==3.22

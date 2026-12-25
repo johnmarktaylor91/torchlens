@@ -69,7 +69,7 @@ httpcore2==2.18.2
 httpx2==2.18.2
 huggingface-hub==2.8.0
 humanize==4.17.0
-hypothesis==6.177.4
+hypothesis==6.179.0
 identify==2.6.20
 idna==3.22
 import-linter==2.18
