@@ -155,7 +155,7 @@ pytest-cov==7.1.0
 pytest-xdist==3.9.0
 python-dateutil==3.0.0
 python-discovery==1.9.16
-python-dotenv==1.2.4
+python-dotenv==1.2.5
 pytz==2026.6
 pyyaml==6.0.5
 quantus==0.6.0

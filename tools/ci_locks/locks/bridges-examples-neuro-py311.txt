@@ -111,7 +111,7 @@ scikit-learn==1.9.1
 scipy==1.17.1
 setuptools==84.2.1
 sortedcontainers==2.4.0
-sse-starlette==4.0.1
+sse-starlette==4.0.2
 starlette==1.11.2
 sympy==1.14.0
 threadpoolctl==3.8.0

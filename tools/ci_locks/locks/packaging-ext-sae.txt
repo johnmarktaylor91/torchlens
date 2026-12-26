@@ -74,13 +74,13 @@ pydantic==2.14.4
 pydantic-core==2.50.5
 pygments==2.21.1
 python-dateutil==3.0.0
-python-dotenv==1.2.4
+python-dotenv==1.2.5
 pytz==2026.6
 pyyaml==6.0.5
 regex==2026.9.29
 requests==2.34.2
 rich==15.0.0
-sae-lens==6.59.1
+sae-lens==6.60.0
 safetensors==0.8.0
 scipy==1.15.3
 sentencepiece==0.2.3

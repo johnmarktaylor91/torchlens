@@ -39,7 +39,7 @@ psutil==7.2.2
 ptyprocess==0.7.0
 pure-eval==0.2.4
 pygments==2.21.1
-python-dotenv==1.2.4
+python-dotenv==1.2.5
 pyyaml==6.0.5
 regex==2026.9.29
 requests==2.34.2
