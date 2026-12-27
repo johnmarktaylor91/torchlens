@@ -17,7 +17,7 @@ cfgv==3.5.0
 charset-normalizer==3.5.3
 click==8.5.1
 cloudpickle==3.1.3
-coverage==7.18.0
+coverage==7.18.1
 cyclonedx-python-lib==11.14.0
 defusedxml==0.7.1
 dialz==1.1.4
@@ -84,7 +84,7 @@ python-discovery==1.9.16
 python-dotenv==1.2.5
 pyyaml==6.0.5
 referencing==0.37.0
-regex==2026.12.25
+regex==2026.12.28
 requests==2.34.2
 rich==15.0.0
 rpds-py==2026.9.1

@@ -14,7 +14,7 @@ certifi==2026.11.20
 cfgv==3.5.0
 charset-normalizer==3.5.3
 click==8.5.1
-coverage==7.18.0
+coverage==7.18.1
 cyclonedx-python-lib==11.14.0
 defusedxml==0.7.1
 distlib==0.4.5
