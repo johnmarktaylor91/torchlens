@@ -7,7 +7,7 @@
 # inputs-sha256: 1bbb781c2e480ee8b20578ce44aafa3f1aa825ff8202a927982b5e8c049b103f
 accelerate==1.16.0
 annotated-doc==0.0.7
-annotated-types==0.8.0
+annotated-types==0.9.0
 anyio==4.16.0
 ast-serialize==0.13.1
 attrs==26.1.0
@@ -44,9 +44,9 @@ grimp==3.21
 h11==0.16.0
 hf-xet==1.8.2
 httpcore==1.0.9
-httpcore2==2.18.2
+httpcore2==2.18.3
 httpx==0.29.0
-httpx2==2.18.2
+httpx2==2.18.3
 huggingface-hub==2.8.0
 i2==0.1.105
 identify==2.6.20
@@ -113,12 +113,12 @@ python-discovery==1.9.16
 python-dotenv==1.2.5
 pyyaml==6.0.5
 referencing==0.37.0
-regex==2026.12.28
+regex==2026.12.31
 requests==2.34.2
 rich==15.0.0
 rpds-py==2026.9.1
 ruff==0.16.3
-sae-lens==6.60.5
+sae-lens==6.61.0
 safetensors==0.8.0
 scipy==1.17.1
 sentencepiece==0.2.3

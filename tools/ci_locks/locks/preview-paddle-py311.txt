@@ -10,7 +10,7 @@ aiohappyeyeballs==2.7.1
 aiohttp==3.14.5
 aiosignal==1.4.0
 annotated-doc==0.0.7
-annotated-types==0.8.0
+annotated-types==0.9.0
 anyio==4.16.0
 ast-serialize==0.13.1
 asttokens==3.0.2
@@ -46,9 +46,9 @@ grimp==3.21
 h11==0.16.0
 hf-xet==1.8.2
 httpcore==1.0.9
-httpcore2==2.18.2
+httpcore2==2.18.3
 httpx==0.29.0
-httpx2==2.18.2
+httpx2==2.18.3
 huggingface-hub==2.8.0
 hypothesis==6.179.0
 identify==2.6.20
@@ -131,7 +131,7 @@ pytorch-lightning==2.6.6
 pyyaml==6.0.5
 pyzmq==27.3.0
 referencing==0.37.0
-regex==2026.12.28
+regex==2026.12.31
 requests==2.34.2
 rich==15.0.0
 rpds-py==2026.9.1

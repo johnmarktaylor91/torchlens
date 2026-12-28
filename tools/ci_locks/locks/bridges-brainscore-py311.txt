@@ -50,8 +50,8 @@ graphviz==0.21
 grimp==3.21
 h11==0.16.0
 h5py==3.16.0
-httpcore2==2.18.2
-httpx2==2.18.2
+httpcore2==2.18.3
+httpx2==2.18.3
 identify==2.6.20
 idna==3.22
 import-linter==2.18
@@ -187,7 +187,7 @@ uri-template==1.3.0
 urllib3==2.8.1
 virtualenv==21.19.0
 wcwidth==0.9.6
-webcolors==26.12.0
+webcolors==26.12.1
 websocket-client==1.9.2
 widgetsnbextension==4.0.16
 xarray==2022.3.0
