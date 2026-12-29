@@ -54,9 +54,9 @@ grimp==3.21
 h11==0.16.0
 hf-xet==1.8.2
 httpcore==1.0.9
-httpcore2==2.18.3
+httpcore2==2.18.4
 httpx==0.29.0
-httpx2==2.18.3
+httpx2==2.18.4
 huggingface-hub==2.8.0
 hypothesis==6.179.0
 identify==2.6.20
@@ -176,7 +176,7 @@ transformers==5.27.1
 transformers-stream-generator==0.0.5
 truststore==0.10.5
 typeguard==4.7.0
-typer==0.30.1
+typer==0.30.3
 typing-extensions==4.16.0
 typing-inspection==0.4.5
 tzdata==2026.6

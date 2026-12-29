@@ -37,8 +37,8 @@ graphviz==0.21
 grimp==3.21
 h11==0.16.0
 h5py==3.16.0
-httpcore2==2.18.3
-httpx2==2.18.3
+httpcore2==2.18.4
+httpx2==2.18.4
 identify==2.6.20
 idna==3.22
 imageio==2.39.0

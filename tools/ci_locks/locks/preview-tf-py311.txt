@@ -52,8 +52,8 @@ grpcio==1.86.1
 h11==0.16.0
 h5py==3.14.0
 hf-xet==1.8.2
-httpcore2==2.18.3
-httpx2==2.18.3
+httpcore2==2.18.4
+httpx2==2.18.4
 huggingface-hub==2.8.0
 hypothesis==6.179.0
 identify==2.6.20
@@ -169,7 +169,7 @@ tqdm==4.70.2
 traitlets==5.16.1
 transformers==5.27.1
 truststore==0.10.5
-typer==0.30.1
+typer==0.30.3
 typing-extensions==4.16.0
 typing-inspection==0.4.5
 tzdata==2026.6

@@ -14,8 +14,8 @@ async-lru==2.5.0
 attrs==26.1.0
 babel==2.19.0
 beautifulsoup4==4.15.0
-boto3==1.45.8
-botocore==1.45.8
+boto3==1.45.9
+botocore==1.45.9
 brainscore-core==2.6.3
 brainscore-vision==2.4.6
 certifi==2026.11.20
@@ -40,8 +40,8 @@ gitpython==3.2.1
 graphviz==0.21
 h11==0.16.0
 h5py==3.16.0
-httpcore2==2.18.3
-httpx2==2.18.3
+httpcore2==2.18.4
+httpx2==2.18.4
 idna==3.22
 importlib-metadata==4.13.0
 ipykernel==7.4.0
@@ -53,7 +53,7 @@ jedi==0.20.2
 jinja2==3.1.6
 jmespath==1.1.0
 joblib==1.6.0
-json5==0.17.3
+json5==0.18.0
 jsonpointer==3.13
 jsonschema==4.26.0
 jsonschema-specifications==2025.9.1
