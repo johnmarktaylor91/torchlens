@@ -12,7 +12,7 @@ aiosignal==1.4.0
 alembic==1.20.1
 annotated-doc==0.0.7
 annotated-types==0.9.0
-anyio==4.16.0
+anyio==4.17.0
 ast-serialize==0.13.1
 attrs==26.1.0
 blinker==1.9.0
@@ -37,7 +37,7 @@ defusedxml==0.7.1
 distlib==0.4.5
 docker==7.2.0
 execnet==2.1.2
-fastapi==0.170.2
+fastapi==0.170.5
 filelock==4.7.0
 flask==3.1.3
 flask-cors==6.1.0
@@ -50,7 +50,7 @@ gitpython==3.2.1
 google-auth==2.63.7
 googleapis-common-protos==1.76.0
 graphene==3.4
-graphql-core==3.2.14
+graphql-core==3.2.15
 graphql-relay==3.2.0
 graphviz==0.21
 grimp==3.21

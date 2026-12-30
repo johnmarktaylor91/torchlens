@@ -7,7 +7,7 @@
 # inputs-sha256: 3d913a32a60a6e8f08f3bba0eccb68b2b4847d4cdf17547cdc35fb388f7b0924
 annotated-doc==0.0.7
 annotated-types==0.9.0
-anyio==4.16.0
+anyio==4.17.0
 ast-serialize==0.13.1
 attrs==26.1.0
 boolean-py==5.0
@@ -77,7 +77,7 @@ pytest-xdist==3.9.0
 python-discovery==1.9.16
 pyyaml==6.0.5
 referencing==0.37.0
-regex==2026.12.31
+regex==2026.12.32
 requests==2.34.2
 rich==15.0.0
 rpds-py==2026.9.1
@@ -102,7 +102,7 @@ torchvision==0.28.0+cpu
 tqdm==4.70.2
 transformers==5.27.1
 truststore==0.10.5
-typer==0.30.3
+typer==0.32.0
 typing-extensions==4.16.0
 typing-inspection==0.4.5
 urllib3==2.8.1

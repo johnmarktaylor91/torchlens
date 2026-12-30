@@ -38,7 +38,7 @@ httpcore2==2.14.0
 httpx==0.29.0
 httpx2==2.14.0
 huggingface-hub==2.8.0
-i2==0.1.105
+i2==0.1.109
 idna==3.22
 importlib-resources==7.1.0
 interface-meta==2.0.1
@@ -68,7 +68,7 @@ plotly==7.3.0
 plotly-express==0.4.1
 protobuf==7.37.1
 psutil==7.2.2
-py2store==0.1.32
+py2store==0.1.33
 pyarrow==25.0.1
 pydantic==2.14.4
 pydantic-core==2.50.5
@@ -100,7 +100,7 @@ transformer-lens==4.5.0
 transformers==5.20.2
 transformers-stream-generator==0.0.5
 truststore==0.10.5
-typeguard==4.7.0
+typeguard==4.8.0
 typer==0.29.1
 typing-extensions==4.16.0
 typing-inspection==0.4.5
