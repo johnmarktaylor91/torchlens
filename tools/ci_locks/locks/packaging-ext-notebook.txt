@@ -44,4 +44,4 @@ tqdm==4.70.2
 traitlets==5.16.1
 typing-extensions==4.16.0
 tzdata==2026.6
-wcwidth==0.9.6
+wcwidth==0.9.7

@@ -73,7 +73,7 @@ httpcore==1.0.9
 httpcore2==2.14.0
 httpx==0.29.0
 httpx2==2.14.0
-huggingface-hub==2.8.0
+huggingface-hub==2.9.0
 i2==0.1.109
 identify==2.6.20
 idna==3.22
@@ -208,7 +208,7 @@ urllib3==2.8.1
 virtualenv==21.19.0
 wadler-lindig==0.1.8
 wandb==0.32.0
-wcwidth==0.9.6
+wcwidth==0.9.7
 websocket-client==1.9.2
 weightwatcher==0.7.7
 wrapt==2.5.2

@@ -35,7 +35,7 @@ h11==0.16.0
 hf-xet==1.8.2
 httpcore2==2.14.0
 httpx2==2.14.0
-huggingface-hub==2.8.0
+huggingface-hub==2.9.0
 identify==2.6.20
 idna==3.22
 import-linter==2.15

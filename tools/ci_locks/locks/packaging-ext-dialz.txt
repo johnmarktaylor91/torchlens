@@ -58,4 +58,4 @@ traitlets==5.16.1
 transformers==4.57.6
 typing-extensions==4.16.0
 urllib3==2.8.1
-wcwidth==0.9.6
+wcwidth==0.9.7

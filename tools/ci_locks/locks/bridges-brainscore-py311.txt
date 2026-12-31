@@ -16,8 +16,8 @@ attrs==26.1.0
 babel==2.19.0
 beautifulsoup4==4.15.0
 boolean-py==5.0
-boto3==1.45.10
-botocore==1.45.10
+boto3==1.45.11
+botocore==1.45.11
 brainscore-core==2.6.3
 brainscore-vision==2.4.6
 build==1.6.1
@@ -186,7 +186,7 @@ tzdata==2026.6
 uri-template==1.3.0
 urllib3==2.8.1
 virtualenv==21.19.0
-wcwidth==0.9.6
+wcwidth==0.9.7
 webcolors==26.12.1
 websocket-client==1.9.2
 widgetsnbextension==4.0.16

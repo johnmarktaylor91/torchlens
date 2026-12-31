@@ -54,7 +54,7 @@ h5py==3.14.0
 hf-xet==1.8.2
 httpcore2==2.18.4
 httpx2==2.18.4
-huggingface-hub==2.8.0
+huggingface-hub==2.9.0
 hypothesis==6.179.0
 identify==2.6.20
 idna==3.22
@@ -174,14 +174,14 @@ tqdm==4.70.2
 traitlets==5.16.1
 transformers==5.27.1
 truststore==0.10.5
-typer==0.32.0
+typer==0.35.0
 typing-extensions==4.16.0
 typing-inspection==0.4.5
 tzdata==2026.6
 urllib3==2.8.1
 virtualenv==21.19.0
 visualpriors==0.3.5
-wcwidth==0.9.6
+wcwidth==0.9.7
 webencodings==0.6.1
 wheel==0.48.0
 wrapt==2.5.2

@@ -109,4 +109,4 @@ transformers==4.57.6
 typing-extensions==4.16.0
 urllib3==2.8.1
 virtualenv==21.19.0
-wcwidth==0.9.6
+wcwidth==0.9.7

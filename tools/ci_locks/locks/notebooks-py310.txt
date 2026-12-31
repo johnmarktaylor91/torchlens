@@ -61,7 +61,7 @@ httpcore==1.0.9
 httpcore2==2.14.0
 httpx==0.29.0
 httpx2==2.14.0
-huggingface-hub==2.8.0
+huggingface-hub==2.9.0
 hypothesis==6.168.5
 identify==2.6.20
 idna==3.22
@@ -192,7 +192,7 @@ virtualenv==21.19.0
 visualpriors==0.3.5
 wadler-lindig==0.1.8
 wandb==0.32.0
-wcwidth==0.9.6
+wcwidth==0.9.7
 webencodings==0.6.1
 xxhash==4.1.0
 yarl==1.25.1
