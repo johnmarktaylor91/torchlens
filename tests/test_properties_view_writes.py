@@ -332,6 +332,16 @@ def test_legacy_alias_read_has_no_geometric_box(sibling, tmp_path, monkeypatch) 
         write_after_cat=True,
     )
 )
+@example(  # Nightly 31 Dec 2026: the same saturated clamp_ at another slice layout
+    _SliceProgram(
+        batch=1,
+        channels=7,
+        bounds=((0, 3), (3, 4), (4, 5), (5, 7)),
+        writes=("none", "add_", "none", "none"),
+        order=(1,),
+        write_after_cat=True,
+    )
+)
 def _slice_write_programs_validate(program: _SliceProgram) -> None:
     """Forward validation passes for every slice-and-write program."""
 
