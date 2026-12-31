@@ -5,7 +5,7 @@ renaming a module and commit the result. Each row is a module's first docstring 
 so a wrong row is fixed in the module's docstring, not here. The index follows the tree:
 a package move shows up on the next run with no edit to the generator.
 
-90 packages, 1902 modules, 744074 lines, 0 modules without a docstring.
+90 packages, 1902 modules, 744090 lines, 0 modules without a docstring.
 
 ## Packages
 
@@ -99,7 +99,7 @@ a package move shows up on the next run with no edit to the generator.
 | `torchlens.trackers` | Experiment-tracker integration: one watch engine produces tensor-free statistics records, and sinks (TensorBoard, Weights & Biases, JSONL... | 15 | 5231 |
 | `torchlens.transformer` | Static transformer pictures: token-labeled attention heatmaps, logit-lens and per-token loss strips, and attention annotated with measure... | 15 | 5407 |
 | `torchlens.transforms` | Built-in activation transforms: one contract, declared not sniffed. | 13 | 6105 |
-| `torchlens.validation` | Validation subpackage for saved activations, backward capture, and invariants. | 89 | 34775 |
+| `torchlens.validation` | Validation subpackage for saved activations, backward capture, and invariants. | 89 | 34791 |
 | `torchlens.viz` | Visualization convenience namespace for TorchLens. | 10 | 2755 |
 
 ## Modules by package
@@ -2525,7 +2525,7 @@ Built-in activation transforms: one contract, declared not sniffed. (13 modules,
 
 ### `torchlens.validation`
 
-Validation subpackage for saved activations, backward capture, and invariants. (89 modules, 34775 lines)
+Validation subpackage for saved activations, backward capture, and invariants. (89 modules, 34791 lines)
 
 | Module | What it holds | Lines |
 | --- | --- | ---: |
@@ -2548,7 +2548,7 @@ Validation subpackage for saved activations, backward capture, and invariants. (
 | `_destination_coverage` | Destination-overwrite coverage proofs for indexed writes. | 468 |
 | `_diagnostics` | Structured replay-failure diagnostics for forward validation. | 577 |
 | `_display` | Validation printouts; independent of checks, tolerances and verdict production. | 112 |
-| `_domain_perturbations` | Deterministic in-domain parent perturbations for domain-sensitive ops. | 697 |
+| `_domain_perturbations` | Deterministic in-domain parent perturbations for domain-sensitive ops. | 713 |
 | `_edge_boundary` | Edge-intervention boundary validation, split out of ''core.py''. | 361 |
 | `_exemption_rows_decisions` | Reason-code rows of the validation exemption table. | 740 |
 | `_exemption_rows_ops` | Op-keyed rows of the validation exemption table. | 539 |
