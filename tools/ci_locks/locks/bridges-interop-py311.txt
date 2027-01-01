@@ -13,7 +13,7 @@ annotated-types==0.9.0
 anyio==4.17.0
 ast-serialize==0.13.1
 astor==0.8.1
-attrs==26.1.0
+attrs==26.2.0
 authlib==1.10.0
 boolean-py==5.0
 build==1.6.1

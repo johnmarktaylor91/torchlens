@@ -14,7 +14,7 @@ annotated-types==0.8.0
 anyio==4.16.0
 asttokens==3.0.2
 async-timeout==5.0.1
-attrs==26.1.0
+attrs==26.2.0
 cairocffi==1.7.1
 cairosvg==2.9.1
 certifi==2026.11.20

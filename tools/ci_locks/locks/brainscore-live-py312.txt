@@ -18,7 +18,7 @@ arrow==1.4.0
 ast-serialize==0.13.1
 asttokens==3.0.2
 async-lru==2.5.0
-attrs==26.1.0
+attrs==26.2.0
 babel==2.19.0
 beautifulsoup4==4.15.0
 boolean-py==5.0
@@ -194,7 +194,7 @@ s3transfer==0.19.5
 safetensors==0.8.0
 scikit-learn==1.5.2
 scipy==1.17.1
-send2trash==2.2.0
+send2trash==2.3.0
 setuptools==84.2.1
 shellingham==1.5.4
 six==1.17.0

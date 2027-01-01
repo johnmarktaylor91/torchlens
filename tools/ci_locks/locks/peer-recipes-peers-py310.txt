@@ -17,7 +17,7 @@ annotated-doc==0.0.6
 annotated-types==0.8.0
 anyio==4.16.0
 ast-serialize==0.13.1
-attrs==26.1.0
+attrs==26.2.0
 babe==0.0.7
 beartype==0.23.1
 better-abc==0.0.3

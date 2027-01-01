@@ -6,7 +6,7 @@
 # index-mode: cpu
 # inputs-sha256: baf480afb0e0a85bbc990adf822b715218acdb4bd3c9336406f1df2765e3cb7f
 ast-serialize==0.13.1
-attrs==26.1.0
+attrs==26.2.0
 boolean-py==5.0
 build==1.6.1
 cachecontrol==0.15.0

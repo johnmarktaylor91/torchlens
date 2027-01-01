@@ -14,7 +14,7 @@ annotated-types==0.9.0
 anyio==4.17.0
 ast-serialize==0.13.1
 asttokens==3.0.2
-attrs==26.1.0
+attrs==26.2.0
 boolean-py==5.0
 build==1.6.1
 cachecontrol==0.15.0
@@ -82,7 +82,7 @@ mypy-extensions==1.2.0
 nbclient==0.11.0
 nbformat==5.11.1
 nest-asyncio2==1.7.4
-netron==9.4.2
+netron==9.4.3
 networkx==3.6.1
 nodeenv==1.12.0
 numpy==2.4.6

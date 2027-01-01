@@ -8,7 +8,7 @@
 absl-py==2.5.1
 annoy==1.17.3
 asttokens==3.0.2
-attrs==26.1.0
+attrs==26.2.0
 certifi==2026.11.20
 cffi==2.1.1
 charset-normalizer==3.5.3

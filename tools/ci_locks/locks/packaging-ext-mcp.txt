@@ -7,7 +7,7 @@
 # inputs-sha256: b6776a5b4845a6c2af5ab0d66af8ca1f5a309c808e16623b0cffaf49f623da78
 annotated-types==0.8.0
 anyio==4.16.0
-attrs==26.1.0
+attrs==26.2.0
 cffi==2.1.1
 click==8.5.1
 cryptography==51.0.1

@@ -7,7 +7,7 @@
 # inputs-sha256: b9ba465c214fd36765bf1b8fce82ea09355b952f1df1e62082ef44dbdfa43944
 absl-py==2.5.1
 annotated-types==0.8.0
-attrs==26.1.0
+attrs==26.2.0
 certifi==2026.11.20
 charset-normalizer==3.5.3
 clearml==2.1.12

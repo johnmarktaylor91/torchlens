@@ -15,7 +15,7 @@ anyio==4.16.0
 ast-serialize==0.13.1
 asttokens==3.0.2
 async-timeout==5.0.1
-attrs==26.1.0
+attrs==26.2.0
 beartype==0.23.1
 better-abc==0.0.3
 boolean-py==5.0
