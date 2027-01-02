@@ -95,7 +95,7 @@ parso==0.8.8
 partd==1.4.2
 peewee==4.5.5
 pexpect==4.9.0
-pillow==13.0.0
+pillow==13.1.0
 platformdirs==4.16.0
 prometheus-client==0.27.0
 prompt-toolkit==3.0.53
@@ -104,7 +104,7 @@ psycopg2-binary==2.9.13
 ptyprocess==0.7.0
 pure-eval==0.2.4
 pybtex==0.26.1
-pycparser==3.12
+pycparser==3.13
 pygments==2.21.1
 python-dateutil==4.0.0
 python-json-logger==4.2.0
@@ -139,7 +139,7 @@ tornado==6.6.2
 tqdm==4.70.2
 traitlets==5.16.1
 truststore==0.10.5
-turbohtml==1.19.0
+turbohtml==1.20.0
 typing-extensions==4.16.0
 tzdata==2026.6
 uri-template==1.3.0

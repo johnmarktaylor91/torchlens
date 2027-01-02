@@ -38,7 +38,7 @@ safetensors==0.8.0
 setuptools==84.2.1
 shellingham==1.5.4
 sympy==1.14.0
-timm==1.0.32
+timm==1.1.0
 tokenizers==0.23.3
 tomli==2.5.0
 torch==2.13.0+cpu

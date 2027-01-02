@@ -58,7 +58,7 @@ numpy==1.26.4
 packageurl-python==0.17.6
 packaging==26.4
 pathspec==1.1.1
-pillow==13.0.0
+pillow==13.1.0
 pip==26.3.1
 pip-api==0.0.35
 pip-audit==2.10.1
@@ -78,7 +78,7 @@ pytest-xdist==3.9.0
 python-discovery==1.9.16
 pyyaml==6.0.5
 referencing==0.37.0
-regex==2026.12.32
+regex==2027.1.1
 repeng==0.4.0
 requests==2.34.2
 rich==15.0.0

@@ -75,7 +75,7 @@ numpy==2.4.6
 packageurl-python==0.17.6
 packaging==26.4
 pathspec==1.1.1
-pillow==13.0.0
+pillow==13.1.0
 pip==26.3.1
 pip-api==0.0.35
 pip-audit==2.10.1
@@ -86,7 +86,7 @@ pre-commit==4.7.0
 propcache==0.5.4
 protobuf==7.37.1
 py-serializable==2.2.0
-pycparser==3.12
+pycparser==3.13
 pydantic==2.14.4
 pydantic-core==2.50.5
 pygments==2.21.1
@@ -99,7 +99,7 @@ python-dateutil==4.0.0
 python-discovery==1.9.16
 pyyaml==6.0.5
 referencing==0.37.0
-regex==2026.12.32
+regex==2027.1.1
 requests==2.34.2
 rich==15.0.0
 rpds-py==2026.9.1

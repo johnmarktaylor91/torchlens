@@ -57,7 +57,7 @@ numpy==2.4.6
 packageurl-python==0.17.6
 packaging==26.4
 pathspec==1.1.1
-pillow==13.0.0
+pillow==13.1.0
 pip==26.3.1
 pip-api==0.0.35
 pip-audit==2.10.1
@@ -77,7 +77,7 @@ pytest-xdist==3.9.0
 python-discovery==1.9.16
 pyyaml==6.0.5
 referencing==0.37.0
-regex==2026.12.32
+regex==2027.1.1
 requests==2.34.2
 rich==15.0.0
 rpds-py==2026.9.1
@@ -91,7 +91,7 @@ shellingham==1.5.4
 sortedcontainers==2.4.0
 sympy==1.14.0
 threadpoolctl==3.8.0
-timm==1.0.32
+timm==1.1.0
 tokenizers==0.23.3
 tomli==2.5.0
 tomli-w==1.2.0

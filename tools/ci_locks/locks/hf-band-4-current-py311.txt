@@ -85,7 +85,7 @@ pandas==3.0.6
 parso==0.8.8
 pathspec==1.1.1
 pexpect==4.9.0
-pillow==13.0.0
+pillow==13.1.0
 pip==26.3.1
 pip-api==0.0.35
 pip-audit==2.10.1
@@ -101,7 +101,7 @@ ptyprocess==0.7.0
 pure-eval==0.2.4
 py-serializable==2.2.0
 pyarrow==27.0.0
-pycparser==3.12
+pycparser==3.13
 pydot==4.0.1
 pygments==2.21.1
 pymupdf==1.28.2
@@ -118,7 +118,7 @@ pytorch-lightning==2.6.6
 pyyaml==6.0.5
 pyzmq==27.3.0
 referencing==0.37.0
-regex==2026.12.32
+regex==2027.1.1
 requests==2.34.2
 rich==15.0.0
 rpds-py==2026.9.1

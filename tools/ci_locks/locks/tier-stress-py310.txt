@@ -146,7 +146,7 @@ sortedcontainers==2.4.0
 soxr==1.2.0
 stack-data==0.6.3
 sympy==1.14.0
-timm==1.0.32
+timm==1.1.0
 tinycss2==1.5.1
 tokenizers==0.23.3
 tomli==2.5.0

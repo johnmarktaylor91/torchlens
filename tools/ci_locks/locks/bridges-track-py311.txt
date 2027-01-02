@@ -102,7 +102,7 @@ packaging==26.4
 pandas==3.1.2
 pathlib2==2.3.7.post1
 pathspec==1.1.1
-pillow==13.0.0
+pillow==13.1.0
 pip==26.3.1
 pip-api==0.0.35
 pip-audit==2.10.1
@@ -118,7 +118,7 @@ py-serializable==2.2.0
 pyarrow==26.0.1
 pyasn1==0.6.5
 pyasn1-modules==0.4.2
-pycparser==3.12
+pycparser==3.13
 pydantic==2.14.4
 pydantic-core==2.50.5
 pygments==2.21.1

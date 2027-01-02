@@ -141,7 +141,7 @@ partd==1.4.2
 pathspec==1.1.1
 peewee==4.5.5
 pexpect==4.9.0
-pillow==13.0.0
+pillow==13.1.0
 pip==26.3.1
 pip-api==0.0.35
 pip-audit==2.10.1
@@ -160,7 +160,7 @@ pure-eval==0.2.4
 py-serializable==2.2.0
 pyarrow==25.0.1
 pybtex==0.26.1
-pycparser==3.12
+pycparser==3.13
 pydantic==2.14.4
 pydantic-core==2.50.5
 pydot==4.0.1
@@ -181,7 +181,7 @@ pytz==2026.6
 pyyaml==6.0.5
 pyzmq==27.3.0
 referencing==0.37.0
-regex==2026.12.32
+regex==2027.1.1
 requests==2.34.2
 result-caching==0.5
 rfc3339-validator==0.1.4
@@ -207,7 +207,7 @@ sympy==1.14.0
 termcolor==3.4.0
 terminado==0.19.0
 threadpoolctl==3.8.0
-timm==1.0.32
+timm==1.1.0
 tinycss2==1.5.1
 tokenizers==0.23.3
 tomli==2.5.0
@@ -223,7 +223,7 @@ tqdm==4.70.2
 traitlets==5.16.1
 transformers==5.27.1
 truststore==0.10.5
-turbohtml==1.19.0
+turbohtml==1.20.0
 typer==0.35.0
 typing-extensions==4.16.0
 typing-inspection==0.4.5

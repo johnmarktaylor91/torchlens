@@ -171,7 +171,7 @@ sympy==1.14.0
 tenacity==9.2.1
 threadpoolctl==3.8.0
 tifffile==2025.5.10
-timm==1.0.32
+timm==1.1.0
 tokenizers==0.23.3
 tomli==2.5.0
 tomli-w==1.2.0
