@@ -1,6 +1,6 @@
 """Module-held plain tensors read in ``forward`` are captured as buffer sources.
 
-timm's EfficientViT (MSRA) keeps an eval-mode attention-bias cache: a plain tensor
+timm's EfficientViT (MSRA) kept an eval-mode attention-bias cache before 1.1.0: a plain tensor
 in a dict attribute (``attention_bias_cache["cpu"]``), filled by the first forward
 and indexed by ``getitem`` on every later one. On a warmed model the cached tensor
 existed before the capture but carried no TorchLens provenance, so the ``getitem``
@@ -443,20 +443,44 @@ def test_runnable_save_refuses_a_dict_held_source_typed(tmp_path: Any) -> None:
         trace.save(tmp_path / "held.tlspec", level="runnable")
 
 
+def _hold_attention_bias_caches(model: nn.Module) -> int:
+    """Give every attention-bias module the eval-mode dict cache timm shipped before 1.1.0.
+
+    The cache belongs to the test, so the real-model coverage does not move with timm's
+    internals: 1.0.32 kept it only under no_grad and 1.1.0 removed it.
+    """
+
+    def cached_biases(self: Any, *_device: Any) -> torch.Tensor:
+        if "cpu" not in self.attention_bias_cache:
+            self.attention_bias_cache["cpu"] = self.attention_biases[:, self.attention_bias_idxs]
+        return self.attention_bias_cache["cpu"]
+
+    holders = [module for module in model.modules() if hasattr(module, "get_attention_biases")]
+    for module in holders:
+        base = type(module)
+        module.__class__ = type(base.__name__, (base,), {"get_attention_biases": cached_biases})
+        module.attention_bias_cache = {}
+    return len(holders)
+
+
 @pytest.mark.slow
 def test_warm_timm_efficientvit_m1_captures_and_validates() -> None:
     timm = pytest.importorskip("timm")
     torch.manual_seed(0)
     x = torch.randn(1, 3, 224, 224)
-    model = _warm(timm.create_model("efficientvit_m1", pretrained=False), x)
+    released = timm.create_model("efficientvit_m1", pretrained=False).eval()
+    model = copy.deepcopy(released)
+    holder_count = _hold_attention_bias_caches(model)
+    assert holder_count
+    _warm(model, x)
     eager_out = _eager(model, x)
-    # timm >= 1.0.32 reads (and keeps) the attention-bias cache only in no-grad eval and
-    # clears it otherwise, so trace and validate under no_grad to exercise the held cache.
+    assert torch.allclose(eager_out, _eager(released, x))
     with torch.no_grad():
         trace = tl.trace(copy.deepcopy(model), x)
     cache_addresses = [a for a in _buffer_addresses(trace) if "attention_bias_cache" in a]
-    assert cache_addresses
+    assert len(cache_addresses) == holder_count
     assert all(address.endswith(".attention_bias_cache['cpu']") for address in cache_addresses)
     assert torch.allclose(trace[trace.output_layers[0]].out, eager_out)
     with torch.no_grad():
         assert tl.validate(copy.deepcopy(model), x, scope="forward") is True
+        assert tl.validate(copy.deepcopy(released), x, scope="forward") is True
