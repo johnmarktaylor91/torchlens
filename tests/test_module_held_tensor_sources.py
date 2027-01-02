@@ -468,7 +468,7 @@ def test_warm_timm_efficientvit_m1_captures_and_validates() -> None:
     timm = pytest.importorskip("timm")
     torch.manual_seed(0)
     x = torch.randn(1, 3, 224, 224)
-    released = timm.create_model("efficientvit_m1", pretrained=False).eval()
+    released = _warm(timm.create_model("efficientvit_m1", pretrained=False), x)
     model = copy.deepcopy(released)
     holder_count = _hold_attention_bias_caches(model)
     assert holder_count
