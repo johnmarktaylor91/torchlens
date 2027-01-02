@@ -1,6 +1,6 @@
 """Module-held plain tensors read in ``forward`` are captured as buffer sources.
 
-timm's EfficientViT (MSRA) kept an eval-mode attention-bias cache before 1.1.0: a plain tensor
+timm's EfficientViT (MSRA) long kept an eval-mode attention-bias cache: a plain tensor
 in a dict attribute (``attention_bias_cache["cpu"]``), filled by the first forward
 and indexed by ``getitem`` on every later one. On a warmed model the cached tensor
 existed before the capture but carried no TorchLens provenance, so the ``getitem``
@@ -444,11 +444,12 @@ def test_runnable_save_refuses_a_dict_held_source_typed(tmp_path: Any) -> None:
 
 
 def _hold_attention_bias_caches(model: nn.Module) -> int:
-    """Give every attention-bias module the eval-mode dict cache timm shipped before 1.1.0.
+    """Give every attention-bias module the eval-mode dict cache timm used to ship.
 
     The cache belongs to the test, so the real-model coverage does not move with timm's
-    internals: 1.0.32 kept it only under no_grad and 1.1.0 removed it.
+    internals.
     """
+    # timm 1.0.32 kept the cache only under no_grad and timm 1.1.0 removed it.
 
     def cached_biases(self: Any, *_device: Any) -> torch.Tensor:
         if "cpu" not in self.attention_bias_cache:
